@@ -1,0 +1,453 @@
+{
+  "$comment": "Parts a pack's module may draw (still-ecosystem plans/PACK-FORMAT.md, Modules; app/slots.js). Each stands around the app's own part, the default one. tabs: the section tabs of a narrow window, active left out where none is open. player: the bar with the playing song, on a phone the mini player. full: the full player under its close button, which stays the app's; speed and reverb are null while their sliders are not there. panel: now playing beside the page. library: the head of the library beside the page (Home, Search, the filters, the order), never the list. cover: a small picture as a data address, or empty.",
+  "app": "still-music",
+  "version": 1,
+  "slots": [
+    {
+      "id": "still-music.tabs",
+      "version": 1,
+      "title": "slot.tabs.title",
+      "area": {
+        "kind": "strip",
+        "minHeight": 40,
+        "maxHeight": 96
+      },
+      "state": {
+        "type": "object",
+        "props": {
+          "tabs": {
+            "type": "array",
+            "max": 8,
+            "of": {
+              "id": {
+                "type": "string",
+                "max": 40
+              },
+              "title": {
+                "type": "string",
+                "max": 40
+              }
+            }
+          },
+          "active": {
+            "type": "integer",
+            "min": 0,
+            "max": 7
+          }
+        },
+        "optional": [
+          "active"
+        ]
+      },
+      "actions": {
+        "open": {
+          "id": {
+            "type": "string",
+            "max": 40
+          }
+        }
+      },
+      "sees": "slot.tabs.sees",
+      "forms": [
+        "phone"
+      ],
+      "shows": "slot.tabs.shows"
+    },
+    {
+      "id": "still-music.player",
+      "version": 1,
+      "title": "slot.player.title",
+      "area": {
+        "kind": "strip",
+        "minHeight": 56,
+        "maxHeight": 160
+      },
+      "state": {
+        "type": "object",
+        "props": {
+          "song": {
+            "type": "object",
+            "null": true,
+            "props": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              },
+              "album": {
+                "type": "string",
+                "max": 200
+              },
+              "cover": {
+                "type": "string",
+                "max": 60000
+              }
+            }
+          },
+          "playing": "boolean",
+          "position": {
+            "type": "number",
+            "min": 0
+          },
+          "duration": {
+            "type": "number",
+            "min": 0
+          },
+          "liked": "boolean",
+          "shuffle": "boolean",
+          "repeat": "boolean",
+          "volume": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          },
+          "next": {
+            "type": "array",
+            "max": 10,
+            "of": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "play": {},
+        "pause": {},
+        "next": {},
+        "previous": {},
+        "seek": {
+          "to": {
+            "type": "number",
+            "min": 0
+          }
+        },
+        "volume": {
+          "to": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "like": {},
+        "shuffle": {},
+        "repeat": {},
+        "open": {},
+        "panel": {}
+      },
+      "sees": "slot.player.sees"
+    },
+    {
+      "id": "still-music.full",
+      "version": 1,
+      "title": "slot.full.title",
+      "area": {
+        "kind": "pane",
+        "minHeight": 240,
+        "maxHeight": 4096
+      },
+      "state": {
+        "type": "object",
+        "props": {
+          "song": {
+            "type": "object",
+            "null": true,
+            "props": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              },
+              "album": {
+                "type": "string",
+                "max": 200
+              },
+              "cover": {
+                "type": "string",
+                "max": 60000
+              }
+            }
+          },
+          "playing": "boolean",
+          "position": {
+            "type": "number",
+            "min": 0
+          },
+          "duration": {
+            "type": "number",
+            "min": 0
+          },
+          "liked": "boolean",
+          "shuffle": "boolean",
+          "repeat": "boolean",
+          "volume": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          },
+          "speed": {
+            "type": "number",
+            "null": true,
+            "min": 0.5,
+            "max": 1.5
+          },
+          "reverb": {
+            "type": "number",
+            "null": true,
+            "min": 0,
+            "max": 1
+          },
+          "next": {
+            "type": "array",
+            "max": 10,
+            "of": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "play": {},
+        "pause": {},
+        "next": {},
+        "previous": {},
+        "seek": {
+          "to": {
+            "type": "number",
+            "min": 0
+          }
+        },
+        "volume": {
+          "to": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "speed": {
+          "to": {
+            "type": "number",
+            "min": 0.5,
+            "max": 1.5
+          }
+        },
+        "reverb": {
+          "to": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "like": {},
+        "shuffle": {},
+        "repeat": {},
+        "close": {}
+      },
+      "sees": "slot.full.sees"
+    },
+    {
+      "id": "still-music.panel",
+      "version": 1,
+      "title": "slot.panel.title",
+      "area": {
+        "kind": "pane",
+        "minHeight": 240,
+        "maxHeight": 4096
+      },
+      "state": {
+        "type": "object",
+        "props": {
+          "song": {
+            "type": "object",
+            "null": true,
+            "props": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              },
+              "album": {
+                "type": "string",
+                "max": 200
+              },
+              "cover": {
+                "type": "string",
+                "max": 60000
+              }
+            }
+          },
+          "playing": "boolean",
+          "position": {
+            "type": "number",
+            "min": 0
+          },
+          "duration": {
+            "type": "number",
+            "min": 0
+          },
+          "liked": "boolean",
+          "shuffle": "boolean",
+          "repeat": "boolean",
+          "volume": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          },
+          "next": {
+            "type": "array",
+            "max": 10,
+            "of": {
+              "title": {
+                "type": "string",
+                "max": 200
+              },
+              "artist": {
+                "type": "string",
+                "max": 200
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "play": {},
+        "pause": {},
+        "next": {},
+        "previous": {},
+        "seek": {
+          "to": {
+            "type": "number",
+            "min": 0
+          }
+        },
+        "volume": {
+          "to": {
+            "type": "number",
+            "min": 0,
+            "max": 1
+          }
+        },
+        "like": {},
+        "shuffle": {},
+        "repeat": {},
+        "open": {},
+        "close": {}
+      },
+      "sees": "slot.panel.sees",
+      "forms": [
+        "desktop"
+      ],
+      "shows": "slot.panel.shows"
+    },
+    {
+      "id": "still-music.library",
+      "version": 1,
+      "title": "slot.library.title",
+      "area": {
+        "kind": "row",
+        "minHeight": 56,
+        "maxHeight": 320
+      },
+      "state": {
+        "type": "object",
+        "props": {
+          "open": {
+            "type": "enum",
+            "of": [
+              "home",
+              "search",
+              "none"
+            ]
+          },
+          "filters": {
+            "type": "array",
+            "max": 6,
+            "of": {
+              "id": {
+                "type": "string",
+                "max": 40
+              },
+              "title": {
+                "type": "string",
+                "max": 40
+              }
+            }
+          },
+          "filter": {
+            "type": "string",
+            "max": 40
+          },
+          "sorts": {
+            "type": "array",
+            "max": 6,
+            "of": {
+              "id": {
+                "type": "string",
+                "max": 40
+              },
+              "title": {
+                "type": "string",
+                "max": 40
+              }
+            }
+          },
+          "sort": {
+            "type": "string",
+            "max": 40
+          },
+          "narrow": "boolean"
+        }
+      },
+      "actions": {
+        "open": {
+          "id": {
+            "type": "enum",
+            "of": [
+              "home",
+              "search"
+            ]
+          }
+        },
+        "filter": {
+          "id": {
+            "type": "string",
+            "max": 40
+          }
+        },
+        "sort": {
+          "id": {
+            "type": "string",
+            "max": 40
+          }
+        }
+      },
+      "sees": "slot.library.sees",
+      "forms": [
+        "desktop"
+      ],
+      "shows": "slot.library.shows"
+    }
+  ]
+}

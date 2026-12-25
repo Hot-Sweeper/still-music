@@ -1,0 +1,123 @@
+/* Per song sound (songsound.js): the song menu turned into a few quiet controls,
+   like Edit details. Sliders fill from their default to the value, so a song
+   as recorded shows bare lines; a thin tick marks each sticky spot. No words
+   under the lines and no notes: each value at the right says it. Rows sit on
+   a 4 px step. */
+
+.menu:has(.song-sound) { max-width: none; max-height: min(92vh, 800px); }
+.song-sound { display: grid; gap: 4px; width: 292px; padding: 2px 4px 4px; }
+.ss-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 6px; }
+/* What Auto did takes the title's place for a moment, so nothing below moves. */
+.ss-title { display: grid; min-width: 0; }
+.ss-title > * {
+  grid-area: 1 / 1; min-width: 0; padding: 6px 10px 2px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  transition: opacity var(--still-dur-slide) var(--ease-out), translate var(--still-dur-slide) var(--ease-out);
+}
+.ss-auto { font-size: calc(12px * var(--st-type)); font-weight: 600; color: var(--muted); opacity: 0; translate: 0 4px; }
+.ss-head.said .menu-head { opacity: 0; translate: 0 -4px; }
+.ss-head.said .ss-auto { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) { .ss-title > * { translate: none !important; } }
+/* The whole sentence, for screen readers only. */
+.ss-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Auto: a small pill beside the title; .menu button would make it a full width row. */
+:is(.menu, .in-side) .ss-autobtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: auto; height: 24px; margin-top: 4px; padding: 0 11px; border-radius: max(calc(12px * var(--st-r)), var(--st-round));
+  font-size: calc(12px * var(--st-type)); font-weight: 600; color: var(--text); background: var(--tile);
+  transition: background-color var(--hover) var(--ease-out), opacity var(--hover) var(--ease-out), scale 220ms var(--ease-out-strong);
+}
+:is(.menu, .in-side) .ss-autobtn:is(:hover, :focus-visible) { background: var(--fill-press); }
+:is(.menu, .in-side) .ss-autobtn:active { scale: .93; transition-duration: 70ms; }
+:is(.menu, .in-side) .ss-autobtn:disabled { cursor: default; background: var(--tile); }
+/* Listening: the word breathes, no spinner and no dot. */
+:is(.menu, .in-side) .ss-autobtn[aria-busy] { animation: ss-listen 1.2s var(--ease-in-out) infinite alternate; }
+@keyframes ss-listen { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { :is(.menu, .in-side) .ss-autobtn[aria-busy] { animation: none; opacity: .6; } }
+
+.ss-row { padding: 4px 10px 0; }
+.ss-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ss-top label { font-size: calc(12.5px * var(--st-type)); font-weight: 600; color: var(--text); }
+.ss-top output { font-size: calc(12.5px * var(--st-type)); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* The thumb's centre runs from 7 px to the width less 7 px; the ticks sit on that line. */
+.ss-track { position: relative; --k: 14px; }
+.ss-track i {
+  position: absolute; top: 50%; left: calc(var(--k) / 2 + var(--f) * (100% - var(--k)));
+  width: 1px; height: 10px; translate: -50% -50%;
+  background: var(--faint); opacity: .7; pointer-events: none;
+}
+.ss-range {
+  --from: 50%; --to: 50%; /* set by songsound.js paint() */
+  --fill: color-mix(in srgb, var(--text) 86%, transparent);
+  position: relative; display: block; width: 100%;
+  appearance: none; -webkit-appearance: none;
+  height: 20px; margin: 0; background: transparent; cursor: pointer;
+}
+.ss-range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg,
+    var(--track) var(--from), var(--fill) var(--from), var(--fill) var(--to), var(--track) var(--to));
+}
+.ss-range:hover { --fill: var(--text); }
+.ss-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+  background: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+  transition: scale 160ms var(--ease-out-strong);
+}
+.ss-range:active::-webkit-slider-thumb { scale: 1.15; transition-duration: 70ms; }
+.ss-range:focus-visible { outline: none; }
+.ss-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 22%, transparent); }
+.ss-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.ss-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+
+.ss-swap {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 4px 0 0; padding: 8px 10px; border-radius: calc(8px * var(--still-radius, 1)); cursor: pointer;
+  font-size: calc(12.5px * var(--st-type)); font-weight: 600; color: var(--text);
+  transition: background-color var(--hover) var(--ease-out);
+}
+.ss-swap:hover { background: var(--fill-hover); }
+.menu .song-sound .btn { width: auto; height: 32px; padding: 0 16px; justify-content: center; border-radius: max(calc(16px * var(--st-r)), var(--st-round)); font-size: calc(13px * var(--st-type)); }
+.menu .song-sound .btn:not(.primary):is(:hover, :focus-visible) { background: var(--fill-hover); }
+.menu .song-sound .btn.primary:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+.menu .song-sound .btn:disabled { opacity: .35; cursor: default; background: none; }
+
+.ss-card .sub { margin: 0; }
+
+/* In a menu, its buttons are rows (app.css .menu button): the presets and the
+   curve's dots keep their own shape there. */
+.menu .song-sound .eq-chip { display: inline-flex; width: auto; height: 26px; gap: 0; padding: 0 10px; border-radius: calc(13px * var(--still-radius, 1)); }
+.menu .song-sound .eq-chip:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--still-text) 12%, transparent); }
+.menu .song-sound .eq-chip[aria-checked="true"] { background: var(--still-text); color: var(--bg); }
+.menu .song-sound .eq-chip:disabled:not([aria-checked="true"]) { display: none; }
+.menu .song-sound .ss-eqdot { display: grid; width: 32px; height: 32px; padding: 0; gap: 0; border-radius: 50%; background: none; }
+
+/* The playing song's sound on the computer: the side panel's own page, like the
+   queue (app.js renderSide). Its head is the queue's (back, the name, Auto on the
+   right); everything scrolls under it at the panel's width, rows on the panel's
+   16 px edge, and Reset waits quietly at the foot. Nothing floats, nothing to close. */
+.song-sound.in-side { display: flex; flex-direction: column; flex: 1; min-height: 0; width: auto; padding: 0; gap: 0; }
+.in-side .ss-head { padding-right: 12px; }
+.in-side .ss-title > * { padding: 0 4px; }
+.in-side .ss-head h2.menu-head { margin: 0; font-size: calc(15px * var(--st-type)); font-weight: 650; color: var(--text); }
+.in-side .ss-body { display: grid; align-content: start; gap: 10px; padding: 8px 16px 18px 16px; }
+.in-side .ss-row { padding: 0; }
+.in-side .ss-top label, .in-side .ss-top output, .in-side .ss-swap, .in-side .ss-eqhead { font-size: calc(13px * var(--st-type)); }
+.in-side .ss-swap { margin: 2px -10px 0; }
+.in-side .ss-eq { gap: 10px; padding: 6px 0 0; }
+.in-side .ss-eqplot { height: 120px; margin: 6px 8px 0; }
+.in-side .ss-foot { display: flex; justify-content: flex-start; padding-top: 6px; }
+.in-side .ss-foot .btn { height: 32px; padding: 0 16px; border-radius: max(calc(16px * var(--st-r)), var(--st-round)); font-size: calc(13px * var(--st-type)); }
+.in-side .ss-foot .btn:disabled { opacity: 0; pointer-events: none; }
+.in-side .ss-auto { align-self: center; }
+
+/* The song's own equalizer: the global one's chips and curve (app.css, .eq-card), smaller. */
+.ss-eq { display: grid; gap: 8px; padding: 6px 10px 2px; }
+.ss-eqhead { font-size: calc(12.5px * var(--st-type)); font-weight: 600; color: var(--text); }
+.ss-chips { gap: 5px; }
+.ss-chips .eq-chip { height: 26px; padding: 0 10px; border-radius: calc(13px * var(--still-radius, 1)); font-size: calc(12px * var(--st-type)); }
+.ss-eqplot { height: 84px; margin: 4px 8px 0; }
+.ss-eq .eq-freqs { font-size: calc(11px * var(--st-type)); height: 14px; }
+.in-side .ss-title { flex: 1; }
+.in-side .ss-autobtn { margin: 0; height: 28px; padding: 0 13px; }

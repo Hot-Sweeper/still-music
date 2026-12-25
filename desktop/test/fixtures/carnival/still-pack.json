@@ -1,0 +1,464 @@
+{
+  "format": 1,
+  "id": "org.still-gallery.carnival-music",
+  "name": "Carnival Music",
+  "version": "1.0.0",
+  "author": "Pack gallery",
+  "license": "MIT",
+  "description": {
+    "en": "Everything a pack can change in Still Music, all at once and loud. Its parts show on the computer only.",
+    "de": "Alles, was ein Pack in Still Music ändern kann, auf einmal und laut. Seine Teile zeigt es nur auf dem Computer."
+  },
+  "options": [
+    {
+      "key": "sections",
+      "type": "list",
+      "title": {
+        "en": "Home",
+        "de": "Startseite"
+      },
+      "line": {
+        "en": "What Home shows, in this order",
+        "de": "Was die Startseite zeigt, in dieser Reihenfolge"
+      },
+      "members": [
+        {
+          "value": "mixes",
+          "title": {
+            "en": "Mixes",
+            "de": "Mixe"
+          }
+        },
+        {
+          "value": "albums",
+          "title": {
+            "en": "Albums",
+            "de": "Alben"
+          }
+        },
+        {
+          "value": "artists",
+          "title": {
+            "en": "Artists",
+            "de": "Künstler"
+          }
+        },
+        {
+          "value": "recent",
+          "title": {
+            "en": "Recent",
+            "de": "Zuletzt"
+          }
+        },
+        {
+          "value": "playlists",
+          "title": {
+            "en": "Playlists",
+            "de": "Playlists"
+          }
+        },
+        {
+          "value": "added",
+          "title": {
+            "en": "New here",
+            "de": "Neu hier"
+          }
+        }
+      ],
+      "default": [
+        "mixes",
+        "albums",
+        "artists",
+        "recent",
+        "playlists"
+      ]
+    },
+    {
+      "key": "dance",
+      "type": "number",
+      "title": {
+        "en": "Dance",
+        "de": "Tanz"
+      },
+      "line": {
+        "en": "How far the cover jumps with the music",
+        "de": "Wie weit das Cover mit der Musik springt"
+      },
+      "min": 0,
+      "max": 2,
+      "default": 1.8
+    },
+    {
+      "key": "double",
+      "type": "choice",
+      "title": {
+        "en": "Double click the cover",
+        "de": "Doppelklick auf das Cover"
+      },
+      "default": "radio",
+      "choices": [
+        {
+          "value": "radio",
+          "title": {
+            "en": "Radio",
+            "de": "Radio"
+          }
+        },
+        {
+          "value": "like",
+          "title": {
+            "en": "Like",
+            "de": "Gefällt mir"
+          }
+        },
+        {
+          "value": "none",
+          "title": {
+            "en": "Nothing",
+            "de": "Nichts"
+          }
+        }
+      ]
+    }
+  ],
+  "look": [
+    {
+      "colors": {
+        "dark": {
+          "still-canvas": "#240a2e",
+          "still-text": "#fff2dc",
+          "still-muted": "#d9a9d0",
+          "still-accent": "#ffb02e",
+          "still-pill": "#3d1550",
+          "still-pill-hover": "#532069",
+          "still-pill-strong": "#481a5e",
+          "still-switch-on": "#2ee6c8",
+          "still-soul-fill": "rgba(255, 79, 163, .28)",
+          "still-soul-edge": "rgba(255, 176, 46, .9)",
+          "still-line": "rgba(255, 176, 46, .4)",
+          "still-slot-edge": "rgba(255, 176, 46, .4)",
+          "still-slot-active-edge": "rgba(255, 176, 46, .6)"
+        },
+        "oled": {
+          "still-text": "#fff2dc",
+          "still-muted": "#e0a0d0",
+          "still-accent": "#ffb02e",
+          "still-pill": "#22081f",
+          "still-pill-strong": "#2a0c28"
+        },
+        "light": {
+          "still-canvas": "#fff4d6",
+          "still-text": "#2c0b3a",
+          "still-muted": "#6d3a72",
+          "still-accent": "#a3195b",
+          "still-pill": "#ffe3a8",
+          "still-pill-hover": "#ffd98c",
+          "still-pill-strong": "#ffe9bd",
+          "still-switch-on": "#0a8f7a",
+          "still-soul-fill": "rgba(255, 143, 196, .45)",
+          "still-soul-edge": "rgba(163, 25, 91, .7)",
+          "still-slot-edge": "rgba(163, 25, 91, .4)"
+        }
+      },
+      "motion": {
+        "hover": 260,
+        "pressIn": 140,
+        "pressOut": 440,
+        "segmentSlide": 480,
+        "sheetEnter": 760,
+        "sheetExit": 420,
+        "menu": 380,
+        "lift": 480,
+        "toast": 6000,
+        "peekEnter": 640,
+        "peekExit": 320,
+        "DROP_SPRING": {
+          "omega": 11,
+          "zeta": 0.6
+        },
+        "STRIP_SPRING": {
+          "omega": 10,
+          "zeta": 0.6
+        },
+        "still-ease": [
+          0.3,
+          1.5,
+          0.5,
+          1
+        ]
+      },
+      "shape": {
+        "radius": 1.5,
+        "density": "roomy",
+        "pressScale": 0.88,
+        "rowPressScale": 0.94,
+        "liftScale": 1.08
+      },
+      "type": {
+        "scale": 1.2
+      },
+      "feel": {
+        "haptics": "firm"
+      }
+    }
+  ],
+  "layouts": [
+    {
+      "for": {
+        "apps": [
+          "still-music"
+        ],
+        "forms": [
+          "desktop"
+        ]
+      },
+      "layout": "base",
+      "options": {
+        "library.side": "right",
+        "library.view": "grid",
+        "playing.side": "left",
+        "player.position": "floating",
+        "player.buttons": [
+          "repeat",
+          "previous",
+          "play",
+          "next"
+        ],
+        "home.sections": {
+          "option": "sections"
+        }
+      }
+    },
+    {
+      "for": {
+        "apps": [
+          "still-music"
+        ],
+        "forms": [
+          "phone"
+        ]
+      },
+      "layout": "still",
+      "options": {
+        "tabs.shown": [
+          "settings",
+          "library",
+          "search",
+          "home"
+        ],
+        "tabs.position": "top",
+        "mini.style": "bar",
+        "player.open": "sheet",
+        "library.view": "grid",
+        "home.sections": [
+          "mixes",
+          "albums",
+          "artists",
+          "shortcuts",
+          "recent"
+        ]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "for": {
+        "apps": [
+          "still-music"
+        ]
+      },
+      "values": {
+        "covers.style": "clay",
+        "covers.colors": "pack",
+        "player.coverLight": "deep",
+        "pages.coverLight": "off",
+        "cover.bounce": {
+          "option": "dance"
+        },
+        "rows.live": false,
+        "logo.live": false,
+        "feel.haptics": false,
+        "playback.autoplay": false,
+        "playback.crossfade": false,
+        "playback.crossfadeStyle": "reverb",
+        "playback.crossfadeAmount": "strong",
+        "playback.softPause": false,
+        "shuffle.memory": false,
+        "player.goosebumps": true,
+        "library.covers": false,
+        "library.sort": "name",
+        "library.albums": false,
+        "library.artists": false,
+        "library.missing": false,
+        "rows.album": true,
+        "rows.quality": true,
+        "panel.from": true,
+        "panel.details": true
+      }
+    }
+  ],
+  "gestures": [
+    {
+      "for": {
+        "apps": [
+          "still-music"
+        ]
+      },
+      "values": {
+        "cover.doubleClick": {
+          "option": "double"
+        },
+        "cover.doubleTap": "radio",
+        "cover.longPress": "menu",
+        "cover.swipeLeft": "queue",
+        "cover.swipeRight": "like",
+        "cover.middleClick": "like",
+        "cover.wheel": "skip",
+        "bar.wheel": "volume",
+        "bar.doubleClick": "open",
+        "bar.middleClick": "play",
+        "mini.swipeLeft": "like",
+        "mini.swipeRight": "queue",
+        "mini.swipeUp": "play",
+        "mini.longPress": "menu",
+        "row.swipeRight": "like",
+        "row.swipeLeft": "playNext",
+        "row.middleClick": "queue",
+        "key.space": "next",
+        "key.slash": "none",
+        "key.ctrl-k": "none",
+        "key.left": "back10",
+        "key.right": "forward10",
+        "key.up": "louder",
+        "key.down": "quieter",
+        "key.l": "like",
+        "key.m": "mute",
+        "key.n": "next",
+        "key.p": "previous",
+        "key.r": "repeat",
+        "key.s": "shuffle",
+        "key.q": "panel"
+      }
+    }
+  ],
+  "images": [
+    {
+      "contexts": [
+        "dark"
+      ],
+      "files": {
+        "background/home": "images/dark.webp",
+        "background/search": "images/dark.webp",
+        "background/library": "images/dark.webp",
+        "background/playing": "images/dark.webp",
+        "background/panel": "images/dark.webp"
+      }
+    },
+    {
+      "contexts": [
+        "light"
+      ],
+      "files": {
+        "background/home": "images/light.webp",
+        "background/search": "images/light.webp",
+        "background/library": "images/light.webp",
+        "background/playing": "images/light.webp",
+        "background/panel": "images/light.webp"
+      }
+    },
+    {
+      "contexts": [
+        "oled"
+      ],
+      "files": {
+        "background/home": "images/oled.webp",
+        "background/search": "images/oled.webp",
+        "background/library": "images/oled.webp",
+        "background/playing": "images/oled.webp",
+        "background/panel": "images/oled.webp"
+      }
+    },
+    {
+      "files": {
+        "logo": "images/logo.svg",
+        "cover": "images/cover.svg",
+        "icons/play": "images/play.svg",
+        "icons/pause": "images/pause.svg",
+        "icons/home": "images/home.svg",
+        "icons/search": "images/search.svg",
+        "icons/library": "images/library.svg",
+        "icons/settings": "images/settings.svg",
+        "icons/heart": "images/heart.svg",
+        "icons/close": "images/close.svg",
+        "icons/chevron-right": "images/chevron-right.svg",
+        "icons/chevron-down": "images/chevron-down.svg",
+        "icons/grip": "images/grip.svg",
+        "icons/add-to-queue": "images/add-to-queue.svg",
+        "icons/play-next": "images/play-next.svg",
+        "icons/check": "images/check.svg"
+      }
+    }
+  ],
+  "sounds": [
+    {
+      "files": {
+        "tick": "sounds/tick.ogg",
+        "toggle-on": "sounds/toggle-on.ogg",
+        "toggle-off": "sounds/toggle-off.ogg",
+        "confirm": "sounds/confirm.ogg",
+        "toast": "sounds/toast.ogg",
+        "error": "sounds/error.ogg"
+      }
+    }
+  ],
+  "needs": {
+    "still-music": 1
+  },
+  "modules": [
+    {
+      "slot": "still-music.tabs",
+      "contract": 1,
+      "web": "modules/words.mjs",
+      "css": "modules/parts.css",
+      "permissions": {
+        "network": []
+      }
+    },
+    {
+      "slot": "still-music.player",
+      "contract": 1,
+      "web": "modules/now.mjs",
+      "css": "modules/parts.css",
+      "permissions": {
+        "network": []
+      }
+    },
+    {
+      "slot": "still-music.full",
+      "contract": 1,
+      "web": "modules/now.mjs",
+      "css": "modules/parts.css",
+      "permissions": {
+        "network": []
+      }
+    },
+    {
+      "slot": "still-music.panel",
+      "contract": 1,
+      "web": "modules/now.mjs",
+      "css": "modules/parts.css",
+      "permissions": {
+        "network": []
+      }
+    },
+    {
+      "slot": "still-music.library",
+      "contract": 1,
+      "web": "modules/words.mjs",
+      "css": "modules/parts.css",
+      "permissions": {
+        "network": []
+      }
+    }
+  ]
+}

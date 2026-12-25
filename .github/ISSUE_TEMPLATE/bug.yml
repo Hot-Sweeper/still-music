@@ -1,0 +1,22 @@
+name: Something is broken
+description: A bug in the app on the computer, on Android, or in the home
+labels: [bug]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options: [Android, Windows, Linux, macOS from source, Home]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In Settings, Updates
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: The steps to get there help the most. Leave out addresses and other private things.
+    validations: { required: true }

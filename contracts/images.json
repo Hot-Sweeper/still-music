@@ -1,0 +1,15 @@
+{
+  "$comment": "Named images a pack may replace (plans/PACK-FORMAT.md, Images). logo: the mark in the library head, on Home and in the bar. cover: what a song without artwork shows; without a pack Still draws one from its sound. Backgrounds: home and search (those pages), library (the library beside the page; its page on the phone), playing (the full player, instead of the cover's light), panel (the now playing panel; desktop only).",
+  "app": "still-music",
+  "version": 1,
+  "images": [
+    "logo",
+    "icons/*",
+    "cover",
+    "background/home",
+    "background/search",
+    "background/library",
+    "background/playing",
+    "background/panel"
+  ]
+}

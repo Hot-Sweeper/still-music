@@ -1,0 +1,603 @@
+{
+  "$comment": "What a gesture or key does (plans/PACK-FORMAT.md, Gestures), each with the safe things it may do; nothing is always one of them, and no list holds anything that deletes, sends or leaves the app. forms: desktop is the computer app, phone the Android app and a narrow window; without forms both. The letters start a search today (typing anywhere does), so that is their default. Fixed: Escape, back, Ctrl+comma (Settings), pulling the full player down. later: the Android app does not do it yet; take the mark away when it does.",
+  "app": "still-music",
+  "version": 1,
+  "actions": [
+    {
+      "name": "play",
+      "title": "action.play"
+    },
+    {
+      "name": "next",
+      "title": "action.next"
+    },
+    {
+      "name": "previous",
+      "title": "action.previous"
+    },
+    {
+      "name": "back10",
+      "title": "action.back10"
+    },
+    {
+      "name": "forward10",
+      "title": "action.forward10"
+    },
+    {
+      "name": "volume",
+      "title": "action.volume"
+    },
+    {
+      "name": "louder",
+      "title": "action.louder"
+    },
+    {
+      "name": "quieter",
+      "title": "action.quieter"
+    },
+    {
+      "name": "speed",
+      "title": "speed"
+    },
+    {
+      "name": "faster",
+      "title": "speed.faster"
+    },
+    {
+      "name": "slower",
+      "title": "speed.slower"
+    },
+    {
+      "name": "skip",
+      "title": "action.skip"
+    },
+    {
+      "name": "seek",
+      "title": "action.seek"
+    },
+    {
+      "name": "mute",
+      "title": "action.mute"
+    },
+    {
+      "name": "like",
+      "title": "action.like"
+    },
+    {
+      "name": "shuffle",
+      "title": "action.shuffle"
+    },
+    {
+      "name": "repeat",
+      "title": "action.repeat"
+    },
+    {
+      "name": "playNext",
+      "title": "action.playNext"
+    },
+    {
+      "name": "queue",
+      "title": "action.queue"
+    },
+    {
+      "name": "playlist",
+      "title": "action.playlist"
+    },
+    {
+      "name": "radio",
+      "title": "action.radio"
+    },
+    {
+      "name": "menu",
+      "title": "action.menu"
+    },
+    {
+      "name": "open",
+      "title": "action.open"
+    },
+    {
+      "name": "panel",
+      "title": "action.panel"
+    },
+    {
+      "name": "search",
+      "title": "action.search"
+    },
+    {
+      "name": "home",
+      "title": "action.home"
+    },
+    {
+      "name": "library",
+      "title": "action.library"
+    }
+  ],
+  "gestures": [
+    {
+      "trigger": "cover.doubleClick",
+      "actions": [
+        "like",
+        "playlist",
+        "queue",
+        "radio",
+        "play",
+        "next",
+        "previous",
+        "menu"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "cover.doubleTap",
+      "actions": [
+        "like",
+        "playlist",
+        "queue",
+        "radio",
+        "play",
+        "next",
+        "previous",
+        "menu"
+      ],
+      "default": "like"
+    },
+    {
+      "trigger": "cover.longPress",
+      "actions": [
+        "like",
+        "playlist",
+        "queue",
+        "radio",
+        "play",
+        "next",
+        "previous",
+        "menu"
+      ],
+      "default": "none"
+    },
+    {
+      "trigger": "cover.swipeLeft",
+      "actions": [
+        "next",
+        "previous",
+        "like",
+        "queue"
+      ],
+      "default": "next"
+    },
+    {
+      "trigger": "cover.swipeRight",
+      "actions": [
+        "previous",
+        "next",
+        "like",
+        "queue"
+      ],
+      "default": "previous"
+    },
+    {
+      "trigger": "cover.middleClick",
+      "actions": [
+        "like",
+        "playlist",
+        "queue",
+        "radio",
+        "play",
+        "next",
+        "previous",
+        "menu"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "cover.wheel",
+      "actions": [
+        "volume",
+        "skip",
+        "seek",
+        "speed"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "bar.wheel",
+      "actions": [
+        "volume",
+        "skip",
+        "seek",
+        "speed"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ],
+      "title": "gesture.barWheel"
+    },
+    {
+      "trigger": "bar.doubleClick",
+      "actions": [
+        "open",
+        "panel",
+        "like",
+        "play"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ],
+      "title": "gesture.barDouble"
+    },
+    {
+      "trigger": "bar.middleClick",
+      "actions": [
+        "play",
+        "like",
+        "mute",
+        "next"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ],
+      "title": "gesture.barMiddle"
+    },
+    {
+      "trigger": "mini.swipeLeft",
+      "actions": [
+        "next",
+        "previous",
+        "like",
+        "queue"
+      ],
+      "default": "next",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "mini.swipeRight",
+      "actions": [
+        "previous",
+        "next",
+        "like",
+        "queue"
+      ],
+      "default": "previous",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "mini.swipeUp",
+      "actions": [
+        "open",
+        "next",
+        "like",
+        "play"
+      ],
+      "default": "open",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "mini.longPress",
+      "actions": [
+        "like",
+        "playlist",
+        "queue",
+        "radio",
+        "play",
+        "next",
+        "previous",
+        "menu"
+      ],
+      "default": "none",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "row.swipeRight",
+      "actions": [
+        "playNext",
+        "queue",
+        "like",
+        "playlist",
+        "radio"
+      ],
+      "default": "playNext",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "row.swipeLeft",
+      "actions": [
+        "queue",
+        "playNext",
+        "like",
+        "playlist",
+        "radio"
+      ],
+      "default": "queue",
+      "forms": [
+        "phone"
+      ]
+    },
+    {
+      "trigger": "row.middleClick",
+      "actions": [
+        "queue",
+        "playNext",
+        "like",
+        "playlist",
+        "radio"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.space",
+      "actions": [
+        "play",
+        "next",
+        "mute",
+        "like"
+      ],
+      "default": "play",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.slash",
+      "actions": [
+        "search"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.ctrl-k",
+      "actions": [
+        "search"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.ctrl-f",
+      "actions": [
+        "search"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.left",
+      "actions": [
+        "previous",
+        "next",
+        "back10",
+        "forward10",
+        "louder",
+        "quieter",
+        "faster",
+        "slower"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.right",
+      "actions": [
+        "previous",
+        "next",
+        "back10",
+        "forward10",
+        "louder",
+        "quieter",
+        "faster",
+        "slower"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.up",
+      "actions": [
+        "previous",
+        "next",
+        "back10",
+        "forward10",
+        "louder",
+        "quieter",
+        "faster",
+        "slower"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.down",
+      "actions": [
+        "previous",
+        "next",
+        "back10",
+        "forward10",
+        "louder",
+        "quieter",
+        "faster",
+        "slower"
+      ],
+      "default": "none",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.l",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.m",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.n",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.p",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.r",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.s",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    },
+    {
+      "trigger": "key.q",
+      "actions": [
+        "search",
+        "like",
+        "mute",
+        "next",
+        "previous",
+        "shuffle",
+        "repeat",
+        "play",
+        "panel",
+        "home",
+        "library"
+      ],
+      "default": "search",
+      "forms": [
+        "desktop"
+      ]
+    }
+  ]
+}

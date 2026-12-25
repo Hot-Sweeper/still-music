@@ -1,0 +1,3 @@
+<resources>
+    <bool name="connect_routes">true</bool>
+</resources>

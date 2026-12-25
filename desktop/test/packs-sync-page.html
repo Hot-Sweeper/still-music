@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Packs page with sync</title>
+<body>
+<script type="module">
+// The Packs page with this computer's sync host, as Still Music passes it (app/app.js SYNC_HOST):
+// a pack whose file never came shows with Remove, and Remove asks the service (pack.remove).
+// packs-sync-page.test.mjs runs it in Electron, no window shown.
+import { StillUI } from '../../app/vendor/still/still-ui.js';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const out = {};
+try {
+  const calls = [];
+  const st = { v: 1, device: { id: 'cccccccccccccccc', name: 'Me', kind: 'computer' }, home: true, devices: [{ id: 'aaaaaaaaaaaaaaaa', name: 'Phone', kind: 'phone', lastSync: Date.now() }], disconnecting: [], held: null, locked: [], connect: null, tailscale: { ok: true }, missing: [{ id: 'org.example.moss', name: 'Moss' }] };
+  // As the preload's sync: answers the result, or throws with the service's code.
+  const DESK = { sync: async (name, args) => { calls.push([name, args]); if (name === 'pack.remove') st.missing = st.missing.filter((x) => x.id !== args.id); return structuredClone(st); } };
+  const SYNC_HOST = { call: (name, args) => DESK.sync(name, args) };
+  const packs = await StillUI.packs.create({ app: 'still-music', contract: {} });
+  const el = StillUI.packsPage(packs, { index: false, arrange: false, sync: SYNC_HOST });
+  document.body.append(el);
+  await wait(80);
+  const row = () => el.querySelector('[data-missing="org.example.moss"]');
+  out.shown = row()?.querySelector('strong')?.textContent || null;
+  out.button = row()?.querySelector('button')?.textContent || null;
+  row().querySelector('button').click();
+  await wait(80);
+  out.removed = !row() && calls.some(([n, a]) => n === 'pack.remove' && a.id === 'org.example.moss');
+} catch (e) { out.error = String(e && e.stack || e); }
+window.__result = out;
+</script>

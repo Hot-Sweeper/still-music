@@ -1,0 +1,150 @@
+{
+  "version": "0.9.26",
+  "date": "2026-12-25",
+  "en": {
+    "summary": "What plays next follows the moment, and speed and reverb stay with each song.",
+    "new": [
+      {
+        "title": "Songs that fit the moment",
+        "line": "What plays next follows what you hear right now. Skip a song and the very next one already takes another way; let it run and Still stays with it."
+      },
+      {
+        "title": "Every touch counts",
+        "line": "Volume, seeking, going back, repeat: all of it tells Still how much you like a song. See it in Settings, Recommendations, Your profile. It stays on your device."
+      },
+      {
+        "title": "Speed and reverb for each song",
+        "line": "Now on the computer too. Set them, leave them alone for a moment, and they come back with the song.",
+        "media": {
+          "src": "speed.jpg",
+          "alt": "The player on the computer with its speed and reverb sliders"
+        }
+      },
+      {
+        "title": "Seven looks",
+        "line": "Settings, Packs: seven looks to choose from, each one tap away.",
+        "media": {
+          "src": "looks.jpg",
+          "alt": "The Packs page with the seven looks"
+        }
+      },
+      {
+        "title": "Where each song is",
+        "line": "On the computer, the player says whether a song streams from home or lies here. Home and All songs offer Keep all on this computer, with progress and Pause."
+      },
+      {
+        "title": "Repeat one song",
+        "line": "On the computer, Repeat goes from off to the list to this song, as on the phone."
+      },
+      {
+        "title": "Recent searches on the computer",
+        "line": "Search shows what you looked for last, and an x clears the field. Accents and word order no longer matter."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Base on the computer",
+        "was": "The same arrangement as Still",
+        "now": "Arranged like the music apps you know: home and search on top, covers on the left, your library beside the page. Quick in a very large library too",
+        "media": {
+          "src": "base.jpg",
+          "alt": "Base on the computer: home and search on top, the library beside the page"
+        }
+      },
+      {
+        "title": "The window",
+        "was": "Opened at the same size every time",
+        "now": "Comes back at the size and place you left it"
+      },
+      {
+        "title": "Disconnecting a home",
+        "was": "Gone at once",
+        "now": "Has Undo, which also brings back what Still learned; without it, the device's key goes back to the home"
+      },
+      {
+        "title": "Battery on the phone",
+        "was": "Talked to home every few seconds",
+        "now": "Stays quiet while no other device is open"
+      },
+      {
+        "title": "Safety",
+        "was": "The key to your home was kept as plain text on the phone",
+        "now": "It is sealed by Android, and your home answers only to its own names"
+      }
+    ],
+    "removed": []
+  },
+  "de": {
+    "summary": "Was als Nächstes läuft, passt zum Moment, und Tempo und Hall bleiben bei jedem Song.",
+    "new": [
+      {
+        "title": "Songs, die zum Moment passen",
+        "line": "Was als Nächstes läuft, richtet sich nach dem, was du gerade hörst. Überspring einen Song, und schon der nächste geht einen anderen Weg; lass ihn laufen, und Still bleibt dabei."
+      },
+      {
+        "title": "Jede Berührung zählt",
+        "line": "Lautstärke, Spulen, Zurück, Wiederholen: alles sagt Still, wie sehr du einen Song magst. Zu sehen in Einstellungen, Empfehlungen, Dein Profil. Es bleibt auf deinem Gerät."
+      },
+      {
+        "title": "Tempo und Hall für jeden Song",
+        "line": "Jetzt auch am Computer. Stell sie ein, lass sie kurz so, und sie kommen mit dem Song wieder.",
+        "media": {
+          "src": "speed.jpg",
+          "alt": "Der Player am Computer mit den Reglern für Tempo und Hall"
+        }
+      },
+      {
+        "title": "Sieben Looks",
+        "line": "Einstellungen, Packs: sieben Looks zur Auswahl, jeder nur einen Tipp entfernt.",
+        "media": {
+          "src": "looks.jpg",
+          "alt": "Die Seite Packs mit den sieben Looks"
+        }
+      },
+      {
+        "title": "Wo jeder Song liegt",
+        "line": "Am Computer sagt der Player, ob ein Song von zu Hause streamt oder hier liegt. Start und Alle Songs bieten an, alles auf diesem Computer zu behalten, mit Fortschritt und Pause."
+      },
+      {
+        "title": "Einen Song wiederholen",
+        "line": "Am Computer geht Wiederholen von aus über die Liste zu diesem Song, wie auf dem Handy."
+      },
+      {
+        "title": "Letzte Suchen am Computer",
+        "line": "Die Suche zeigt, was du zuletzt gesucht hast, und ein x leert das Feld. Akzente und Wortreihenfolge sind egal."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Base am Computer",
+        "was": "Angeordnet wie Still",
+        "now": "Aufgebaut wie die Musik-Apps, die du kennst: Start und Suche oben, Cover links, deine Mediathek neben der Seite. Auch mit sehr vielen Songs schnell",
+        "media": {
+          "src": "base.jpg",
+          "alt": "Base am Computer: Start und Suche oben, die Mediathek neben der Seite"
+        }
+      },
+      {
+        "title": "Das Fenster",
+        "was": "Öffnete sich immer gleich groß",
+        "now": "Kommt so groß und dort zurück, wie du es verlassen hast"
+      },
+      {
+        "title": "Ein Zuhause trennen",
+        "was": "Sofort weg",
+        "now": "Mit Rückgängig, das auch zurückholt, was Still gelernt hat; ohne geht der Schlüssel des Geräts zurück an das Zuhause"
+      },
+      {
+        "title": "Akku auf dem Handy",
+        "was": "Sprach alle paar Sekunden mit deinem Zuhause",
+        "now": "Bleibt still, solange kein anderes Gerät offen ist"
+      },
+      {
+        "title": "Sicherheit",
+        "was": "Der Schlüssel zu deinem Zuhause lag als Klartext auf dem Handy",
+        "now": "Android versiegelt ihn, und dein Zuhause antwortet nur auf seine eigenen Namen"
+      }
+    ],
+    "removed": []
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "version": "0.9.28",
+  "date": "2026-12-26",
+  "en": {
+    "summary": "The code is public, and the app updates without a home.",
+    "new": [
+      {
+        "title": "Still Music is open source",
+        "line": "Anyone can now read how it works, build it, and change it. The code and the downloads for Android, Windows and Linux are on GitHub."
+      },
+      {
+        "title": "Updates without a home",
+        "line": "Used alone, the app now gets its new versions from the public releases. Your home still comes first when you have one."
+      }
+    ],
+    "changed": [],
+    "removed": []
+  },
+  "de": {
+    "summary": "Der Code ist öffentlich, und die App aktualisiert sich auch ohne Zuhause.",
+    "new": [
+      {
+        "title": "Still Music ist Open Source",
+        "line": "Jeder kann jetzt nachlesen, wie es funktioniert, es selbst bauen und verändern. Der Code und die Downloads für Android, Windows und Linux sind auf GitHub."
+      },
+      {
+        "title": "Updates ohne Zuhause",
+        "line": "Ohne Zuhause bekommt die App neue Versionen jetzt aus den öffentlichen Releases. Hast du ein Zuhause, kommt es weiter zuerst."
+      }
+    ],
+    "changed": [],
+    "removed": []
+  }
+}

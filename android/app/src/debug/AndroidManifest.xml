@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test builds only: plain http to the computer the emulator runs on (10.0.2.2), for a throwaway test home, and to
+     127.0.0.1 for device sync through adb reverse (res/xml/test_network.xml). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network" />
+</manifest>

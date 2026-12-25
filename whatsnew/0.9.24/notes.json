@@ -1,0 +1,66 @@
+{
+  "version": "0.9.24",
+  "date": "2026-12-21",
+  "en": {
+    "summary": "Every device shows what it plays through, and Still Music now looks and feels like the rest of Still.",
+    "new": [
+      {
+        "title": "Exact device icons",
+        "line": "Play on shows AirPods, AirPods Max, wired headphones, Bluetooth speakers, a TV or the car, and tells a phone, tablet, laptop and desktop apart."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Messages",
+        "was": "A full-width bar",
+        "now": "A small pill, a little longer when it has Undo"
+      },
+      {
+        "title": "Player sheet",
+        "was": "Closed after a short drag",
+        "now": "Closes past a third or with a quick flick, like every sheet"
+      },
+      {
+        "title": "Haptics",
+        "was": "On release",
+        "now": "The moment you press"
+      },
+      {
+        "title": "Settings",
+        "was": "Its own words and order",
+        "now": "Theme, Home and Updates, the same as every Still app"
+      }
+    ]
+  },
+  "de": {
+    "summary": "Jedes Gerät zeigt, worüber es spielt, und Still Music sieht jetzt aus und fühlt sich an wie der Rest von Still.",
+    "new": [
+      {
+        "title": "Genaue Gerätesymbole",
+        "line": "Abspielen auf zeigt AirPods, AirPods Max, Kopfhörer mit Kabel, Bluetooth-Lautsprecher, einen Fernseher oder das Auto und unterscheidet Handy, Tablet, Laptop und Desktop."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Meldungen",
+        "was": "Eine Leiste über die ganze Breite",
+        "now": "Eine kleine Pille, etwas länger, wenn sie Rückgängig hat"
+      },
+      {
+        "title": "Player-Blatt",
+        "was": "Schloss sich nach kurzem Ziehen",
+        "now": "Schließt sich ab einem Drittel oder mit einem schnellen Wisch, wie jedes Blatt"
+      },
+      {
+        "title": "Haptik",
+        "was": "Beim Loslassen",
+        "now": "Sobald du drückst"
+      },
+      {
+        "title": "Einstellungen",
+        "was": "Eigene Wörter und Reihenfolge",
+        "now": "Design, Zuhause und Updates, wie in jeder Still-App"
+      }
+    ]
+  }
+}

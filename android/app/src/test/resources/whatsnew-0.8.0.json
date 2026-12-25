@@ -1,0 +1,136 @@
+{
+  "version": "0.8.0",
+  "date": "2026-12-15",
+  "summary": "Songs blend into each other, a player you can hold, sound you can shape for every song, and settings that look like the rest of Still.",
+  "new": [
+    {
+      "title": "Covers you can hold",
+      "line": "In the big player the covers sit in a deck: they lift as you touch them and cast a soft shadow.",
+      "media": {
+        "src": "whatsnew/player.jpg",
+        "alt": "The big player with the song's cover lifted from the deck",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "The equalizer is a curve",
+      "line": "Drag the dots up or down to shape the sound, in Settings and for each song.",
+      "media": {
+        "src": "whatsnew/eq.jpg",
+        "alt": "The equalizer as a curve with six dots",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "Cover light",
+      "line": "Choose where the cover's colours glow: the player Off, Glow or Deep, pages Off or Glow, or Minimal for none at all. Pressing play makes the light bloom.",
+      "media": {
+        "src": "whatsnew/cover-light.jpg",
+        "alt": "Settings, Cover light, with Player and Pages",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "Playlists start with Play",
+      "line": "A wide Play with round Shuffle and Download beside it.",
+      "media": {
+        "src": "whatsnew/playlist.jpg",
+        "alt": "A playlist page with Play between Shuffle and Download",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "Every song keeps its own sound",
+      "line": "Balance, width, volume and its own equalizer, heard the moment you change them, also when your phone steers another device."
+    },
+    {
+      "title": "Auto on the phone",
+      "line": "Auto listens to a song and sets its sound for you, now on the phone too."
+    },
+    {
+      "title": "Updates in one place",
+      "line": "Settings, Updates: Update by itself, What's new after each update, and the previous version kept."
+    },
+    {
+      "title": "Songs blend into each other",
+      "line": "Smart crossfade comes to the phone: the next song comes in on the beat, a fade-out is blended across, a hard ending plays out while the next one starts. Albums still play without gaps."
+    },
+    {
+      "title": "Choose how songs blend",
+      "line": "Smooth, Filter, Reverb, or Filter and reverb, and how much, in Settings, Smart crossfade. The same choices as on your computer.",
+      "media": {
+        "src": "whatsnew/crossfade.jpg",
+        "alt": "Settings, Smart crossfade, with How songs blend and How much",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "Speed and reverb in the player",
+      "line": "Turn them on in Settings: two sliders under the controls, for slowed and sped up songs with a soft room around them. Double tap a slider to set it back.",
+      "media": {
+        "src": "whatsnew/speed.jpg",
+        "alt": "The big player with the Speed and Reverb sliders under the controls",
+        "kind": "image"
+      }
+    },
+    {
+      "title": "A new speed for every song",
+      "line": "If you like, each song plays at its own speed within a range you choose. Going back plays it the same, and a song you set by hand keeps yours."
+    }
+  ],
+  "changed": [
+    {
+      "title": "Settings",
+      "was": "Their own look",
+      "now": "Like Still Browser, with green switches"
+    },
+    {
+      "title": "Switches",
+      "was": "Only a tap",
+      "now": "Tap, or grab and slide them",
+      "line": "Every switch and slider step now gives a tap you can feel."
+    },
+    {
+      "title": "Swiping the mini player",
+      "was": "A new way of swiping",
+      "now": "The swipe you know is back"
+    },
+    {
+      "title": "Seeking",
+      "was": "The dot slipped away from your finger",
+      "now": "It stays under your finger"
+    },
+    {
+      "title": "Closing the player",
+      "line": "Nothing hangs out of the panel any more while it closes."
+    },
+    {
+      "title": "Library covers",
+      "was": "Small",
+      "now": "Bigger"
+    },
+    {
+      "title": "Shapes and presses",
+      "line": "Corners are a little rounder, and everything you press answers the same way."
+    },
+    {
+      "title": "Swipe to queue",
+      "line": "The Queued mark is a light grey now."
+    },
+    {
+      "title": "Swiping between tabs",
+      "line": "The keyboard closes as you go."
+    },
+    {
+      "title": "Updating",
+      "was": "An update could stop with a file error",
+      "now": "Updates go through"
+    }
+  ],
+  "removed": [
+    {
+      "title": "The line in the mini player's pill",
+      "line": "The pill stays calm; how far the song is shows in the player."
+    }
+  ]
+}

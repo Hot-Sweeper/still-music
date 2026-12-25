@@ -1,0 +1,394 @@
+{
+ "note": "Made by android/tools/autoadjust-fixtures.mjs from app/autoadjust.js; do not edit.",
+ "cases": [
+  {
+   "name": "centred",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 1,
+     "l": 0.3,
+     "r": 0.3
+    },
+    {
+     "type": "sine",
+     "f": 110,
+     "l": 0.2,
+     "r": 0.2
+    }
+   ],
+   "rate": 22050,
+   "sum": -2061243575,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 0,
+    "windows": 30,
+    "diff": 0,
+    "rho": 1,
+    "one": 0,
+    "side": 0,
+    "only": null
+   }
+  },
+  {
+   "name": "left louder",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 2,
+     "l": 0.4,
+     "r": 0.2
+    },
+    {
+     "type": "noise",
+     "seed": 3,
+     "l": 0.05,
+     "r": 0.05
+    }
+   ],
+   "rate": 22050,
+   "sum": -1800887837,
+   "want": {
+    "pan": 0.49,
+    "width": 1,
+    "feed": 0,
+    "windows": 30,
+    "diff": 5.823995836752633,
+    "rho": 0.8048641196289715,
+    "one": 0,
+    "side": 0.10810122574243909,
+    "only": null
+   }
+  },
+  {
+   "name": "right a little louder",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 4,
+     "l": 0.25,
+     "r": 0.3
+    },
+    {
+     "type": "noise",
+     "seed": 5,
+     "l": 0.08,
+     "r": 0
+    },
+    {
+     "type": "noise",
+     "seed": 6,
+     "l": 0,
+     "r": 0.08
+    }
+   ],
+   "rate": 22050,
+   "sum": -1043201251,
+   "want": {
+    "pan": -0.15,
+    "width": 1,
+    "feed": 0,
+    "windows": 30,
+    "diff": -1.4538246341431702,
+    "rho": 0.9080339030133642,
+    "one": 0,
+    "side": 0.048285124084172355,
+    "only": null
+   }
+  },
+  {
+   "name": "sixties stereo",
+   "secs": 4,
+   "parts": [
+    {
+     "type": "burst",
+     "seed": 7,
+     "period": 0.5,
+     "on": 0.12,
+     "l": 0.6,
+     "r": 0
+    },
+    {
+     "type": "sine",
+     "f": 220,
+     "l": 0,
+     "r": 0.3
+    },
+    {
+     "type": "sine",
+     "f": 330,
+     "l": 0.02,
+     "r": 0.2
+    }
+   ],
+   "rate": 22050,
+   "sum": -905209510,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 1,
+    "windows": 40,
+    "diff": -0.5923376804124707,
+    "rho": 0.061699556916323936,
+    "one": 0.7602313372065186,
+    "side": 0.907397943874504,
+    "only": null
+   }
+  },
+  {
+   "name": "sixties, drums louder",
+   "secs": 4,
+   "parts": [
+    {
+     "type": "burst",
+     "seed": 17,
+     "period": 0.4,
+     "on": 0.15,
+     "l": 0.7,
+     "r": 0.05
+    },
+    {
+     "type": "sine",
+     "f": 196,
+     "l": 0.03,
+     "r": 0.12
+    },
+    {
+     "type": "noise",
+     "seed": 18,
+     "l": 0.03,
+     "r": 0.03
+    }
+   ],
+   "rate": 22050,
+   "sum": -169814193,
+   "want": {
+    "pan": 0.5,
+    "width": 1,
+    "feed": 0.65,
+    "windows": 40,
+    "diff": 10.1451563507114,
+    "rho": 0.3029678383256837,
+    "one": 0.22973792344471475,
+    "side": 0.693927847343699,
+    "only": null
+   }
+  },
+  {
+   "name": "partly apart",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 19,
+     "l": 0.12,
+     "r": 0.12
+    },
+    {
+     "type": "noise",
+     "seed": 20,
+     "l": 0.2,
+     "r": 0
+    },
+    {
+     "type": "noise",
+     "seed": 21,
+     "l": 0,
+     "r": 0.2
+    }
+   ],
+   "rate": 22050,
+   "sum": -1816508071,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 0.75,
+    "windows": 30,
+    "diff": -0.034923899968484315,
+    "rho": 0.25139599465871115,
+    "one": 0,
+    "side": 0.582451711547815,
+    "only": null
+   }
+  },
+  {
+   "name": "one side only",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 8,
+     "l": 0,
+     "r": 0.3
+    },
+    {
+     "type": "sine",
+     "f": 440,
+     "l": 0,
+     "r": 0.2
+    }
+   ],
+   "rate": 22050,
+   "sum": -1824163133,
+   "want": {
+    "pan": 0,
+    "width": 0,
+    "feed": 0,
+    "windows": 30,
+    "diff": -154.98063227244086,
+    "rho": 1,
+    "one": 0,
+    "side": 0,
+    "only": "right"
+   }
+  },
+  {
+   "name": "out of phase",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 9,
+     "l": 0.3,
+     "r": -0.3
+    },
+    {
+     "type": "noise",
+     "seed": 10,
+     "l": 0.05,
+     "r": 0.05
+    }
+   ],
+   "rate": 22050,
+   "sum": -1429480049,
+   "want": {
+    "pan": 0,
+    "width": 0.5,
+    "feed": 0,
+    "windows": 30,
+    "diff": -0.0034292505956405313,
+    "rho": 0.7993290123960057,
+    "one": 0,
+    "side": 35.9325539735228,
+    "only": null
+   }
+  },
+  {
+   "name": "wide but fine",
+   "secs": 3,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 11,
+     "l": 0.2,
+     "r": 0.2
+    },
+    {
+     "type": "noise",
+     "seed": 12,
+     "l": 0.15,
+     "r": 0
+    },
+    {
+     "type": "noise",
+     "seed": 13,
+     "l": 0,
+     "r": 0.15
+    }
+   ],
+   "rate": 22050,
+   "sum": -2020358555,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 0,
+    "windows": 30,
+    "diff": -0.034028232049637994,
+    "rho": 0.6379573584520838,
+    "one": 0,
+    "side": 0.2199788712318402,
+    "only": null
+   }
+  },
+  {
+   "name": "quiet then loud",
+   "secs": 4,
+   "parts": [
+    {
+     "type": "burst",
+     "seed": 14,
+     "period": 2,
+     "on": 1,
+     "l": 0.5,
+     "r": 0.3
+    },
+    {
+     "type": "noise",
+     "seed": 15,
+     "l": 0.002,
+     "r": 0.002
+    }
+   ],
+   "rate": 22050,
+   "sum": -963388864,
+   "want": {
+    "pan": 0.4,
+    "width": 1,
+    "feed": 0,
+    "windows": 20,
+    "diff": 4.436922069711706,
+    "rho": 0.8823596712900078,
+    "one": 0,
+    "side": 0.06250033402044121,
+    "only": null
+   }
+  },
+  {
+   "name": "too short",
+   "secs": 0.5,
+   "parts": [
+    {
+     "type": "noise",
+     "seed": 16,
+     "l": 0.3,
+     "r": 0.3
+    }
+   ],
+   "rate": 22050,
+   "sum": -594211269,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 0,
+    "windows": 0,
+    "diff": 0,
+    "rho": 1,
+    "one": 0,
+    "side": 0,
+    "only": null
+   }
+  },
+  {
+   "name": "silence",
+   "secs": 2,
+   "parts": [],
+   "rate": 22050,
+   "sum": 0,
+   "want": {
+    "pan": 0,
+    "width": 1,
+    "feed": 0,
+    "windows": 0,
+    "diff": 0,
+    "rho": 1,
+    "one": 0,
+    "side": 0,
+    "only": null
+   }
+  }
+ ]
+}

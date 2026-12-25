@@ -1,0 +1,50 @@
+{
+  "version": "0.9.27",
+  "date": "2026-12-25",
+  "en": {
+    "summary": "Mix your own look, and let it draw the covers too.",
+    "new": [
+      {
+        "title": "Mix your own look",
+        "line": "On the computer, in Settings, Packs: take the colours of one look, the letters of another and the covers of a third, or press Roll. Lock what you like and roll on. It syncs to your phone like any pack.",
+        "media": {
+          "src": "mix.jpg",
+          "alt": "Mix your own: the look on the left, its parts on the right"
+        }
+      },
+      {
+        "title": "Covers in the look's own way",
+        "line": "Every look now draws the covers of songs without a picture its own way: clay, paper, night sky, old screens and more, in its own colours. Choose one yourself in Settings, Cover light, on the computer and the phone.",
+        "media": {
+          "src": "looks.jpg",
+          "alt": "The Packs page: every look with a cover it draws"
+        }
+      }
+    ],
+    "changed": [],
+    "removed": []
+  },
+  "de": {
+    "summary": "Misch dir deinen eigenen Look, und lass ihn auch die Cover zeichnen.",
+    "new": [
+      {
+        "title": "Selbst mischen",
+        "line": "Am Computer, in Einstellungen, Packs: nimm die Farben von einem Look, die Schrift von einem anderen und die Cover von einem dritten, oder drück Würfeln. Halt fest, was dir gefällt, und würfle weiter. Dein Handy bekommt den Mix wie jedes Pack.",
+        "media": {
+          "src": "mix.jpg",
+          "alt": "Selbst mischen: links der Look, rechts seine Teile"
+        }
+      },
+      {
+        "title": "Cover passend zum Look",
+        "line": "Jeder Look zeichnet Cover für Songs ohne Bild jetzt auf seine Art: Knete, Papier, Nachthimmel, alte Bildschirme und mehr, in seinen Farben. Selbst aussuchen geht in Einstellungen, Coverlicht, am Computer und am Handy.",
+        "media": {
+          "src": "looks.jpg",
+          "alt": "Die Packs-Seite: jeder Look mit einem Cover, das er zeichnet"
+        }
+      }
+    ],
+    "changed": [],
+    "removed": []
+  }
+}

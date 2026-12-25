@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Its manifest names a host, so INTERNET is what it may ask for (it never uses it). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="Test Tones" android:allowBackup="false">
+        <service android:name=".TonesService" android:exported="true">
+            <intent-filter>
+                <action android:name="app.still.plugin.MUSIC_SOURCE" />
+            </intent-filter>
+            <meta-data android:name="app.still.plugin.manifest" android:value="still-plugin.json" />
+        </service>
+        <provider
+            android:name=".TonesFiles"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

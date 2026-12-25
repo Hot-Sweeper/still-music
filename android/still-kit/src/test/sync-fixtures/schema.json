@@ -1,0 +1,1488 @@
+{
+ "note": "What a record may hold (fieldOk): every path segment passes its rule (the pack id rule of still-packs.js, app ids, option and setting keys), every value is the right kind, unknown record types are refused. What of a person's own syncs is in own.json.",
+ "fields": [
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/still-music/ink/place",
+   "field": {
+    "v": 1.5,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/part/sounds",
+   "field": {
+    "v": false,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/accent",
+   "field": {
+    "v": "#b9a7ff",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/tabs.position",
+   "field": {
+    "v": null,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "pack/org.example.ink",
+   "field": {
+    "v": {
+     "file": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "source": "drop",
+     "added": 1
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "pack/ink",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "apps/still/follow",
+   "field": {
+    "v": false,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "user/setting/cover-light",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "user/layout/phone",
+   "field": {
+    "v": {
+     "layout": "base"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/__proto__/asked",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/constructor/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/prototype/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/__proto__/ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/__proto__",
+   "field": {
+    "v": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "apps/__proto__/follow",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "__proto__",
+   "field": {
+    "v": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/Ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink%2Fx/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/part/modules",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/part/modules",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/approved",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/other-app/ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "pack/ink",
+   "field": {
+    "v": {
+     "file": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "fingerprint": "chosen",
+     "source": "store",
+     "added": 1
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "pack/ink",
+   "field": {
+    "v": {
+     "file": "x"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "pack/ink/extra",
+   "field": {
+    "v": {
+     "file": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "v": "yes",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/place",
+   "field": {
+    "v": "1",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/accent",
+   "field": {
+    "v": {
+     "nested": true
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "v": true
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa",
+    "sig": 5
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "x",
+   "path": "list/shared/ink/on",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "crossfade",
+   "field": {
+    "v": 4,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "__proto__",
+   "field": {
+    "v": 4,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "Still Music",
+   "path": "crossfade",
+   "field": {
+    "v": 4,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "__proto__",
+   "path": "crossfade",
+   "field": {
+    "v": 4,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "likes/song-41",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "likes/song-41",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "likes/__proto__",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music",
+   "path": "likes/x",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "revoked",
+   "key": "",
+   "path": "device/0123456789abcdef",
+   "field": {
+    "v": {
+     "name": "Pixel"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "revoked",
+   "key": "",
+   "path": "device/0123456789abcdef",
+   "field": {
+    "v": {},
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "revoked",
+   "key": "",
+   "path": "device/0123456789abcdef",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "revoked",
+   "key": "",
+   "path": "device/0123456789ABCDEF",
+   "field": {
+    "v": {},
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "revoked",
+   "key": "",
+   "path": "device/0123456789abcdef",
+   "field": {
+    "v": {
+     "name": "Pixel",
+     "extra": 1
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "tabs",
+   "key": "",
+   "path": "x",
+   "field": {
+    "v": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "__proto__",
+   "key": "",
+   "path": "x",
+   "field": {
+    "v": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/part/gestures",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/buttons",
+   "field": {
+    "v": [
+     "back",
+     "settings"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/buttons",
+   "field": {
+    "v": [
+     "back",
+     3
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/option/buttons",
+   "field": {
+    "v": [
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows.live",
+   "field": {
+    "v": false,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows.order",
+   "field": {
+    "v": [
+     "a",
+     "b"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows.live",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "crossfade",
+   "field": {
+    "v": {
+     "nested": true
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "crossfade",
+   "field": {
+    "v": null,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "name",
+   "field": {
+    "v": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows.order",
+   "field": {
+    "v": [
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x",
+     "x"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows%2Flive",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/phone",
+   "field": {
+    "v": {
+     "layout": "base",
+     "options": {
+      "tabs.position": "top"
+     }
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/desktop",
+   "field": {
+    "v": {
+     "layout": "still"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/desktop",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/tablet",
+   "field": {
+    "v": {
+     "layout": "still"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/phone",
+   "field": {
+    "v": {
+     "options": {}
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/phone",
+   "field": {
+    "v": {
+     "layout": "base",
+     "script": "x"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/phone",
+   "field": {
+    "v": {
+     "layout": "base",
+     "options": {
+      "__proto__x": 1
+     }
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "layout/phone",
+   "field": {
+    "v": {
+     "layout": "base",
+     "options": {
+      "tabs.position": {
+       "a": 1
+      }
+     }
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "arrange/phone/tabs.shown",
+   "field": {
+    "v": [
+     "home",
+     "songs"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "arrange/phone",
+   "field": {
+    "v": {
+     "tabs.shown": [
+      "home"
+     ]
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "arrange/tablet/tabs.shown",
+   "field": {
+    "v": [
+     "home"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "arrange/phone/__proto__",
+   "field": {
+    "v": "x",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "gesture/row.swipeLeft",
+   "field": {
+    "v": "like",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "gesture/key.ctrl-k",
+   "field": {
+    "v": "search",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "gesture/row.swipeLeft",
+   "field": {
+    "v": [
+     "like"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "likes/song-41",
+   "field": {
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/own",
+   "path": "likes/song-41",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            1
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": [
+     [
+      [
+       [
+        [
+         [
+          [
+           [
+            [
+             1
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "g": {
+            "h": 1
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "g": {
+            "h": {
+             "i": 1
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "name",
+   "field": {
+    "v": "🎵",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "name",
+   "field": {
+    "v": "a\ud83c",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "name",
+   "field": {
+    "v": "\udfb5\ud83c",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "settings",
+   "key": "still-music",
+   "path": "rows.order",
+   "field": {
+    "v": [
+     "a",
+     "\udfb5"
+    ],
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": {
+     "a\ud83c": 1
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x\ud83c",
+   "field": {
+    "v": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "profile",
+   "key": "still-music/tim",
+   "path": "x",
+   "field": {
+    "v": {
+     "__proto__": 1
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": 1,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": "true",
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": false,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": null,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": 0,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "packs-state",
+   "key": "",
+   "path": "list/shared/ink/on",
+   "field": {
+    "gone": 1,
+    "v": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": true
+  },
+  {
+   "type": "devices",
+   "key": "bbbbbbbbbbbbbbbb",
+   "path": "cccccccccccccccc",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "aaaaaaaaaaaaaaaa",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "gone": true,
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "name": "n"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "",
+   "path": "bbbbbbbbbbbbbbbb",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  },
+  {
+   "type": "devices",
+   "key": "aaaaaaaaaaaaaaaa",
+   "path": "Phone",
+   "field": {
+    "v": {
+     "x": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "s": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "at": "019b3faf1f00-0000-aaaaaaaaaaaaaaaa"
+   },
+   "ok": false
+  }
+ ]
+}

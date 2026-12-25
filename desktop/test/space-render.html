@@ -1,0 +1,94 @@
+<!doctype html><meta charset="utf-8">
+<!-- Renders the reverb slider through the real worklet (app/space.js) offline for reverb.test.mjs. -->
+<script type="module">
+import { createSpaces } from '../../app/space.js';
+import { createSpace } from '../../app/plate.js';
+const fs = 48000, Q = 128;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let seed = 1;
+const noise = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 0x80000000 - 1; };
+const signals = {
+  tone: (t) => .05 * Math.sin(2 * Math.PI * 220 * t),
+  noise: () => .2 * noise(),
+  burst: (t) => (t < .5 ? .2 * noise() : 0),
+  silence: () => 0,
+};
+/** The same script (what is set when) through plate.js here on the page: what the worklet must give, sample for sample. */
+function byHand(x, y, steps) {
+  const n = x.length, l = new Float32Array(n), r = new Float32Array(n), space = createSpace(fs), want = { amount: 0, speed: 1, keepPitch: false };
+  let k = 0;
+  for (let i = 0; i < n; i += Q) {
+    while (k < steps.length && steps[k].frame <= i) { const s = steps[k++]; if (s.clear) space.clear(); if (s.set) space.set(Object.assign(want, s.set), (s.ms ?? 80) / 1000); }
+    space.process(x.subarray(i, i + Q), y.subarray(i, i + Q), l.subarray(i, i + Q), r.subarray(i, i + Q), Math.min(Q, n - i));
+  }
+  return [l, r];
+}
+/** Only what is above `hz` (fourth order), where a click shows. */
+async function above(buffer, hz) {
+  const ctx = new OfflineAudioContext(2, buffer.length, fs), src = ctx.createBufferSource(), pass = [0, 1].map(() => { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hz; f.Q.value = 0; return f; });
+  src.buffer = buffer; src.connect(pass[0]); pass[0].connect(pass[1]); pass[1].connect(ctx.destination); src.start(0);
+  const out = await ctx.startRendering();
+  return [out.getChannelData(0), out.getChannelData(1)];
+}
+/**
+ * `signal` for `secs` through a gain, a deck's place and out, with `steps` ({ at, set, ms, clear }) on the
+ * way. What came out against what went in, and the numbers a click would show in.
+ */
+window.render = async ({ signal, secs, steps = [], mono = false, from = 0, to = secs, decks = 0 }) => {
+  if (decks) return cost(secs, decks);
+  const n = secs * fs, ctx = new OfflineAudioContext(2, n, fs), buf = ctx.createBuffer(mono ? 1 : 2, n, fs);
+  for (let c = 0; c < buf.numberOfChannels; c++) buf.copyToChannel(Float32Array.from({ length: n }, (_, i) => signals[signal](i / fs)), c);
+  const src = ctx.createBufferSource(), mix = ctx.createGain(), bus = ctx.createGain();
+  src.buffer = buf; src.connect(mix); bus.connect(ctx.destination);
+  const spaces = createSpaces(ctx), ready = await spaces.ready, place = spaces.make(mix, bus);
+  await spaces.prepare();
+  const plan = steps.map((s) => ({ ...s, frame: Math.round(s.at * fs / Q) * Q })), active = [];
+  for (const s of plan) ctx.suspend(s.frame / fs).then(async () => {
+    active.push(place.active);
+    if (s.clear) place.clear();
+    if (s.set) place.set(s.set, s.ms);
+    await wait(60); // the message reaches the audio thread before it goes on
+    ctx.resume();
+  });
+  src.start(0);
+  const out = await ctx.startRendering();
+  await wait(60);
+  active.push(place.active);
+  const y = [out.getChannelData(0), out.getChannelData(1)], x = [buf.getChannelData(0), buf.getChannelData(mono ? 0 : 1)];
+  const hand = byHand(x[0], x[1], plan), a = Math.round(from * fs), b = Math.round(to * fs);
+  const high = await above(out, 5000), r = { ready, active, off: 0, peak: 0, step: 0, high: 0, added: 0, sides: 0 };
+  for (let c = 0; c < 2; c++) {
+    for (let i = 0; i < n; i++) {
+      r.off = Math.max(r.off, Math.abs(x[c][i] + hand[c][i] - y[c][i]));
+      if (i < a || i >= b) continue;
+      r.added = Math.max(r.added, Math.abs(y[c][i] - x[c][i]));
+      r.peak = Math.max(r.peak, Math.abs(y[c][i]));
+      if (i > a) r.step = Math.max(r.step, Math.abs(y[c][i] - y[c][i - 1]));
+      r.high = Math.max(r.high, Math.abs(high[c][i]));
+      r.sides = Math.max(r.sides, Math.abs(y[0][i] - y[1][i]));
+    }
+  }
+  return r;
+};
+/** How long `decks` decks with reverb take to render, over the same without it, in % of one core. */
+async function cost(secs, decks) {
+  const time = async (amount) => {
+    const ctx = new OfflineAudioContext(2, secs * fs, fs), buf = ctx.createBuffer(2, fs, fs), spaces = createSpaces(ctx);
+    for (let c = 0; c < 2; c++) buf.copyToChannel(Float32Array.from({ length: fs }, () => .1 * noise()), c);
+    await spaces.prepare();
+    for (let k = 0; k < decks; k++) {
+      const src = ctx.createBufferSource(), mix = ctx.createGain();
+      src.buffer = buf; src.loop = true; src.connect(mix); src.start(0);
+      spaces.make(mix, ctx.destination).set({ amount, speed: .85 }, 0);
+    }
+    await wait(60);
+    const t = performance.now();
+    await ctx.startRendering();
+    return performance.now() - t;
+  };
+  await time(.4);
+  const wet = Math.min(await time(.4), await time(.4), await time(.4)), dry = Math.min(await time(0), await time(0));
+  return { percent: (wet - dry) / (secs * 10), dry: dry / (secs * 10) };
+}
+window.ready = true;
+</script>

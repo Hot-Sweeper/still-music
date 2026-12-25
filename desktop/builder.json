@@ -1,0 +1,51 @@
+{
+  "appId": "app.still.music",
+  "productName": "Still Music",
+  "copyright": "Copyright (c) 2026 Tim and the Still Music contributors",
+  "asar": false,
+  "npmRebuild": false,
+  "directories": {
+    "output": "../out"
+  },
+  "files": [
+    "**/*",
+    "!node_modules/onnxruntime-web/dist/**/*.map",
+    "!node_modules/onnxruntime-node/bin/**/*{cuda,tensorrt}*"
+  ],
+  "artifactName": "still-music-${version}-${os}-${arch}.${ext}",
+  "publish": {
+    "provider": "github",
+    "owner": "Hot-Sweeper",
+    "repo": "still-music"
+  },
+  "linux": {
+    "target": [
+      "AppImage"
+    ],
+    "files": [
+      "!node_modules/onnxruntime-node/bin/napi-v*/{darwin,win32}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**"
+    ],
+    "executableName": "still-music",
+    "icon": "desktop/icon.png",
+    "category": "AudioVideo",
+    "synopsis": "Your own music, in Still's look"
+  },
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "files": [
+      "!node_modules/onnxruntime-node/bin/napi-v*/{darwin,linux}/**",
+      "!node_modules/onnxruntime-node/bin/napi-v*/win32/arm64/**"
+    ],
+    "icon": "desktop/icon.png"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false
+  },
+  "appImage": {
+    "executableArgs": []
+  }
+}

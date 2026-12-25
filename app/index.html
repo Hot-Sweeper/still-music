@@ -1,0 +1,323 @@
+<!doctype html>
+<html class="st-scroll-bar" lang="en" data-theme="oled" data-still-theme="oled">
+<head>
+<meta charset="utf-8">
+<!-- Only this app's own files run here: no script in the page's text, whatever a song, a playlist or a plugin is
+     called. Songs and pictures come from this computer's files (file:), from what is stored (blob:, data:), from
+     your home and from the music sources' picture addresses (http:, https:). fetch() reaches no file. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' file: blob: data: http: https:; media-src 'self' file: blob: data: http: https:; connect-src blob: data: http: https:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000">
+<title>Still Music</title>
+<script src="theme.js"></script>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/still/still-tokens.css">
+<link rel="stylesheet" href="vendor/still/still-ui.css">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<!-- The window's grab band (desktop): moves the window like a title bar, as in the Still browser. First in the page, so the bar's controls later on can cut holes in it. -->
+<div class="win-grab" aria-hidden="true"></div>
+<!-- still-icons: start (scripts/sync-kit.sh, do not edit) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7.6 5.2 18.6 12 7.6 18.8Z" fill="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.6 5.4h3.6v13.2H6.6Z M13.8 5.4h3.6v13.2h-3.6Z" fill="currentColor" stroke-width="1.6"/></symbol>
+<symbol id="i-skip-next" viewBox="0 0 24 24"><path d="M3 6.5 12 12 3 17.5Z M11.5 6.5 20.5 12 11.5 17.5Z" fill="currentColor" stroke-width="2.2"/></symbol>
+<symbol id="i-skip-previous" viewBox="0 0 24 24"><path d="M21 6.5 12 12 21 17.5Z M12.5 6.5 3.5 12 12.5 17.5Z" fill="currentColor" stroke-width="2.2"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M4 7.5h3c4.2 0 5.8 9 10 9h3 M4 16.5h3c1.5 0 2.6-1.1 3.5-2.6 M20 7.5h-3c-1.5 0-2.6 1.1-3.5 2.6 M17.5 5 20 7.5 17.5 10 M17.5 14 20 16.5 17.5 19"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M5 11.5V10a2.5 2.5 0 0 1 2.5-2.5H19 M16.5 5 19 7.5 16.5 10 M19 12.5V14a2.5 2.5 0 0 1-2.5 2.5H5 M7.5 19 5 16.5 7.5 14"/></symbol>
+<symbol id="i-repeat-one" viewBox="0 0 24 24"><path d="M5 11.5V10a2.5 2.5 0 0 1 2.5-2.5H19 M16.5 5 19 7.5 16.5 10 M19 12.5V14a2.5 2.5 0 0 1-2.5 2.5H5 M7.5 19 5 16.5 7.5 14 M11.3 10.8l1.2-.8v4"/></symbol>
+<symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h16 M4 11.5h16 M4 16.5h8.5 M16 14v5l4-2.5Z"/></symbol>
+<symbol id="i-play-next" viewBox="0 0 24 24"><path d="M4 6.5h9 M4 11.5h6 M4 16.5h6 M17 19.5V10 M13.6 13.4 17 10l3.4 3.4"/></symbol>
+<symbol id="i-add-to-queue" viewBox="0 0 24 24"><path d="M4 6.5h16 M4 11.5h9 M4 16.5h9 M17 13v7 M13.5 16.5h7"/></symbol>
+<symbol id="i-lyrics" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5Z M8 9.2h8 M8 12.2h5"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.6s-7.6-4.5-7.6-10.1A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.6 2.4c0 5.6-7.6 10.1-7.6 10.1Z"/></symbol>
+<symbol id="i-heart-filled" viewBox="0 0 24 24"><path d="M12 19.6s-7.6-4.5-7.6-10.1A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.6 2.4c0 5.6-7.6 10.1-7.6 10.1Z" fill="currentColor"/></symbol>
+<symbol id="i-gem" viewBox="0 0 24 24"><path d="M7.3 4.8h9.4l3.8 4.9L12 19.4 3.5 9.7Z M3.5 9.7h17 M9.7 4.8 8.5 9.7 M14.3 4.8l1.2 4.9"/></symbol>
+<symbol id="i-gem-filled" viewBox="0 0 24 24"><path d="M7.3 4.8h9.4l3.8 4.9L12 19.4 3.5 9.7Z" fill="currentColor"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5.5 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z M12 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z M18.5 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><path d="M12 13.8a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z M8.6 8.6a4.8 4.8 0 0 0 0 6.8 M15.4 8.6a4.8 4.8 0 0 1 0 6.8 M5.8 5.8a8.8 8.8 0 0 0 0 12.4 M18.2 5.8a8.8 8.8 0 0 1 0 12.4"/></symbol>
+<symbol id="i-mix" viewBox="0 0 24 24"><path d="M3.5 12c1.6-3.6 3.4-3.6 5 0s3.4 3.6 5 0 3.4-3.6 5 0 2.4 2.4 2 1.6"/></symbol>
+<symbol id="i-equalizer" viewBox="0 0 24 24"><path d="M6 4v16 M12 4v16 M18 4v16 M3.8 14h4.4 M9.8 8h4.4 M15.8 12.5h4.4"/></symbol>
+<symbol id="i-haptics" viewBox="0 0 24 24"><path d="M8.5 4.5h7A1.5 1.5 0 0 1 17 6v12a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 18V6a1.5 1.5 0 0 1 1.5-1.5Z M4 9v6 M20 9v6"/></symbol>
+<symbol id="i-volume-high" viewBox="0 0 24 24"><path d="M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5Z M15.5 9a4.2 4.2 0 0 1 0 6 M18 6.5a7.8 7.8 0 0 1 0 11"/></symbol>
+<symbol id="i-volume-low" viewBox="0 0 24 24"><path d="M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5Z M15.5 9a4.2 4.2 0 0 1 0 6"/></symbol>
+<symbol id="i-volume-mute" viewBox="0 0 24 24"><path d="M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5Z M15.5 9.5l5 5 M20.5 9.5l-5 5"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19Z"/></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4v16 M9.5 4v16 M14 4.6l5 15"/></symbol>
+<symbol id="i-less-like-this" viewBox="0 0 24 24"><path d="M9 17V5.8l8-1.6v4 M9 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M17 11v9 M13.5 16.5 17 20l3.5-3.5"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M9 17.5V6.2l10-2v11.3 M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z M19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"/></symbol>
+<symbol id="i-album" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/></symbol>
+<symbol id="i-artist" viewBox="0 0 24 24"><path d="M12 12a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z M5 20a7 7 0 0 1 14 0"/></symbol>
+<symbol id="i-playlist" viewBox="0 0 24 24"><path d="M4 6.5h11 M4 11.5h11 M4 16.5h6.5 M18.5 16.8V6.3l2.6 1 M18.5 16.8a2.35 2.35 0 1 1-4.7 0 2.35 2.35 0 0 1 4.7 0Z"/></symbol>
+<symbol id="i-wanted" viewBox="0 0 24 24"><path d="M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.5L12 16.5l-6.5 4V5A1.5 1.5 0 0 1 7 3.5Z"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z M12 7.5V12l3 2"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M5 9h14 M5 15h14"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M5.5 9v8.5A1.5 1.5 0 0 0 7 19h10a1.5 1.5 0 0 0 1.5-1.5V9 M10 12.5h4"/></symbol>
+<symbol id="i-unarchive" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M5.5 9v8.5A1.5 1.5 0 0 0 7 19h10a1.5 1.5 0 0 0 1.5-1.5V9 M12 16.5v-4.8 M9.8 13.8 12 11.6l2.2 2.2"/></symbol>
+<symbol id="i-get" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z M12 7.8v8.2 M8.6 12.6 12 16l3.4-3.4"/></symbol>
+<symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v10.5 M7.5 10 12 14.5 16.5 10 M5 16.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5"/></symbol>
+<symbol id="i-sync" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1 M4.5 12a7.5 7.5 0 0 1 13-5.1 M17.8 3.6v3.6h-3.6 M6.2 20.4v-3.6h3.6"/></symbol>
+<symbol id="i-loading" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4 M4.5 19.5l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9 18.5Z"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5v-9a2.5 2.5 0 0 1 2.5-2.5Z M14 5v14"/></symbol>
+<symbol id="i-panel-open" viewBox="0 0 24 24"><path d="M6 5h12a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5v-9a2.5 2.5 0 0 1 2.5-2.5Z M14 5v14"/><path d="M14 5h4a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5h-4Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12 15 18.5"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="M9 5.5 15.5 12 9 18.5"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.5 6 15.5 12 9.5 18"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M6.5 14.5 12 9l5.5 5.5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6.5 9.5 12 15l5.5-5.5"/></symbol>
+<symbol id="i-chevrons-up-down" viewBox="0 0 24 24"><path d="M8.5 9.5 12 6l3.5 3.5 M8.5 14.5 12 18l3.5-3.5"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h13 M13 7l5 5-5 5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5 17.5 17.5 M17.5 6.5 6.5 17.5"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M6.5 12.5 10 16l7.5-8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 16.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12Z M15 15l4.5 4.5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8Z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-2.6-1.5L14.1 2.6h-4.2L9.5 5a7.5 7.5 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9A7.5 7.5 0 0 0 9.5 19l.4 2.4h4.2l.4-2.4a7.5 7.5 0 0 0 2.6-1.5l2.3.9 2-3.4Z"/></symbol>
+<symbol id="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95 M16.95 3.3V7.05H13.2"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5V3.8 M8 7.5 12 3.8 16 7.5 M7 11H5.5v9h13v-9H17"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11 M7.5 10.5 12 15l4.5-4.5 M5 19.5h14"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.75h15 M9.25 6.75V4.5h5.5v2.25 M6.5 6.75 7.6 19.5h8.8l1.1-12.75 M10.25 10.5v5.25 M13.75 10.5v5.25"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.7 14.5 8.8 20.1 9.6 16.05 13.55 17.01 19.13 12 16.5 6.99 19.13 7.95 13.55 3.9 9.6 9.5 8.8Z"/></symbol>
+<symbol id="i-star-filled" viewBox="0 0 24 24"><path d="M12 3.7 14.5 8.8 20.1 9.6 16.05 13.55 17.01 19.13 12 16.5 6.99 19.13 7.95 13.55 3.9 9.6 9.5 8.8Z" fill="currentColor"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M4.5 5.8v4.4h4.4 M5 10a7.5 7.5 0 1 1 .8 5.2 M12 7.6V12l3.1 1.8"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M9.5 9h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5v-9A1.5 1.5 0 0 1 9.5 9Z M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4.5 4.5 0 0 0 6.8.5l2.7-2.7a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5 M14 10.5a4.5 4.5 0 0 0-6.8-.5l-2.7 2.7a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/></symbol>
+<symbol id="i-open-external" viewBox="0 0 24 24"><path d="M13.5 5.5h5v5 M18.5 5.5l-7.4 7.4 M16.5 13.5v3.5a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 17V9A1.5 1.5 0 0 1 7 7.5h3.5"/></symbol>
+<symbol id="i-new-tab" viewBox="0 0 24 24"><path d="M12 8.5v7 M8.5 12h7 M6 3.5h12A2.5 2.5 0 0 1 20.5 6v12a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/></symbol>
+<symbol id="i-close-tab" viewBox="0 0 24 24"><path d="M9.4 9.4l5.2 5.2 M14.6 9.4l-5.2 5.2 M6 3.5h12A2.5 2.5 0 0 1 20.5 6v12a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/></symbol>
+<symbol id="i-close-page" viewBox="0 0 24 24"><path d="M8 6.5h8a5.5 5.5 0 0 1 0 11H8a5.5 5.5 0 0 1 0-11Z M10.2 10.2l3.6 3.6 M13.8 10.2l-3.6 3.6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V8Z M13.5 3v5h5"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4Z M20 15l-4.5-4.5L6 20 M9 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></symbol>
+<symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M14 5h5v5 M10 19H5v-5 M19 5l-5.5 5.5 M5 19l5.5-5.5"/></symbol>
+<symbol id="i-fullscreen-exit" viewBox="0 0 24 24"><path d="M18.5 10.5h-5v-5 M5.5 13.5h5v5 M13.5 10.5 19 5 M10.5 13.5 5 19"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 7v6.5 M12 16.8v.2"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 3.5V16H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5Z"/></symbol>
+<symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 4.2c.55 3.9 2.6 6 6.6 6.6-4 .6-6.05 2.7-6.6 6.6-.55-3.9-2.6-6-6.6-6.6 4-.6 6.05-2.7 6.6-6.6Z M18.2 6.75a1.15 1.15 0 1 0 0-2.3 1.15 1.15 0 0 0 0 2.3Z"/></symbol>
+<symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4.6 3.4 19.2 11l-6.5 1.7-3.1 6.2Z"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z M3.5 12h17 M12 3.5c-2.2 2.3-3.4 5.2-3.4 8.5s1.2 6.2 3.4 8.5c2.2-2.3 3.4-5.2 3.4-8.5S14.2 5.8 12 3.5Z"/></symbol>
+<symbol id="i-theme" viewBox="0 0 24 24"><path d="M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 0 0 0 17c.9 0 1.4-.6 1.4-1.4 0-.4-.2-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.6-1.4 1.4-1.4h1.6a4.9 4.9 0 0 0 4.9-4.9c0-4-3.8-7.3-8.5-7.3Z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01"/></symbol>
+<symbol id="i-dock" viewBox="0 0 24 24"><path d="M7.5 7.5h9a4.5 4.5 0 0 1 4.5 4.5v0a4.5 4.5 0 0 1-4.5 4.5h-9a4.5 4.5 0 0 1-4.5-4.5v-0a4.5 4.5 0 0 1 4.5-4.5Z M8.5 12h7 M13.2 9.8l2.3 2.2-2.3 2.2"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 5 5.9v5.6c0 4.3 2.9 7.7 7 9.3 4.1-1.6 7-5 7-9.3V5.9Z"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 3.2 5 5.9v5.6c0 4.3 2.9 7.7 7 9.3 4.1-1.6 7-5 7-9.3V5.9Z M9 12.2l2 2 4-4.4"/></symbol>
+<symbol id="i-blocker" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M6 6l12 12"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><path d="M8.5 11h7a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-7a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5Z M9.5 11V8.8a2.5 2.5 0 0 1 5 0V11"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><path d="M8.5 15.6a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z M12.1 12H20v3 M17 12v2.5"/></symbol>
+<symbol id="i-cookie" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 4 4 0 0 1-5-5 4 4 0 0 1-4-4Z M8.5 10.5h.01 M15.5 15.5h.01 M11 16h.01"/></symbol>
+<symbol id="i-storage" viewBox="0 0 24 24"><path d="M4.5 6.5c0-1.7 3.4-3 7.5-3s7.5 1.3 7.5 3-3.4 3-7.5 3-7.5-1.3-7.5-3Z M4.5 6.5v11c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-11 M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.5a3 3 0 0 0-3 3v5.5a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3Z M18.5 11v1a6.5 6.5 0 0 1-13 0v-1 M12 18.5v2.5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M15.5 10.5 20.5 7.5v9l-5-3 M4.5 6.5h9.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4.5A1.5 1.5 0 0 1 3 16V8a1.5 1.5 0 0 1 1.5-1.5Z"/></symbol>
+<symbol id="i-location" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15Z M10 20.5a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a10.5 10.5 0 0 1 14 0 M8.5 16a5.5 5.5 0 0 1 7 0 M12 19.5h.01 M2 9a15 15 0 0 1 20 0"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5Z M4 10h16 M8.5 3v4 M15.5 3v4"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M9.75 2.75h4.5a2.75 2.75 0 0 1 2.75 2.75v13a2.75 2.75 0 0 1-2.75 2.75h-4.5a2.75 2.75 0 0 1-2.75-2.75v-13a2.75 2.75 0 0 1 2.75-2.75Z M10.75 18h2.5"/></symbol>
+<symbol id="i-watch" viewBox="0 0 24 24"><path d="M18.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0Z M7.5 7.3l.7-3.6a1.5 1.5 0 0 1 1.5-1.2h4.6a1.5 1.5 0 0 1 1.5 1.2l.7 3.6 M7.5 16.7l.7 3.6a1.5 1.5 0 0 0 1.5 1.2h4.6a1.5 1.5 0 0 0 1.5-1.2l.7-3.6 M12 9v3l2 1.25"/></symbol>
+<symbol id="i-computer" viewBox="0 0 24 24"><path d="M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5v-6.5a2.5 2.5 0 0 1 2.5-2.5Z M9 20h6"/></symbol>
+<symbol id="i-devices" viewBox="0 0 24 24"><path d="M13 15.5H4.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7h11.6a1.7 1.7 0 0 1 1.7 1.7V8.5 M1.5 18.5H13 M16.9 10.5h3.2a1.4 1.4 0 0 1 1.4 1.4v6.7a1.4 1.4 0 0 1-1.4 1.4h-3.2a1.4 1.4 0 0 1-1.4-1.4v-6.7a1.4 1.4 0 0 1 1.4-1.4Z"/></symbol>
+<symbol id="i-window-minimize" viewBox="0 0 24 24"><path d="M6.5 12h11"/></symbol>
+<symbol id="i-window-maximize" viewBox="0 0 24 24"><path d="M8.7 6.5h6.6a2.2 2.2 0 0 1 2.2 2.2v6.6a2.2 2.2 0 0 1-2.2 2.2h-6.6a2.2 2.2 0 0 1-2.2-2.2v-6.6a2.2 2.2 0 0 1 2.2-2.2Z"/></symbol>
+<symbol id="i-window-restore" viewBox="0 0 24 24"><path d="M8 8.8h5.4a1.8 1.8 0 0 1 1.8 1.8v5.4a1.8 1.8 0 0 1-1.8 1.8h-5.4a1.8 1.8 0 0 1-1.8-1.8v-5.4a1.8 1.8 0 0 1 1.8-1.8Z M9.5 6.5h6.3a1.7 1.7 0 0 1 1.7 1.7v6.3"/></symbol>
+<symbol id="i-window-close" viewBox="0 0 24 24"><path d="M7.5 7.5 16.5 16.5 M16.5 7.5 7.5 16.5"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5.5 M6.5 11 12 5.5 17.5 11"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><path d="M9 7.5h6a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 15V9A1.5 1.5 0 0 1 9 7.5Z" fill="currentColor"/></symbol>
+<symbol id="i-enter" viewBox="0 0 24 24"><path d="M19.5 5.5v7a2.5 2.5 0 0 1-2.5 2.5H5 M9 11l-4 4 4 4"/></symbol>
+<symbol id="i-security-key" viewBox="0 0 24 24"><path d="M9.5 3.5h5V9h-5Z M8.5 9h7a1.5 1.5 0 0 1 1.5 1.5V17a3.5 3.5 0 0 1-3.5 3.5h-3A3.5 3.5 0 0 1 7 17v-6.5A1.5 1.5 0 0 1 8.5 9Z M12 13.5v3"/></symbol>
+<symbol id="i-songs" viewBox="0 0 24 24"><path d="M7 14.7a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0 -5Z M17 12.7a2.5 2.5 0 1 1 0 5a2.5 2.5 0 1 1 0 -5Z M8.9 6.4H9.5V17.2H8.9Z M18.9 4.4H19.5V15.2H18.9Z M8.9 6.2L19.5 4.1V5.9L8.9 8Z" fill="currentColor"/></symbol>
+<symbol id="i-missing" viewBox="0 0 24 24"><path d="M8.2 8.4a3.8 3.8 0 1 1 5.8 3.2c-1.3.8-2 1.6-2 3v.5 M12 19.6h.01" stroke-width="3"/></symbol>
+<symbol id="i-tablet" viewBox="0 0 24 24"><path d="M7.5 3h9A2.5 2.5 0 0 1 19 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18.5v-13A2.5 2.5 0 0 1 7.5 3Z M11 18h2"/></symbol>
+<symbol id="i-laptop" viewBox="0 0 24 24"><path d="M7 5h10a2 2 0 0 1 2 2v8H5V7a2 2 0 0 1 2-2Z M2.5 18.5h19"/></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><path d="M6 4h12a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 16H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 4Z M12 16v4 M8.5 20h7"/></symbol>
+<symbol id="i-airpods" viewBox="0 0 24 24"><path d="M8 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z M7.6 10v8.3a1.2 1.2 0 0 0 2.4 0V9.2 M16 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z M16.4 10v8.3a1.2 1.2 0 0 1-2.4 0V9.2"/></symbol>
+<symbol id="i-airpods-max" viewBox="0 0 24 24"><path d="M5 12.5V11a7 7 0 0 1 14 0v1.5 M8 10.5a4 4 0 0 1 8 0 M6 12a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2Z M18 12a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2Z"/></symbol>
+<symbol id="i-earbuds" viewBox="0 0 24 24"><path d="M7.5 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z M6.3 10.7V8.7a1.2 1.2 0 0 1 2.4 0v2 M16.5 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z M15.3 10.7V8.7a1.2 1.2 0 0 1 2.4 0v2"/></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3 M5.5 13.5h2v7h-2A1.5 1.5 0 0 1 4 19v-4a1.5 1.5 0 0 1 1.5-1.5Z M18.5 13.5h-2v7h2A1.5 1.5 0 0 0 20 19v-4a1.5 1.5 0 0 0-1.5-1.5Z"/></symbol>
+<symbol id="i-headphones-wired" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2 M5.5 12.5h2v6h-2A1.5 1.5 0 0 1 4 17v-3a1.5 1.5 0 0 1 1.5-1.5Z M18.5 12.5h-2v6h2A1.5 1.5 0 0 0 20 17v-3a1.5 1.5 0 0 0-1.5-1.5Z M17.5 18.5v.5a2.5 2.5 0 0 1-2.5 2.5h-2.5 M12.5 20.2v2.6"/></symbol>
+<symbol id="i-speaker-bluetooth" viewBox="0 0 24 24"><path d="M10 3h4a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z M12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z M12 6.6a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"/></symbol>
+<symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5Z M15.5 9a4.2 4.2 0 0 1 0 6 M18 7.5a6.8 6.8 0 0 1 0 9"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M6.5 6.8 5 12h14l-1.5-5.2a2 2 0 0 0-1.9-1.3H8.4a2 2 0 0 0-1.9 1.3Z M4.5 12h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z M6 18v1.5 M18 18v1.5 M7 15h1.5 M15.5 15H17"/></symbol>
+<symbol id="i-hearing-aid" viewBox="0 0 24 24"><path d="M8 9a5 5 0 0 1 10 0c0 2.6-1.8 3.6-2.6 5.4-.8 1.8-1 4.1-3.4 4.1a2.8 2.8 0 0 1-2.8-2.5 M10.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.8 1.8-1.5 2.4 M18.6 5.2c1 1 1.4 2.3 1.4 3.8"/></symbol>
+<symbol id="i-tv" viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z M8.5 2.5 12 5.5l3.5-3 M8 21.5h8"/></symbol>
+<symbol id="i-walk" viewBox="0 0 24 24"><path d="M11.4 4.7a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0Z M12.6 9L11.3 13.38A1.6 1.6 0 0 0 11.83 15.07L13.77 16.65A1.6 1.6 0 0 1 14.32 17.54L15 20.6 M11 14.4L10.29 17.07A1.6 1.6 0 0 1 9.98 17.67L7.6 20.6 M12.6 9L9.42 10.67A1.6 1.6 0 0 0 8.62 11.68L8 14 M12.6 9L14.51 11.6A1.6 1.6 0 0 0 15.26 12.16L17.6 13"/></symbol>
+<symbol id="i-bike" viewBox="0 0 24 24"><path d="M2.5 16a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z M14.5 16a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z M6 16L9.09 10.18A1.1 1.1 0 0 1 10.06 9.6L13.02 9.6A1.1 1.1 0 0 1 14 11.19L11.9 15.39A1.1 1.1 0 0 1 10.92 16L6 16 M18 16L15.06 8.16A1.3 1.3 0 0 1 16.28 6.4L16.8 6.4 M7.9 6.8h2.9"/></symbol>
+<symbol id="i-train" viewBox="0 0 24 24"><path d="M5 7.8A4 4 0 0 1 9 3.8L15 3.8A4 4 0 0 1 19 7.8L19 13.2A4 4 0 0 1 15 17.2L9 17.2A4 4 0 0 1 5 13.2Z M5 10.8h14 M9 14h.01 M15 14h.01 M8.4 17.4L6.2 20.4 M15.6 17.4L17.8 20.4"/></symbol>
+<symbol id="i-tram" viewBox="0 0 24 24"><path d="M6 9.8A3.2 3.2 0 0 1 9.2 6.6L14.8 6.6A3.2 3.2 0 0 1 18 9.8L18 14.4A3.2 3.2 0 0 1 14.8 17.6L9.2 17.6A3.2 3.2 0 0 1 6 14.4Z M6 12h12 M9.4 14.9h.01 M14.6 14.9h.01 M9.2 3.6L14.8 3.6 M12 3.6v3 M9 17.8L7.2 20.4 M15 17.8L16.8 20.4"/></symbol>
+<symbol id="i-bus" viewBox="0 0 24 24"><path d="M4.6 7.2A3 3 0 0 1 7.6 4.2L16.4 4.2A3 3 0 0 1 19.4 7.2L19.4 14.4A3 3 0 0 1 16.4 17.4L7.6 17.4A3 3 0 0 1 4.6 14.4Z M4.6 11.4h14.8 M8.2 14.4h.01 M15.8 14.4h.01 M7.8 17.6v2.2M16.2 17.6v2.2 M9.8 7.4h4.4"/></symbol>
+<symbol id="i-airport" viewBox="0 0 24 24"><path d="M11.05 3.6A1.31 1.31 0 0 1 12.95 3.6L13.51 4.19A1.4 1.4 0 0 1 13.9 5.16L13.9 8.83A1 1 0 0 0 14.39 9.69L20.02 13.05A1.2 1.2 0 0 1 20.6 14.08L20.6 14.5A0.84 0.84 0 0 1 19.54 15.31L14.91 14.07A0.8 0.8 0 0 0 13.9 14.84L13.9 17.01A0.8 0.8 0 0 0 14.21 17.64L15.85 18.93A0.9 0.9 0 0 1 16.2 19.64L16.2 20A0.63 0.63 0 0 1 15.42 20.61L12.14 19.83A0.6 0.6 0 0 0 11.86 19.83L8.58 20.61A0.63 0.63 0 0 1 7.8 20L7.8 19.64A0.9 0.9 0 0 1 8.15 18.93L9.79 17.64A0.8 0.8 0 0 0 10.1 17.01L10.1 14.84A0.8 0.8 0 0 0 9.09 14.07L4.46 15.31A0.84 0.84 0 0 1 3.4 14.5L3.4 14.08A1.2 1.2 0 0 1 3.98 13.05L9.61 9.69A1 1 0 0 0 10.1 8.83L10.1 5.16A1.4 1.4 0 0 1 10.49 4.19Z"/></symbol>
+<symbol id="i-parking" viewBox="0 0 24 24"><path d="M4 8.6A4.6 4.6 0 0 1 8.6 4L15.4 4A4.6 4.6 0 0 1 20 8.6L20 15.4A4.6 4.6 0 0 1 15.4 20L8.6 20A4.6 4.6 0 0 1 4 15.4Z M9.8 16.6V7.8h2.9a2.75 2.75 0 0 1 0 5.5H9.8"/></symbol>
+<symbol id="i-bakery" viewBox="0 0 24 24"><path d="M7.8 4.8h8.4a3.7 3.7 0 0 1 2 6.8V17.4a2 2 0 0 1-2 2H7.8a2 2 0 0 1-2-2V11.6a3.7 3.7 0 0 1 2-6.8Z"/></symbol>
+<symbol id="i-cafe" viewBox="0 0 24 24"><path d="M5.8 9.4h9.8a.8.8 0 0 1 .8.8v4.4a5 5 0 0 1-5 5h-1.4a5 5 0 0 1-5-5v-4.4a.8.8 0 0 1 .8-.8Z M16.4 10.9h1.2a2.5 2.5 0 0 1 0 5h-1.5 M8.9 3.8c-.9 1 .9 1.6 0 2.6M12.5 3.8c-.9 1 .9 1.6 0 2.6"/></symbol>
+<symbol id="i-restaurant" viewBox="0 0 24 24"><path d="M5.6 3.8v4.6a2.9 2.9 0 0 0 5.8 0V3.8M8.5 3.8v16.4 M17.4 20.2V4.4c0-.5-.4-.7-.8-.5-2 1.2-3 3.9-3 7.2v1.3a1.2 1.2 0 0 0 1.2 1.2h2.6"/></symbol>
+<symbol id="i-fast-food" viewBox="0 0 24 24"><path d="M5.7 10.6a1.1 1.1 0 0 1-1.1-1.3C5.2 6.5 8.2 4.6 12 4.6s6.8 1.9 7.4 4.7a1.1 1.1 0 0 1-1.1 1.3Z M4 14c1.33 0 1.33 1 2.67 1s1.33-1 2.66-1 1.34 1 2.67 1 1.33-1 2.67-1 1.33 1 2.66 1 1.34-1 2.67-1 M5 18.4h14a2 2 0 0 1-2 1.6H7a2 2 0 0 1-2-1.6Z"/></symbol>
+<symbol id="i-groceries" viewBox="0 0 24 24"><path d="M3.69 11.24A1.2 1.2 0 0 1 4.86 9.8L19.14 9.8A1.2 1.2 0 0 1 20.31 11.24L18.95 18.03A2.2 2.2 0 0 1 16.8 19.8L7.2 19.8A2.2 2.2 0 0 1 5.05 18.03Z M8 9.6l2.4-5M16 9.6l-2.4-5 M9.8 13.4v2.8M14.2 13.4v2.8"/></symbol>
+<symbol id="i-shop" viewBox="0 0 24 24"><path d="M5.4 9.98A2.2 2.2 0 0 1 7.59 8L16.41 8A2.2 2.2 0 0 1 18.6 9.98L19.36 17.78A2.2 2.2 0 0 1 17.17 20.2L6.83 20.2A2.2 2.2 0 0 1 4.64 17.78Z M8.8 11V7a3.2 3.2 0 0 1 6.4 0v4"/></symbol>
+<symbol id="i-pharmacy" viewBox="0 0 24 24"><path d="M9.2 5.9A1.9 1.9 0 0 1 11.1 4L12.9 4A1.9 1.9 0 0 1 14.8 5.9L14.8 8A1.2 1.2 0 0 0 16 9.2L18.1 9.2A1.9 1.9 0 0 1 20 11.1L20 12.9A1.9 1.9 0 0 1 18.1 14.8L16 14.8A1.2 1.2 0 0 0 14.8 16L14.8 18.1A1.9 1.9 0 0 1 12.9 20L11.1 20A1.9 1.9 0 0 1 9.2 18.1L9.2 16A1.2 1.2 0 0 0 8 14.8L5.9 14.8A1.9 1.9 0 0 1 4 12.9L4 11.1A1.9 1.9 0 0 1 5.9 9.2L8 9.2A1.2 1.2 0 0 0 9.2 8Z"/></symbol>
+<symbol id="i-hospital" viewBox="0 0 24 24"><path d="M4 8.6A4.6 4.6 0 0 1 8.6 4L15.4 4A4.6 4.6 0 0 1 20 8.6L20 15.4A4.6 4.6 0 0 1 15.4 20L8.6 20A4.6 4.6 0 0 1 4 15.4Z M12 8.4v7.2M8.4 12h7.2"/></symbol>
+<symbol id="i-fuel" viewBox="0 0 24 24"><path d="M4.8 20V6.8a2.4 2.4 0 0 1 2.4-2.4h4.6a2.4 2.4 0 0 1 2.4 2.4V20 M3.4 20h12.2 M7.6 8.6A1 1 0 0 1 8.6 7.6L10.4 7.6A1 1 0 0 1 11.4 8.6L11.4 10A1 1 0 0 1 10.4 11L8.6 11A1 1 0 0 1 7.6 10Z M14.2 13L15.2 13A1.4 1.4 0 0 1 16.6 14.4L16.6 16.4 M16.6 16.2a1.9 1.9 0 0 0 3.8 0V10.4a2 2 0 0 0-.6-1.4L17.4 6.6"/></symbol>
+<symbol id="i-charging" viewBox="0 0 24 24"><path d="M13.4 6.5A1.1 1.1 0 0 0 11.47 5.63L6.85 11.15A1.5 1.5 0 0 0 8 13.6L9.45 13.6A1.5 1.5 0 0 1 10.93 15.33L10.6 17.5A1.1 1.1 0 0 0 12.53 18.37L17.15 12.85A1.5 1.5 0 0 0 16 10.4L14.55 10.4A1.5 1.5 0 0 1 13.07 8.67Z"/></symbol>
+<symbol id="i-cash" viewBox="0 0 24 24"><path d="M3.2 9.2A2.8 2.8 0 0 1 6 6.4L18 6.4A2.8 2.8 0 0 1 20.8 9.2L20.8 14.8A2.8 2.8 0 0 1 18 17.6L6 17.6A2.8 2.8 0 0 1 3.2 14.8Z M9.7 12a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0Z M6.9 12h.01 M17.1 12h.01"/></symbol>
+<symbol id="i-toilets" viewBox="0 0 24 24"><path d="M5.8 5.2a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z M15 5.2a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0Z M6.3 10.95A1.2 1.2 0 0 1 8.5 10.95L9.81 13.98A1.3 1.3 0 0 1 8.62 15.8L6.18 15.8A1.3 1.3 0 0 1 4.99 13.98Z M7.4 16v4.2 M14.2 10.8A1.8 1.8 0 0 1 16 9L17.2 9A1.8 1.8 0 0 1 19 10.8L19 13.6A1.8 1.8 0 0 1 17.2 15.4L16 15.4A1.8 1.8 0 0 1 14.2 13.6Z M16.6 15.6v4.6"/></symbol>
+<symbol id="i-post" viewBox="0 0 24 24"><path d="M3.2 8.2A2.8 2.8 0 0 1 6 5.4L18 5.4A2.8 2.8 0 0 1 20.8 8.2L20.8 15.8A2.8 2.8 0 0 1 18 18.6L6 18.6A2.8 2.8 0 0 1 3.2 15.8Z M4.4 7.6L10.79 12.47A2 2 0 0 0 13.21 12.47L19.6 7.6"/></symbol>
+<symbol id="i-museum" viewBox="0 0 24 24"><path d="M11.21 3.85A1.6 1.6 0 0 1 12.79 3.85L19.9 7.91A1 1 0 0 1 20.4 8.78L20.4 9A0.8 0.8 0 0 1 19.6 9.8L4.4 9.8A0.8 0.8 0 0 1 3.6 9L3.6 8.78A1 1 0 0 1 4.1 7.91Z M6.8 13v3.4M12 13v3.4M17.2 13v3.4M4 20h16"/></symbol>
+<symbol id="i-castle" viewBox="0 0 24 24"><path d="M5.75 20A0.95 0.95 0 0 1 4.8 19.05L4.8 5.55A0.95 0.95 0 0 1 5.75 4.6L7.45 4.6A0.95 0.95 0 0 1 8.4 5.55L8.4 6.9A0.9 0.9 0 0 0 9.3 7.8L9.3 7.8A0.9 0.9 0 0 0 10.2 6.9L10.2 5.55A0.95 0.95 0 0 1 11.15 4.6L12.85 4.6A0.95 0.95 0 0 1 13.8 5.55L13.8 6.9A0.9 0.9 0 0 0 14.7 7.8L14.7 7.8A0.9 0.9 0 0 0 15.6 6.9L15.6 5.55A0.95 0.95 0 0 1 16.55 4.6L18.25 4.6A0.95 0.95 0 0 1 19.2 5.55L19.2 19.05A0.95 0.95 0 0 1 18.25 20Z M9.7 20v-3.2a2.3 2.3 0 0 1 4.6 0V20"/></symbol>
+<symbol id="i-viewpoint" viewBox="0 0 24 24"><path d="M3.4 15.8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z M13.4 15.8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z M10.6 15.2a1.6 1.6 0 0 1 2.8 0 M3.6 14.4L5.28 7.5A1.7 1.7 0 0 1 6.94 6.2L7.77 6.2A1.7 1.7 0 0 1 9.44 7.61L10.6 14.4 M20.4 14.4L18.72 7.5A1.7 1.7 0 0 0 17.06 6.2L16.23 6.2A1.7 1.7 0 0 0 14.56 7.61L13.4 14.4"/></symbol>
+<symbol id="i-mountain" viewBox="0 0 24 24"><path d="M5.01 19.2A1.6 1.6 0 0 1 3.58 16.88L7.87 8.41A1.8 1.8 0 0 1 11.05 8.35L12.51 10.96A0.9 0.9 0 0 0 14.03 11.04L14.2 10.8A1.18 1.18 0 0 1 16.14 10.84L19.98 16.73A1.6 1.6 0 0 1 18.64 19.2Z"/></symbol>
+<symbol id="i-hotel" viewBox="0 0 24 24"><path d="M3.8 5.4v13.4M3.8 15.8h16.4M20.2 18.8v-4.2a3.4 3.4 0 0 0-3.4-3.4H11.2a.8.8 0 0 0-.8.8v3.8 M5.4 11.3a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"/></symbol>
+<symbol id="i-school" viewBox="0 0 24 24"><path d="M11.26 4.78A1.6 1.6 0 0 1 12.74 4.78L19.73 8.42A1.1 1.1 0 0 1 19.73 10.38L12.74 14.02A1.6 1.6 0 0 1 11.26 14.02L4.27 10.38A1.1 1.1 0 0 1 4.27 8.42Z M6.6 12.2v3.8c0 1.6 2.4 2.9 5.4 2.9s5.4-1.3 5.4-2.9v-3.8M20.6 10.4v4.6"/></symbol>
+<symbol id="i-park" viewBox="0 0 24 24"><path d="M12 20.6v-8M12 16.4l2.8-2.6 M8.2 16.4a4.4 4.4 0 0 1-1.5-8.5 5.4 5.4 0 0 1 10.6 0 4.4 4.4 0 0 1-1.5 8.5"/></symbol>
+<symbol id="i-bar" viewBox="0 0 24 24"><path d="M6.2 8.2h9.6v9.6a2.2 2.2 0 0 1-2.2 2.2H8.4a2.2 2.2 0 0 1-2.2-2.2Z M15.8 10.6h1.6a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1-2.2 2.2h-1.6 M6.2 8.2a2.2 2.2 0 0 1 1.7-3.6 3.6 3.6 0 0 1 6.2 0 2.2 2.2 0 0 1 1.7 3.6M9.5 11.8v4.4M12.5 11.8v4.4"/></symbol>
+<symbol id="i-city" viewBox="0 0 24 24"><path d="M3.2 20h17.6 M5.2 20v-7.2a1.8 1.8 0 0 1 1.8-1.8h2.6M9.6 20V6a2 2 0 0 1 2-2h5.2a2 2 0 0 1 2 2v14 M13 8h2.4M13 11.8h2.4M13 15.6h2.4"/></symbol>
+<symbol id="i-village" viewBox="0 0 24 24"><path d="M3 20h18 M4.6 20L4.6 13.7A1.5 1.5 0 0 1 5.13 12.55L7.43 10.61A1.5 1.5 0 0 1 9.37 10.61L11.67 12.55A1.5 1.5 0 0 1 12.2 13.7L12.2 20 M9.8 8.2L13.13 5.48A1.7 1.7 0 0 1 15.28 5.47L18.77 8.29A1.7 1.7 0 0 1 19.4 9.61L19.4 20"/></symbol>
+<symbol id="i-street" viewBox="0 0 24 24"><path d="M5.6 20 9 4M18.4 20 15 4M12 4.4v1.8M12 11v2M12 17.6v2.2"/></symbol>
+<symbol id="i-house" viewBox="0 0 24 24"><path d="M4.6 11.7a2.4 2.4 0 0 1 .8-1.8l5.2-4.6a2.2 2.2 0 0 1 2.8 0l5.2 4.6a2.4 2.4 0 0 1 .8 1.8V17.6a2.4 2.4 0 0 1-2.4 2.4H7a2.4 2.4 0 0 1-2.4-2.4Z M9.8 20v-3.6a2.2 2.2 0 0 1 4.4 0V20"/></symbol>
+<symbol id="i-turn-straight" viewBox="0 0 24 24"><path d="M12 20.4V4.4 M7.2 9L11.51 4.69A0.7 0.7 0 0 1 12.49 4.69L16.8 9"/></symbol>
+<symbol id="i-turn-right" viewBox="0 0 24 24"><path d="M6.8 20.4L6.8 13.6A4.6 4.6 0 0 1 11.4 9L19.4 9 M15 4.4L19.11 8.51A0.7 0.7 0 0 1 19.11 9.49L15 13.6"/></symbol>
+<symbol id="i-turn-left" viewBox="0 0 24 24"><path d="M17.2 20.4L17.2 13.6A4.6 4.6 0 0 0 12.6 9L4.6 9 M9 4.4L4.89 8.51A0.7 0.7 0 0 0 4.89 9.49L9 13.6"/></symbol>
+<symbol id="i-turn-slight-right" viewBox="0 0 24 24"><path d="M8.4 20.4L8.4 15.51A4.6 4.6 0 0 1 9.75 12.25L17.2 4.8 M10.8 4.6L16.7 4.6A0.7 0.7 0 0 1 17.4 5.3L17.4 11.2"/></symbol>
+<symbol id="i-turn-slight-left" viewBox="0 0 24 24"><path d="M15.6 20.4L15.6 15.51A4.6 4.6 0 0 0 14.25 12.25L6.8 4.8 M13.2 4.6L7.3 4.6A0.7 0.7 0 0 0 6.6 5.3L6.6 11.2"/></symbol>
+<symbol id="i-turn-sharp-right" viewBox="0 0 24 24"><path d="M7 20.4L7 11.13A3.2 3.2 0 0 1 12.46 8.86L18.6 15 M18.8 8.6L18.8 14.5A0.7 0.7 0 0 1 18.1 15.2L12.2 15.2"/></symbol>
+<symbol id="i-turn-sharp-left" viewBox="0 0 24 24"><path d="M17 20.4L17 11.13A3.2 3.2 0 0 0 11.54 8.86L5.4 15 M5.2 8.6L5.2 14.5A0.7 0.7 0 0 0 5.9 15.2L11.8 15.2"/></symbol>
+<symbol id="i-turn-around" viewBox="0 0 24 24"><path d="M17.2 20.4V9.2a4.7 4.7 0 0 0-9.4 0V16.4 M3.4 12L7.31 15.91A0.7 0.7 0 0 0 8.29 15.91L12.2 12"/></symbol>
+<symbol id="i-roundabout" viewBox="0 0 24 24"><path d="M8.3 12.6a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0 -7.4 0Z M12 20.6v-4.3M12 8.9V3.4 M8.4 6.8L11.51 3.69A0.7 0.7 0 0 1 12.49 3.69L15.6 6.8"/></symbol>
+<symbol id="i-arrive" viewBox="0 0 24 24"><path d="M5.8 20.6V4.6 M5.8 5.2h11.2a1.3 1.3 0 0 1 1.1 2L16.4 9.9l1.7 2.7a1.3 1.3 0 0 1-1.1 2H5.8"/></symbol>
+<symbol id="i-keep-left" viewBox="0 0 24 24"><path d="M12 20.4L12 16.29A5 5 0 0 0 10.98 13.26L5.6 6.2 M4.2 11.2L4.9 6.09A0.7 0.7 0 0 1 5.69 5.5L10.8 6.2"/></symbol>
+<symbol id="i-keep-right" viewBox="0 0 24 24"><path d="M12 20.4L12 16.29A5 5 0 0 1 13.02 13.26L18.4 6.2 M19.8 11.2L19.1 6.09A0.7 0.7 0 0 0 18.31 5.5L13.2 6.2"/></symbol>
+</defs>
+</svg>
+<!-- still-icons: end -->
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="top-l">
+      <a class="brand" href="#/" aria-label="Still Music">
+        <span class="mark mark-bars" aria-hidden="true"><i><svg viewBox="0 0 30 22"><rect x="0" y="7" width="4" height="8" rx="2"/></svg></i><i><svg viewBox="0 0 30 22"><rect x="6.5" y="3" width="4" height="16" rx="2"/></svg></i><i><svg viewBox="0 0 30 22"><rect x="13" y="0" width="4" height="22" rx="2"/></svg></i><i><svg viewBox="0 0 30 22"><rect x="19.5" y="3" width="4" height="16" rx="2"/></svg></i><i><svg viewBox="0 0 30 22"><rect x="26" y="7" width="4" height="8" rx="2"/></svg></i></span>
+        <span>Still Music</span>
+      </a>
+      <div class="hist">
+        <button class="ib sm" data-cmd="back" data-label="back"><svg class="ic"><use href="#i-back"/></svg></button>
+        <button class="ib sm" data-cmd="forward" data-label="forward"><svg class="ic"><use href="#i-forward"/></svg></button>
+      </div>
+    </div>
+    <div class="top-c">
+      <a class="top-home" href="#/" data-label="home"><svg class="ic"><use href="#i-home"/></svg></a>
+      <label class="search st-search">
+        <svg class="ic st-ic" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="search" type="search" autocomplete="off" spellcheck="false">
+      </label>
+    </div>
+    <div class="top-r">
+      <div class="top-controls">
+        <!-- Still's utility button (still-window.js), its Settings glyph. -->
+        <button class="top-control utility-button" type="button" data-cmd="settings" data-label="settings">
+          <span class="utility-icon-stage"><span class="utility-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg></span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="band" id="band" data-i18n-label="t.sections" hidden></nav>
+  <aside class="lib panel" id="libFrame" data-i18n-label="t.libraryShort"><div class="lib-in" id="lib"><div id="libTop"><div class="st-slot-default"><div id="libHead"></div></div></div><div id="libRows"></div></div></aside>
+  <div class="seam seam-lib" data-seam="lib" role="separator" aria-orientation="vertical" aria-controls="libFrame" tabindex="0"><span></span></div>
+
+  <div class="view-frame" id="viewFrame">
+    <main class="view panel" id="view" tabindex="-1"></main>
+    <div class="view-edge" aria-hidden="true"></div>
+  </div>
+
+  <aside class="side panel" id="side" data-i18n-label="t.nowPlaying"><div class="st-slot-default"><div class="side-in" id="sideIn"></div></div></aside>
+  <div class="seam seam-side" data-seam="side" role="separator" aria-orientation="vertical" aria-controls="side" tabindex="0"><span></span></div>
+
+  <section class="player" id="player" data-i18n-label="t.playerLabel">
+    <div class="st-slot-default">
+    <div class="p-now">
+      <button class="p-cover" data-cmd="big" id="pCoverBtn" data-i18n-label="t.fullView"><span class="cover sm" id="pCover"></span></button>
+      <div class="p-meta"><a class="t mq" id="pTitle" data-mq="hover"></a><span class="a mq" id="pArtist" data-mq="hover"></span></div>
+      <button class="ib sm like" id="pLike" data-label="like"><svg class="ic"><use href="#i-gem"/></svg></button>
+      <button class="ib sm hit" id="pHit" data-cmd="hit" data-label="goosebumps" aria-pressed="false" hidden><svg class="ic"><use href="#i-star"/></svg></button>
+    </div>
+    <div class="p-mid">
+      <div class="p-ctl">
+        <button class="ib sm toggle" data-cmd="shuffle" data-label="shuffle" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+        <button class="ib" data-cmd="prev" data-label="previous" id="prevBtn"><svg class="ic"><use href="#i-skip-previous"/></svg></button>
+        <button class="pb play" data-cmd="play" data-label="play"><svg class="ic pp" viewBox="0 0 24 24" aria-hidden="true"><path class="pp-a"/><path class="pp-b"/></svg></button>
+        <button class="ib" data-cmd="next" data-label="next"><svg class="ic"><use href="#i-skip-next"/></svg></button>
+        <button class="ib sm toggle" data-cmd="repeat" data-label="repeat" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button>
+      </div>
+      <div class="p-seek">
+        <span class="time cur">0:00</span>
+        <input class="range seek" type="range" min="0" max="1000" step="any" value="0" data-label="position">
+        <span class="time dur">0:00</span>
+      </div>
+    </div>
+    <div class="p-right">
+      <button class="ib sm toggle" data-cmd="panel-np" data-label="nowPlayingView" aria-pressed="false"><svg class="ic"><use href="#i-panel"/><use class="pane" href="#i-panel-open"/><use class="chev" href="#i-chevron-up"/></svg></button>
+      <button class="ib sm toggle p-queue" data-cmd="panel-queue" data-label="queue" aria-pressed="false"><svg class="ic"><use href="#i-queue"/></svg></button>
+      <button class="dev-btn" data-cmd="devices" data-label="devices" id="devBtn" hidden><svg class="ic"><use href="#i-devices"/></svg><span></span></button>
+      <button class="ib sm" data-cmd="mute" data-label="volume" id="muteBtn"><svg class="ic"><use href="#i-volume-high"/></svg></button>
+      <input class="range" id="vol" type="range" min="0" max="100" value="80" data-label="volume">
+      <button class="ib sm p-full" data-cmd="fullscreen" data-label="fullView"><svg class="ic"><use href="#i-fullscreen"/></svg></button>
+    </div>
+    <span class="p-line" id="pLine" aria-hidden="true"></span>
+    </div>
+  </section>
+
+  <nav class="tabbar" id="tabbar" data-i18n-label="t.sections"></nav>
+</div>
+
+<div class="np-scrim" id="npScrim" hidden></div>
+<section class="np" id="np" data-i18n-label="t.nowPlaying" tabindex="-1" hidden>
+  <div class="np-bg" aria-hidden="true"><i></i><i></i></div>
+  <span class="np-grab" aria-hidden="true"></span>
+  <div class="np-top">
+    <button class="ib" data-cmd="big-close" data-label="close"><svg class="ic"><use href="#i-chevron-down"/></svg></button>
+    <span class="np-from" id="npFrom"></span>
+    <span class="ib-space"></span>
+  </div>
+  <div class="np-body" id="npBody">
+   <div class="st-slot-default">
+    <div class="np-art" data-glide="scale"><span class="np-halo"><i></i><i></i></span><div class="np-reel"><div class="np-beat"><div class="cover xl" id="npCover"></div></div></div><span class="np-burst" aria-hidden="true"><svg class="ic"><use href="#i-gem-filled"/></svg></span></div>
+    <div class="np-side">
+      <div class="np-meta">
+        <div class="np-titles"><a class="np-album" id="npAlbum"></a><h2 class="mq" id="npTitle" data-mq="auto" data-fit=".7"></h2><p class="a mq" id="npArtist" data-mq="auto"></p></div>
+        <button class="ib like" id="npLike" data-label="like"><svg class="ic"><use href="#i-gem"/></svg></button>
+        <button class="ib hit" id="npHit" data-cmd="hit" data-label="goosebumps" aria-pressed="false" hidden><svg class="ic"><use href="#i-star"/></svg></button>
+      </div>
+      <div class="np-seek">
+        <input class="range seek" type="range" min="0" max="1000" step="any" value="0" data-label="position">
+        <div class="np-times"><span class="cur">0:00</span><span id="npQuality"></span><span class="dur">0:00</span></div>
+      </div>
+      <div class="np-ctl">
+        <button class="ib toggle" data-cmd="shuffle" data-label="shuffle" aria-pressed="false"><svg class="ic"><use href="#i-shuffle"/></svg></button>
+        <button class="ib lg" data-cmd="prev" data-label="previous"><svg class="ic"><use href="#i-skip-previous"/></svg></button>
+        <button class="pb play xl" data-cmd="play" data-label="play"><svg class="ic pp" viewBox="0 0 24 24" aria-hidden="true"><path class="pp-a"/><path class="pp-b"/></svg></button>
+        <button class="ib lg" data-cmd="next" data-label="next"><svg class="ic"><use href="#i-skip-next"/></svg></button>
+        <button class="ib toggle" data-cmd="repeat" data-label="repeat" aria-pressed="false"><svg class="ic"><use href="#i-repeat"/></svg></button>
+      </div>
+      <!-- Speed and reverb (speed-row.js), while its setting is on. -->
+      <div class="np-speed" id="npSpeed" hidden></div>
+      <div class="np-queue">
+        <ol id="upNext" data-reorder></ol>
+      </div>
+    </div>
+   </div>
+  </div>
+</section>
+
+<div class="drop" id="drop" aria-hidden="true"><span id="dropLabel"></span></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="pickMusic" multiple accept="audio/*,.flac,.m4a,.alac,.opus,.wav,.aiff" hidden>
+<input type="file" id="pickExport" multiple accept=".json,.txt,.xml" hidden>
+
+<!-- The words (strings/, built by scripts/still/build-ui.mjs) and who the app is (still-app.json, contracts/): before the app reads them. -->
+<script src="strings.js"></script>
+<script src="app-info.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

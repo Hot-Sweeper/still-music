@@ -1,0 +1,12 @@
+{
+  "id": "still-test-greedy",
+  "name": "Greedy Tones",
+  "version": "1.0.0",
+  "description": { "en": "Eight made up songs for testing plugins on the phone", "de": "Acht ausgedachte Songs zum Testen von Plugins auf dem Handy" },
+  "author": "Still Music tests",
+  "app": "still-music",
+  "kind": "music-source",
+  "idPrefix": "tt",
+  "capabilities": ["search", "album", "artist", "faces", "stream", "save", "lyrics"],
+  "permissions": { "network": ["tones.example.org"] }
+}

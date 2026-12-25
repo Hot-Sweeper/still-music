@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Still Music for Android</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+  /* Still's OLED look, tokens as in app/app.css. */
+  @font-face { font-family: Inter; src: url("/fonts/InterVariable.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+  :root {
+    color-scheme: dark;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    --bg: #000; --text: #eef0ee; --muted: #8d8d8d; --edge: rgba(255, 255, 255, .10); --card: rgba(255, 255, 255, .045);
+    font-family: Inter, system-ui, sans-serif;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; background: var(--bg); color: var(--text);
+    display: grid; place-items: center;
+    padding: calc(32px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+  }
+  main { width: min(440px, 100%); display: grid; gap: 28px; justify-items: center; text-align: center; }
+  .mark { width: 72px; height: 53px; fill: var(--text); }
+  h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .get {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; min-height: 64px; padding: 0 28px; border-radius: 999px;
+    background: var(--text); color: #000; text-decoration: none;
+    font-size: 17px; font-weight: 650;
+    transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+  }
+  .get:active { transform: scale(.97); }
+  .get svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .get[aria-disabled="true"] { opacity: .35; pointer-events: none; }
+  .ver { font-size: 13px; }
+  .new { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; line-height: 1.5; display: grid; gap: 2px; }
+  .new:empty { display: none; }
+  ol { margin: 0; padding: 18px 20px 18px 40px; text-align: left; background: var(--card); border: 1px solid var(--edge); border-radius: 14px; color: var(--muted); font-size: 14px; line-height: 1.55; display: grid; gap: 8px; }
+  ol b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <svg class="mark" viewBox="0 0 30 22" aria-hidden="true"><rect x="0" y="7" width="4" height="8" rx="2"/><rect x="6.5" y="3" width="4" height="16" rx="2"/><rect x="13" y="0" width="4" height="22" rx="2"/><rect x="19.5" y="3" width="4" height="16" rx="2"/><rect x="26" y="7" width="4" height="8" rx="2"/></svg>
+  <div style="display:grid;gap:10px">
+    <h1>Still Music for Android</h1>
+    <p>Your music from {{NAME}} on your phone. It keeps playing with the screen off, with controls on the lock screen.</p>
+  </div>
+  <a class="get" href="/app/still-music.apk" download="still-music.apk">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
+    Download Still Music for Android
+  </a>
+  <p class="ver">{{VERSION}}</p>
+  <ul class="new">{{NOTES}}</ul>
+  <ol>
+    <li>Open the file once it has downloaded. If Android asks, <b>allow your browser to install apps</b>.</li>
+    <li>In Still Music open <b>Settings</b>, then <b>Your devices</b>, and connect to <b>{{HOST}}</b>.</li>
+    <li>Later versions arrive in the app by themselves: Settings shows <b>Update ready</b>.</li>
+  </ol>
+</main>
+</body>
+</html>

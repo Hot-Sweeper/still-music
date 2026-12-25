@@ -1,0 +1,2572 @@
+/* Still Music. Tokens and curves come from the shared Still library
+   (vendor/still/still-tokens.css, synced from still-ecosystem/ui by
+   scripts/sync-still.sh; data-still-theme on <html> picks the theme).
+   Layout follows Spotify's desktop app: library left, view centre, now
+   playing right, one player bar across the bottom. */
+
+:root {
+  /* Still's curves and hover time, short names for the shared tokens. */
+  --ease: var(--still-ease);
+  --ease-out: var(--still-ease-out);
+  --ease-out-strong: var(--still-ease-out-strong);
+  --ease-in-out: var(--still-ease-in-out);
+  --ease-overshoot: var(--still-ease-overshoot);
+  --ease-drawer: var(--still-ease-drawer);
+  --hover: var(--still-dur-hover);
+  /* Corners follow a pack's radius (--still-radius, 1 in Still's own look). */
+  --r-sm: calc(7px * var(--still-radius, 1)); --r: calc(12px * var(--still-radius, 1)); --r-lg: calc(16px * var(--still-radius, 1));
+  /* A pill under a pack's corners: max(half its height times --st-r, --st-round), the kit's rule. */
+  --lib-w: 320px;
+  --side-w: 0px;
+  --top-h: 64px;
+  --player-h: 88px;
+  --tab-h: 0px;
+  /* The kit's family: Still's hyphen and Inter, or a pack's font, for every word of the app. */
+  font-family: var(--st-font);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Canvas, text, muted and soul come from the shared tokens (the
+   --still-* variables). Panels and surfaces come from the kit's derived
+   ones, so they follow any pack's look: --surface is the kit's --st-surface
+   (menus, the phone's mini player); --panel stays opaque, since sticky
+   headers paint with it: in OLED the canvas itself, in dark the kit's
+   --st-tint laid on the canvas, in light --st-surface (lighter than the
+   canvas). OLED: pure black, quiet hairlines between the panels. */
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --bg: var(--still-canvas);
+  --panel: var(--still-canvas);
+  --surface: var(--st-surface);
+  --text: var(--still-text);
+  --muted: var(--still-muted);
+  --faint: #767676;
+  --edge: rgba(255, 255, 255, .10);
+  --fill-hover: rgba(255, 255, 255, .06);
+  --fill-press: rgba(255, 255, 255, .09);
+  --soul-fill: var(--still-soul-fill);
+  --soul-edge: var(--still-soul-edge);
+  --tile: rgba(255, 255, 255, .065);
+  --card: rgba(255, 255, 255, .045);
+  --track: rgba(255, 255, 255, .18);
+  --shadow: 0 0 #0000;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: var(--still-canvas);
+  --panel: color-mix(in srgb, var(--still-text) 4%, var(--still-canvas)); /* --st-tint, opaque */
+  --surface: var(--st-surface);
+  --text: var(--still-text);
+  --muted: var(--still-muted);
+  --faint: #838783;
+  --edge: rgba(255, 255, 255, .06);
+  --fill-hover: rgba(255, 255, 255, .06);
+  --fill-press: rgba(255, 255, 255, .09);
+  --soul-fill: var(--still-soul-fill);
+  --soul-edge: var(--still-soul-edge);
+  --tile: rgba(255, 255, 255, .07);
+  --card: rgba(255, 255, 255, .045);
+  --track: rgba(255, 255, 255, .18);
+  --shadow: 0 0 #0000;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: var(--still-canvas);
+  --panel: var(--st-surface);
+  --surface: var(--st-surface);
+  --text: var(--still-text);
+  --muted: var(--still-muted);
+  --faint: #6e716e;
+  --edge: rgba(0, 0, 0, .07);
+  --fill-hover: rgba(0, 0, 0, .045);
+  --fill-press: rgba(0, 0, 0, .075);
+  --soul-fill: #fff;
+  --soul-edge: rgba(0, 0, 0, .1);
+  --tile: rgba(0, 0, 0, .05);
+  --card: rgba(0, 0, 0, .035);
+  --track: rgba(0, 0, 0, .14);
+  --shadow: 0 10px 32px rgba(16, 20, 17, .12), 0 2px 8px rgba(16, 20, 17, .06);
+}
+
+/* A pack's muted colour reaches the quietest text too (packs.js mutedFromPack): song lengths, times and hints
+   read as the pack's quiet words, not a grey of Still's beside them. */
+:root[data-theme="oled"][data-pack-muted~="oled"], :root[data-theme="dark"][data-pack-muted~="dark"],
+:root[data-theme="light"][data-pack-muted~="light"] { --faint: var(--still-muted); }
+
+/* The row that plays and the page that is open: a soft fill of the text's colour, or the colour a pack gave for them. */
+:root { --row-on: var(--fill-press); }
+:root[data-theme="oled"][data-pack-row~="oled"], :root[data-theme="dark"][data-pack-row~="dark"],
+:root[data-theme="light"][data-pack-row~="light"] { --row-on: var(--still-soul-fill); }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-size: calc(14px * var(--st-type));
+  line-height: 1.4;
+  overflow: hidden;
+  transition: background-color 300ms var(--ease-out), color 300ms var(--ease-out);
+}
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+/* Still's keyboard ring: the accent at 70%, never a hard white line. */
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--still-accent, var(--text)) 70%, transparent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+::selection { background: color-mix(in srgb, var(--text) 26%, transparent); color: var(--text); }
+
+.ic {
+  width: 20px; height: 20px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* ------------------------------------------------------------- layout */
+
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--lib-w) minmax(0, 1fr) var(--side-w);
+  grid-template-rows: var(--top-h) minmax(0, 1fr) var(--player-h);
+  grid-template-areas: "top top top" "lib view side" "player player player";
+  padding: 0 8px;
+}
+.app.side-open { --side-w: var(--side-open-w, 356px); }
+@media (max-width: 1180px) { :root { --lib-w: 272px; } .app.side-open { --side-w: var(--side-open-w, 316px); } }
+/* The grid never animates its columns: the view would reflow every frame
+   (tables, hero text, container queries jumping). Layout changes land at
+   once; the panel that appears or leaves carries the motion. */
+.app.resizing { cursor: col-resize; user-select: none; }
+.app.resizing :is(.lib, .view, .side.panel) { pointer-events: none; }
+
+/* ---------------------------------------------------------------- seams
+   Still's tile seam (still-window.css .still-seam): a 12 px grip over the
+   gap between two panels, its 3 px line hidden until the pointer rests on
+   it, bright while held. */
+.seam {
+  grid-row: 2;
+  position: relative;
+  z-index: 3;
+  width: 12px;
+  display: grid;
+  place-items: center;
+  padding: 14px 0;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.seam-lib { grid-column: 1; justify-self: end; margin-right: -2px; }
+.seam-side { grid-column: 3; justify-self: start; margin-left: -2px; }
+/* Closed, the side panel's seam stays at the window's right edge: pulled out,
+   the panel opens; pulled narrow, it closes (no close or panel button). */
+.app.tall:not(.side-open) .seam-side { visibility: hidden; }
+.seam > span {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background-color: transparent;
+  transition: background-color var(--hover) var(--ease-out) 120ms, scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.seam:hover > span { background-color: color-mix(in srgb, var(--text) 16%, transparent); }
+.seam:focus-visible > span { background-color: color-mix(in srgb, var(--text) 45%, transparent); transition-delay: 0ms; }
+.seam.dragging > span { background-color: color-mix(in srgb, var(--text) 45%, transparent); transition-delay: 0ms; scale: 1 .985; }
+
+/* Panels carry no outline: on OLED they are the canvas itself and the music
+   sits free on it; dark and light tell them apart by their fill alone. */
+.panel {
+  background: var(--panel);
+  border-radius: var(--r-lg);
+  min-height: 0;
+  overflow: hidden;
+}
+/* The view scrolls under a sticky table header, which would paint over an
+   inset edge; its hairline lives on a layer above instead. */
+.view.panel { box-shadow: none; }
+/* The page light (app.js paintGlow, pageglow.js; the phone's PageGlow.kt): the
+   header's art blurred into light, in one mood, in two layers. A dark band
+   (::before) hangs from the page's top over the header, an ellipse falling on
+   the phone's long curve, gone before the sides and past Play (a straight fade
+   showed as steps); a halo (::after)
+   sits round the cover itself, brighter, falling on the phone's curve. Both sit
+   behind the page in the scrolling view, so they scroll with the header, and
+   rise from nothing on each new page (900 ms). A fine noise against bands rides
+   on them. */
+.view.panel { background: var(--panel); isolation: isolate; }
+.view.panel::before, .view.panel::after, .pl-ghost::before, .pl-ghost::after, .side-scroll.lit::before, .side-scroll.lit::after, #sideLight::before, #sideLight::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  opacity: 0; transition: opacity 900ms var(--ease-out);
+}
+.view.panel::before, .pl-ghost::before, .side-scroll.lit::before, #sideLight::before {
+  left: 0; top: 0; width: 100%; height: var(--pl-h, 0px);
+  /* Only the picture's middle, and always past the band's bottom: its blurred edges would show as streaks or a line. */
+  background: var(--pl-noise, none), var(--pl-url, none) 50% 45% / max(210%, calc(var(--pl-h, 0px) * 1.5)) auto no-repeat;
+  -webkit-mask: radial-gradient(var(--pl-bx, 1px) var(--pl-h, 1px) at var(--pl-cx, 0) 0, var(--pl-stops)) no-repeat;
+}
+.view.panel::after, .pl-ghost::after, .side-scroll.lit::after, #sideLight::after {
+  left: calc(var(--pl-cx, 0px) - var(--pl-r, 0px)); top: calc(var(--pl-cy, 0px) - var(--pl-r, 0px));
+  width: calc(2 * var(--pl-r, 0px)); height: calc(2 * var(--pl-r, 0px));
+  background: var(--pl-noise, none), var(--pl-url, none) center / 100% 100% no-repeat;
+  -webkit-mask: radial-gradient(closest-side, var(--pl-stops)) no-repeat;
+}
+.view.panel.lit.glowing::before, .side-scroll.lit.glowing::before { opacity: calc(var(--pl-k, 1) * var(--pl-band, .5)); }
+.view.panel.lit.glowing::after, .side-scroll.lit.glowing::after { opacity: var(--pl-k, 1); }
+/* The side panel is lit by the playing song's cover the same way (paintSideGlow); paused, the light
+   dims and loses colour as the full view's does (the phone's NowRest: 50 % colour, 88 % light). */
+.side-scroll.lit { isolation: isolate; }
+/* The side light is a square's soft light reaching down past the title (sideLightShape in app.js):
+   two falls, across and along, kept where both are. */
+.side-scroll.lit::after, #sideLight::after {
+  left: var(--pl-sl, 0px); top: var(--pl-st, 0px); width: var(--pl-sw, 0px); height: var(--pl-sh, 0px);
+  -webkit-mask: var(--pl-sx, none), var(--pl-sy, none); -webkit-mask-composite: source-in;
+  mask: var(--pl-sx, none), var(--pl-sy, none); mask-composite: intersect;
+}
+.side-scroll.lit.glowing::before, #sideLight.lit.glowing::before { opacity: calc(var(--pl-k, 1) * var(--pl-band, .5)); }
+.side-scroll.lit.glowing::after, #sideLight.lit.glowing::after { opacity: var(--pl-k, 1); }
+/* While the full view is up its own light takes over; the side panel's fades back as it closes. */
+body.np-up .side-scroll.lit.glowing::after, body.np-up #sideLight.lit.glowing::after { opacity: 0; }
+/* Settings hides the side panel, so its light goes too (December 2026: it showed beside Settings). */
+body:has(.app.route-settings) #sideLight.lit.glowing::after { opacity: 0; }
+.side-scroll.lit::before, .side-scroll.lit::after, #sideLight::before, #sideLight::after { transition: opacity 900ms var(--ease-out), filter 700ms var(--ease); }
+.paused .side-scroll.lit::before, .paused .side-scroll.lit::after, .paused #sideLight::before, .paused #sideLight::after { filter: saturate(.5) brightness(.88); }
+:root[data-theme="light"] .paused .side-scroll.lit::before, :root[data-theme="light"] .paused .side-scroll.lit::after { filter: saturate(.65) brightness(.88); }
+/* OLED: the side panel's light on a layer behind the panels, which are the black canvas anyway and so
+   turn see through; it fades into the black instead of ending at the panel's edge. */
+#sideLight { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+/* The page is its own layer, so the light sits just over its black and under everything else
+   (the window's html paints its own fill, so the body's would otherwise cover the light). */
+body { isolation: isolate; }
+#sideLight:not(.lit) { display: none; }
+/* The cover's light shines from its middle only: no band from the top, which read as a cone
+   reaching up and to the left (December 2026). Pages keep their band. */
+.side-scroll.lit::before, #sideLight::before { display: none; }
+:root[data-theme="oled"] .view.panel, :root[data-theme="oled"] .side.panel { background: transparent; }
+.view.panel.glow-reset::before, .view.panel.glow-reset::after { transition: none; }
+/* The old page's light, fading where it stood while the new one rises (paintGlow). */
+.pl-ghost { position: absolute; left: 0; width: 100%; height: 0; z-index: -1; pointer-events: none; animation: pl-out 700ms var(--ease-out) forwards; }
+.pl-ghost::before { opacity: calc(var(--pl-k, 1) * var(--pl-band, .5)); transition: none; }
+.pl-ghost::after { opacity: var(--pl-k, 1); transition: none; }
+@keyframes pl-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .view.panel::before, .view.panel::after { transition-duration: 200ms; } }
+.view-edge {
+  grid-area: 1 / 1;
+  position: relative; z-index: 3;
+  border-radius: var(--r-lg);
+  pointer-events: none;
+}
+
+/* ----------------------------------------------------------- top bar */
+
+.top {
+  grid-area: top;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 560px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.top-l { display: flex; align-items: center; gap: 18px; padding-left: 10px; min-width: 0; }
+.brand {
+  display: flex; align-items: center; gap: 11px;
+  font-weight: 650; letter-spacing: -.01em; white-space: nowrap;
+}
+.mark { width: 26px; height: 19px; fill: var(--text); flex: none; }
+/* Keeps the mark over a refresh, a pack's logo in it (app.js brandMark, paintLogo). */
+.mark-host { display: contents; }
+/* The moving mark is five copies of the logo stacked on one spot, each
+   drawing one bar, so every bar is drawn exactly as in the one-piece logo
+   but moves as its own HTML box. A transform there runs on the compositor
+   without layout or paint; on an SVG rect it laid out the whole SVG every
+   frame (64 layouts a second while a song played), and an svg element's
+   own transform cannot run on the compositor at all. All five bars
+   share their middle (y 11 of 22), so each copy scales about its centre. */
+.mark-bars { position: relative; }
+.mark-bars i { position: absolute; inset: 0; }
+.mark-bars svg { display: block; width: 100%; height: 100%; }
+.app.playing .mark-bars i { animation: bar 1.1s var(--ease-in-out) infinite alternate; will-change: transform; }
+.app.playing .mark-bars i:nth-child(2) { animation-delay: -.35s; }
+.app.playing .mark-bars i:nth-child(3) { animation-delay: -.7s; }
+.app.playing .mark-bars i:nth-child(4) { animation-delay: -.2s; }
+.app.playing .mark-bars i:nth-child(5) { animation-delay: -.55s; }
+@keyframes bar { from { transform: scaleY(1); } to { transform: scaleY(.55); } }
+/* Out of sight (behind the full view, the window hidden or minimized), the
+   loops hold still and the live bars stop asking for frames. */
+.bars-rest .app.playing .mark-bars i { animation-play-state: paused; }
+/* Under the full view only what it covers rests; its own bars keep moving. */
+.bars-cover .app.playing .mark-bars:not(#np .mark-bars) i { animation-play-state: paused; }
+.hist { display: flex; gap: 4px; }
+
+.top-c { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.search { flex: 1; }
+.top-r { display: flex; align-items: center; justify-content: flex-end; gap: var(--still-toolbar-gap); padding-right: 6px; }
+
+/* ------------------------------------------------------------ library */
+
+.lib { grid-area: lib; margin-right: 8px; }
+.lib-in { height: 100%; display: flex; flex-direction: column; }
+.lib-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 10px 2px 18px; }
+/* Still Music's mark heads the library (the top bar hides) and leads home. It is
+   the bar's corner: on the bar's middle line, and over the bar's shade, so it
+   stays as it is while the bar is down. */
+.lib-head .brand { position: relative; z-index: 36; height: 36px; padding: 0 10px; margin-left: -10px; border-radius: calc(18px * var(--still-radius, 1)); font-size: calc(15px * var(--st-type));
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
+.lib-head .brand:hover { background: var(--fill-hover); }
+.lib-head .brand:active { scale: .96; transition-duration: var(--still-dur-press-in); }
+h2.lib-title { margin: 0; }
+
+.lib-title {
+  display: flex; align-items: center; gap: 10px;
+  height: 36px; padding: 0 10px; margin-left: -10px; border-radius: calc(18px * var(--still-radius, 1));
+  font-weight: 650; font-size: calc(15px * var(--st-type)); color: var(--text); white-space: nowrap;
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.lib-title .ic { color: var(--muted); transition: color var(--hover) var(--ease-out); }
+
+/* The rail: the library pulled narrow shows only covers. Names come back
+   as tooltips; the playing item keeps its bars on the cover. */
+.lib-mini #lib .lib-head { justify-content: center; padding: 12px 0 6px; }
+/* The filter chips and, at their end, the sort button: a chip-sized round in the
+   chips' own fill, standing still while the chips scroll under the fade before it. */
+.lib-filter { display: flex; align-items: center; padding-right: 14px; }
+/* The sort button sits right after Artists (December 2026), not at the panel's far end. While
+   the chips fit there is no fade; once they scroll, their end fades under it until scrolled to the end. */
+.lib-filter .chips { flex: 0 1 auto; min-width: 0; padding-right: 6px; mask-image: linear-gradient(90deg, #000 calc(100% - var(--chips-fade)), transparent); animation: chips-fade linear both; animation-timeline: scroll(self inline); }
+@property --chips-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes chips-fade { 0%, 92% { --chips-fade: 22px; } 100% { --chips-fade: 0px; } }
+.lib-sort {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--tile); color: var(--muted);
+  transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.lib-sort .ic { width: 16px; height: 16px; }
+.lib-sort:hover, .lib-sort[aria-expanded="true"] { background: color-mix(in srgb, var(--tile), var(--text) 8%); color: var(--text); }
+.lib-sort:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.lib-mini #lib .lib-filter { display: none; }
+/* On the search page its own field carries the glass: the library's steps aside, so there is one. */
+@media (min-width: 761px) {
+  .lib-head { padding-top: calc(var(--bar-h) / 2 - var(--top-h) - 18px); }
+  .lib-mini #lib .lib-head { padding-top: calc(var(--bar-h) / 2 - var(--top-h) - 18px); }
+  .desk .lib-head .brand { -webkit-app-region: no-drag; }
+}
+.lib-mini #lib .brand { margin: 0; padding: 0; width: 44px; justify-content: center; }
+.lib-mini #lib :is(.brand > span:not(.mark, .mark-host), .chips, .li-tt, .lib-foot) { display: none; }
+.lib-mini #lib .lib-list { padding: 2px 8px 10px; align-items: center; scrollbar-width: none; }
+.lib-mini #lib .li { position: relative; padding: 6px; }
+.lib-mini #lib .li.playing .eq {
+  position: absolute; right: 2px; bottom: 2px; margin: 0;
+  --eh: 12px; padding: 3px 4px; border-radius: calc(6px * var(--still-radius, 1));
+  background-color: var(--bg);
+}
+.lib-mini #lib .li .eq { --bar: 2px; --gap: 1.5px; }
+.chips { display: flex; gap: 6px; padding: 10px 8px 8px 14px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+/* Create, the last row of the playlists: its tile and name quieter than a playlist's. */
+.li.li-add { width: 100%; text-align: left; color: var(--muted); }
+.li.li-add .cover.icon { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.li.li-add:hover { color: var(--text); }
+.chips .chip { flex: none; }
+.chip {
+  height: 32px; padding: 0 14px;
+  display: inline-flex; align-items: center;
+  border-radius: calc(16px * var(--still-radius, 1));
+  background: var(--tile);
+  font-size: calc(13px * var(--st-type)); font-weight: 550; white-space: nowrap;
+  transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.chip:hover { background: color-mix(in srgb, var(--tile), var(--text) 8%); }
+.chip:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.lib-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 1px; }
+.li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 10px 7px 8px; border-radius: calc(17px * var(--still-radius, 1)); /* the cover's 9 px plus the 8 px around it */
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.li:hover { background: var(--fill-hover); }
+.li:active { background: var(--fill-press); scale: .98; transition-duration: var(--still-dur-press-in); }
+.li[aria-current="page"] { background: var(--row-on); }
+.li-tt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.li-t, .li-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li-t { font-weight: 550; }
+.li-sub { font-size: calc(12.5px * var(--st-type)); color: var(--muted); }
+.li .eq { display: none; }
+.li.playing .eq { display: inline-flex; margin-right: 8px; } /* 18 px from the row's edge, close to the cover's inset on the left */
+.li.playing .li-t { font-weight: 650; }
+.lib-foot { padding: 14px 18px 16px; border-top: 1px solid var(--edge); }
+
+.listen { display: grid; gap: 9px; }
+.listen-t { font-size: calc(12.5px * var(--st-type)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.listen-bar { height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.listen-bar i { display: block; height: 100%; background: var(--text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 500ms var(--ease); }
+/* Listening progress comes in calmly and leaves the same way (see settleCard). */
+[data-listen]:not([hidden]) { animation: listen-in var(--still-dur-bar-entrance) var(--ease-out); }
+[data-listen].listen-out { opacity: 0; transition: opacity var(--still-dur-sheet-exit) var(--ease-out); }
+@keyframes listen-in { from { opacity: 0; } }
+.listen-t { grid-column: 1; }
+.listen { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.listen-bar { grid-column: 1 / -1; }
+.listen-stop { padding: 4px 8px; margin: -4px -8px -4px 0; border-radius: calc(8px * var(--still-radius, 1)); color: var(--muted); font-size: calc(12.5px * var(--st-type)); font-weight: 600; transition: color var(--hover) var(--ease-out), background-color var(--hover) var(--ease-out); }
+.listen-stop:is(:hover, :focus-visible) { color: var(--text); background: var(--fill-hover); }
+/* Home asks once whether Still may hear the songs: its words, then the two answers. */
+.listen-ask { margin-top: 30px; padding: 20px 22px; border-radius: var(--r-lg); background: var(--card); max-width: 640px; }
+.listen-ask h2 { margin: 0 0 6px; font-size: calc(16px * var(--st-type)); font-weight: 650; letter-spacing: -.01em; }
+.listen-ask .sub { margin: 0; font-size: calc(13px * var(--st-type)); line-height: 1.5; }
+.listen-ask .btns { margin-top: 16px; }
+/* Settings, Library: how far the listening files are, under their row. */
+.set-bar { padding: 0 14px 12px; }
+.st-settings-rows > .set-bar { box-shadow: none; }
+.listen-card { padding: 18px 20px; border-radius: var(--r-lg); background: var(--card); max-width: 560px; display: grid; gap: 10px; }
+.listen-card .sub { font-size: calc(13px * var(--st-type)); }
+
+/* --------------------------------------------------------------- view */
+
+/* The scrollbar keeps a gutter on both sides whether a page scrolls or
+   not, so switching pages never nudges the content sideways, and centred
+   things stay centred. Page padding is 16 + the 12 px gutter = 28. */
+/* The page's frame: the page scrolls inside it, its edge lies over it, a pack's picture behind it. */
+.view-frame { grid-area: view; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; border-radius: var(--r-lg); }
+.view { grid-area: 1 / 1; overflow-y: auto; scrollbar-gutter: stable both-edges; outline: none; position: relative; container: view / inline-size; }
+/* 8 px short of full height: the page rises 8 px as it enters and must
+   not stick out below meanwhile, or a scrollbar flashes for a moment. */
+/* .view-page holds the layout and stays through refreshes; .page-in only carries
+   the entrance, so a refresh that drops it can never move anything. */
+.view-page { padding: 8px 16px 56px; min-height: calc(100% - 8px); }
+/* OLED: the panels are the black canvas itself, so a list running into the bottom edge
+   was cut off in mid air; it fades out into the black instead (December 2026).
+   The page and the library already end with room below, so the last row comes clear. */
+@media (min-width: 761px) {
+  :root[data-theme="oled"] :is(.view, .lib-list) {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 56px), transparent);
+  }
+  :root[data-theme="oled"] .lib-list, :root[data-theme="oled"] .lib-mini #lib .lib-list { padding-bottom: 48px; }
+}
+/* Entrances fill backwards only: a finished animation that keeps filling
+   keeps its own compositor layer, and text on it can land between device
+   pixels at fractional scales and look soft. */
+.page-in { animation: enter 320ms var(--ease) backwards; }
+@keyframes enter { from { opacity: 0; translate: 0 8px; } }
+
+/* Page and section headings: Still's 650 at -0.02em. */
+h1 { font-size: calc(28px * var(--st-type)); line-height: 1.15; font-weight: 650; letter-spacing: -.02em; margin: 14px 0 4px; }
+h1.page { font-size: calc(32px * var(--st-type)); margin: 24px 0 18px; }
+/* A search that finds nothing says so; it steps aside as soon as anything
+   else on the page answers (songs, sounds like, the web, playlists). */
+.search-empty { margin: 28px 0 0; }
+.v-search:has(.sec, .sk-list, .web-note, .search-tiles > *) .search-empty { display: none; }
+h2.sec { font-size: calc(21px * var(--st-type)); font-weight: 650; letter-spacing: -.02em; margin: 38px 0 14px; }
+h2.sec.first { margin-top: 22px; }
+/* Shared Still heading and field. Music keeps its live five bars. */
+.home-head { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: clamp(64px, 12vh, 150px) 0 clamp(40px, 6vh, 72px); }
+/* Undo Electron’s 13/14 zoom for the shared controls, as in the window bar. */
+.desk :is(.home-brand, .home-search) { zoom: var(--still-unzoom); }
+.home-brand::before { content: none; }
+.home-brand .mark { width: auto; height: calc(36px * 48 / 56); aspect-ratio: 30 / 22; }
+.home-search:hover { background: color-mix(in srgb, var(--text) 10%, var(--bg)); }
+.home-search > label { display: contents; }
+.home-search .ic { width: 20px; height: 20px; flex: none; color: inherit; }
+/* The search page: Home's pill moved up to the top, centred, the results under it. */
+.search-top { display: flex; justify-content: center; padding: 22px 0 10px; }
+/* Gliding between Home and search: the pill moves (glidePill), the rest comes in. */
+.glide-in > :not(.search-top, .home-head), .glide-in .home-brand { animation: enter 320ms var(--ease) backwards; }
+/* A section with a way to all of it: its name and "Show all" both lead there. */
+.sec-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 38px 0 14px; }
+.sec-row h2.sec { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-row h2.sec a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sec-all { flex: none; color: var(--muted); font-size: calc(13px * var(--st-type)); font-weight: 650; }
+.sec-all:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+button.sec-all { padding: 6px 8px; margin: -6px -8px; }
+.sec-sub { margin: -10px 0 16px !important; font-size: calc(13px * var(--st-type)); }
+.sub { color: var(--muted); margin: 0; }
+.sub b { color: var(--text); font-weight: 650; }
+.sub a:hover b { text-decoration: underline; text-underline-offset: 2px; }
+/* Each artist in a header is its own link. */
+.sub b a.art:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+.btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+/* Keeping every song here: one line and one button (the page with all songs, once on Home). No card. */
+.keep-offer { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin: 4px 0 22px; }
+.keep-offer .keep-say { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; margin: 0; }
+.keep-offer .keep-say b { font-weight: 600; font-size: calc(14.5px * var(--st-type)); }
+.keep-offer .keep-say .sub { color: var(--muted); font-size: calc(13px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.3em; }
+.keep-offer .keep-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.keep-offer[data-keep-offer="home"] { max-width: 600px; margin: calc(-1 * clamp(16px, 3vh, 40px)) auto clamp(28px, 5vh, 56px); }
+.btn {
+  height: 38px; padding: 0 16px 0 13px;
+  display: inline-flex; align-items: center; gap: 8px;
+  border-radius: max(calc(19px * var(--st-r)), var(--st-round));
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--text); font-weight: 550;
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.btn .ic { width: 18px; height: 18px; }
+.btn:hover { background: var(--fill-hover); }
+.btn:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.btn.primary { background: var(--text); color: var(--bg); box-shadow: none; }
+.btn.primary:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+
+/* Covers: the music's own art. No art: its loudness as Still's bars. */
+.cover {
+  --s: 40px;
+  width: var(--s); height: var(--s); flex: none;
+  border-radius: var(--r-sm);
+  background: var(--tile);
+  display: grid; place-items: center;
+  overflow: hidden;
+  color: var(--muted); font-weight: 650; font-size: calc(var(--s) * .38);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  position: relative;
+}
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A cover that did not come yet (app.js COVER_WAIT): the tile's own ground, never a broken image. */
+.cover img.failed, img.failed { opacity: 0; }
+.cover .wave { width: 100%; height: 100%; display: block; fill: color-mix(in srgb, var(--text) 52%, transparent); }
+.tr.current .cover .wave, .player .cover .wave, .np .cover .wave, .side-cover .cover .wave { fill: var(--text); }
+.cover.xs { --s: 26px; border-radius: calc(13px * var(--still-radius, 1)); font-size: calc(11px * var(--st-type)); }
+.cover.ms { --s: 48px; border-radius: calc(9px * var(--still-radius, 1)); }
+.cover.sm { --s: 56px; border-radius: calc(10px * var(--still-radius, 1)); }
+.cover.q { --s: 64px; border-radius: 0; box-shadow: none; }
+.cover.md { --s: 100%; aspect-ratio: 1; height: auto; border-radius: var(--r); font-size: calc(40px * var(--st-type)); }
+.cover.lg { --s: clamp(148px, 24cqi, 232px); border-radius: var(--r-lg); font-size: calc(72px * var(--st-type)); }
+.cover.side { --s: 100%; aspect-ratio: 1; height: auto; border-radius: var(--r-lg); font-size: calc(80px * var(--st-type)); }
+.cover.xl { --s: var(--np-s); border-radius: calc(18px * var(--still-radius, 1)); font-size: calc(var(--np-s) * .3); }
+.cover.round { border-radius: 50%; }
+.cover.grid4 { grid-template-columns: 1fr 1fr; place-items: stretch; }
+/* A page header's pictures open big (viewer.js). */
+.hero .cover img { cursor: zoom-in; }
+.viewer { position: fixed; inset: 0; z-index: 90; background: color-mix(in srgb, var(--bg) 90%, transparent); cursor: zoom-out; -webkit-app-region: no-drag; }
+.viewer:focus { outline: none; }
+.viewer { touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: contain; }
+.viewer.zoomed { cursor: grab; }
+.viewer.zoomed:active { cursor: grabbing; }
+.viewer img { position: absolute; object-fit: contain; border-radius: calc(14px * var(--still-radius, 1)); transform-origin: 0 0; will-change: transform; box-shadow: 0 30px 90px rgb(0 0 0 / .55); -webkit-user-drag: none; }
+:root[data-theme="light"] .viewer img { box-shadow: 0 20px 60px rgb(0 0 0 / .2); }
+/* Liked songs, All songs, Wanted, Archived: the phone's quiet tile (Kit.kt
+   GlyphTile), text at 8 % with no outline and the glyph at 42 %; Liked a
+   step brighter, at 16 %. */
+.cover.icon { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; } /* the phone's GlyphTile: no edge */
+.cover.icon.liked { background: color-mix(in srgb, var(--text) 16%, transparent); }
+/* Collection glyphs as full as the Liked songs gem (December 2026): bigger, their note heads filled. */
+.cover.icon .ic { width: 50%; height: 50%; stroke-width: 1.7; }
+.li-add .cover.icon .ic { width: 42%; height: 42%; stroke-width: 1.5; }
+/* The plus turns a quarter on hover and back, like the window's close cross. */
+.li-add .cover.icon .ic { transition: rotate 220ms var(--still-ease-out-strong); }
+.li-add:hover .cover.icon .ic { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) { .li-add:hover .cover.icon .ic { rotate: none; } }
+.cover.icon.liked .ic { width: 52%; height: 52%; fill: currentColor; stroke-width: 1.2; }
+.cover.mixc { container-type: inline-size; }
+.cover.mixc b {
+  /* Top left, so the play button (bottom right) never sits on the name. */
+  position: absolute; left: 9%; right: 9%; top: 8%;
+  font-size: 10.5cqi; line-height: 1.05; font-weight: 750; letter-spacing: -.02em;
+  color: var(--text); text-align: left;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.cover.mixc:not(.ms):not(.q) .wave { translate: 0 12%; fill: color-mix(in srgb, var(--text) 70%, transparent); }
+.cover.mixc > .ic { width: 40%; height: 40%; color: var(--muted); }
+/* Sound-drawn covers (app.js artCover): the frame waits empty, the drawing
+   fades in once the worker has it. A mix's name sits on a soft scrim. */
+.cover.gen { place-items: stretch; }
+.cover img.drawn { animation: art-in 420ms var(--ease-out) both; }
+@keyframes art-in { from { opacity: 0; } }
+/* Song changes (change.js): the leaving cover lies under the new one in the
+   same frame, leaving words and rows lie over their old place. */
+.cover.swap-old { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.swap-ghost { pointer-events: none; }
+.p-cover, .side-cover, .p-now, .np-meta, .side-meta, #upNext, .side-scroll, .card.next { position: relative; }
+.cover.gen.mixc::before { content: ""; position: absolute; inset: 0 0 45% 0; background: linear-gradient(rgba(0, 0, 0, .5), transparent); pointer-events: none; }
+.cover.gen.mixc b { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
+
+/* Quick picks: Spotify's two rows of wide tiles. */
+.quicks { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 8px; margin-top: 18px; }
+.quick {
+  position: relative;
+  display: flex; align-items: center; gap: 14px;
+  height: 64px; padding-right: 56px;
+  border-radius: var(--r);
+  background: var(--tile);
+  overflow: hidden;
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.quick:hover { background: color-mix(in srgb, var(--tile), var(--text) 7%); }
+.quick:active { background: color-mix(in srgb, var(--tile), var(--text) 10%); scale: .98; transition-duration: var(--still-dur-press-in); }
+.quick .t { font-weight: 650; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+.quick .fab { --d: 36px; right: 12px; top: 50%; bottom: auto; margin-top: -18px; }
+.quick.playing .t, .quick[data-key].playing .t { font-weight: 750; }
+
+/* Shelves: the art, two lines, and a play button that appears on hover. */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 4px; margin: 0 -10px; }
+/* Home's shelves on the computer: one row, as many tiles as fit; the rest wait on their own pages. */
+.shelf.one { grid-template-rows: auto; grid-auto-rows: 0; row-gap: 0; overflow: hidden; }
+/* What search finds besides songs: one row of artists, albums and playlists, over them. */
+.search-tiles { margin-top: 12px; }
+.search-tiles:empty { display: none; }
+.tile {
+  display: flex; flex-direction: column; gap: 4px;
+  /* Concentric corners (December 2026): the cover's radius plus the 10 px around it. */
+  padding: 10px; border-radius: calc(var(--r) + 10px * var(--still-radius, 1));
+  text-align: left; min-width: 0;
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.tile:is(:hover, .menu-on) { background: var(--fill-hover); }
+.tile:active { background: var(--fill-press); scale: .98; transition-duration: var(--still-dur-press-in); }
+.tile-cov { position: relative; display: block; margin-bottom: 6px; }
+.tile-cov:last-child { margin-bottom: 0; } /* a mix: its name is on the cover, no words under it */
+.tile .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .a { color: var(--muted); font-size: calc(13px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile.round .t, .tile.round .a { text-align: center; }
+/* Clear of the cover's rounded corner, lifted off the art by a soft dark
+   shadow (it reads as a sticker without one on black). */
+.fab {
+  position: absolute; right: 12px; bottom: 12px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .5);
+  opacity: 0; scale: .9;
+}
+:root[data-theme="light"] .fab { box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
+.tile:is(:hover, :focus-visible) .fab, .quick:is(:hover, :focus-visible) .fab, .fab.mine { opacity: 1; scale: 1; }
+.fab:active { scale: .93 !important; transition-duration: var(--still-dur-press-in); }
+
+/* One play button everywhere (tiles, quick picks, collection headers, the
+   player, the big view): a light disc, the morphing glyph at the same share
+   of it, the same hover and press. Only its diameter, --d, changes. */
+.pb {
+  --d: 44px;
+  width: var(--d); height: var(--d); border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--text); color: var(--bg);
+  transition: opacity 160ms var(--ease-out), scale 420ms var(--ease-overshoot), background-color var(--hover) var(--ease-out);
+}
+.pb > .pp { width: calc(var(--d) * .44); height: calc(var(--d) * .44); }
+/* Pressed it squashes to .92 and springs back past full size on release (as on the phone). */
+.pb:active { scale: .92; transition-duration: var(--still-dur-press-in); }
+/* Previous and next nudge their glyph the way they go. */
+[data-cmd="prev"] .ic, [data-cmd="next"] .ic { transition: translate 380ms var(--ease-overshoot); }
+[data-cmd="prev"]:active .ic { translate: -2.5px 0; transition-duration: var(--still-dur-press-in); }
+[data-cmd="next"]:active .ic { translate: 2.5px 0; transition-duration: var(--still-dur-press-in); }
+
+/* Play and pause morph: each half of the rounded triangle becomes a bar.
+   Both shapes share their points, so the path itself animates. The points
+   are the shared set's play and pause (still-ecosystem/ui/icons, SI_MORPH
+   in still-icons.js): 300 ms on Still's ease, stroke 1.6. */
+.pp path { fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; transition: d 300ms var(--ease); }
+.pp .pp-a { d: path("M7.6 5.2L13.1 8.7L13.1 15.3L7.6 18.8Z"); }
+.pp .pp-b { d: path("M13.1 8.7L18.6 12L18.6 12L13.1 15.3Z"); }
+.on > .pp .pp-a { d: path("M6.6 5.4L10.2 5.4L10.2 18.6L6.6 18.6Z"); }
+.on > .pp .pp-b { d: path("M13.8 5.4L17.4 5.4L17.4 18.6L13.8 18.6Z"); }
+
+/* Collection header, the phone's held upright with Apple Music's words: the
+   cover in the middle with its light round it, under it a quiet kind, a name
+   sized to read rather than shout, its line, then Play and Shuffle in words. */
+/* The cover sits a little down the page, not against its top (December 2026: it felt
+   too high); taller windows give it a little more room, up to 88 px. */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 22px; padding: clamp(56px, 7vh, 88px) 0 30px; }
+.hero .cover.lg { --s: clamp(200px, 34cqi, 256px); box-shadow: 0 18px 50px rgb(0 0 0 / .45); }
+:root[data-theme="light"] .hero .cover.lg { box-shadow: 0 12px 30px rgb(0 0 0 / .16); }
+.hero .meta { width: 100%; min-width: 0; }
+.hero h1 { font-size: calc(clamp(28px, 4.8cqi, 44px) * var(--st-type)); font-weight: 700; letter-spacing: -.028em; line-height: 1.08; margin: 0 0 6px; }
+.hero .sub { font-size: calc(13.5px * var(--st-type)); }
+.hero { position: relative; }
+/* The phone's action row, to the dp (Screens.kt HeadActions, Rows.kt ActionPill and
+   RoundAction): Shuffle round on the left, a wide Play in the middle, one round
+   action on the right, 16 apart. Both rounds are the quiet pill's tone. */
+.actions { display: flex; align-items: center; justify-content: center; gap: 16px; padding-top: 22px; }
+.ra { width: 54px; height: 54px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  color: var(--text); background: color-mix(in srgb, var(--text) 9%, transparent);
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
+.ra .ic { width: 22px; height: 22px; }
+.ra:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+.ra:active { scale: .96; transition-duration: var(--still-dur-press-in); }
+.actions :is(.pb, .ib, .btn, .ra):disabled { opacity: .32; cursor: default; scale: 1; }
+.actions .ra:disabled:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+/* The page's other actions (More) close the row: a round like the rest, with no fill until the pointer comes. */
+/* Play in words: the one play disc, grown into the phone's 184 by 54 pill. */
+.bigplay.wide { width: 184px; flex: 0 1 184px; min-width: 0; overflow: hidden; white-space: nowrap; height: 54px; border-radius: 999px; padding: 0 20px; gap: 10px;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: calc(18px * var(--st-type)); }
+.bigplay.wide > .pp { width: 22px; height: 22px; }
+.bigplay.wide .w-pause, .bigplay.wide.on .w-play { display: none; }
+.bigplay.wide.on .w-pause { display: inline; }
+.bigplay.wide:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+
+/* Track table */
+.thead, .tr {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 4fr) minmax(0, 3fr) 108px 36px 56px;
+  align-items: center; gap: 14px;
+  padding: 0 14px 0 10px;
+}
+.thead.noalbum, .tracks.noalbum .tr { grid-template-columns: 36px minmax(0, 1fr) 108px 36px 56px; }
+.thead {
+  position: sticky; top: 0; z-index: 2;
+  height: 38px; margin: 0 -16px 8px; padding-left: 26px; padding-right: 30px;
+  /* The divider stops short of the panel's rounded edge. */
+  /* See-through while it sits in the page, so the glow runs under it; solid
+     only once it sticks to the top and rows pass beneath (app.js markStuck). */
+  background: linear-gradient(var(--edge), var(--edge)) 50% 100% / calc(100% - 16px) 1px no-repeat;
+  background-color: transparent;
+  transition: background-color 160ms var(--ease-out);
+  font-size: calc(12.5px * var(--st-type)); color: var(--muted);
+}
+.thead.stuck { background-color: var(--panel); }
+.thead .n { text-align: center; }
+.thead .d { display: flex; justify-content: flex-end; }
+.thead .d .ic { width: 17px; height: 17px; }
+.tracks { list-style: none; margin: 0; padding: 0; }
+.tr {
+  min-height: 58px; padding-top: 6px; padding-bottom: 6px;
+  border-radius: calc(var(--r-sm) + 6px * var(--still-radius, 1)); /* the cover's radius plus the 6 px around it */
+  cursor: default;
+  transition: background-color var(--hover) var(--ease-out);
+}
+/* The row a menu was opened on keeps its light while the menu is open (`menuOn`). */
+.tr:is(:hover, .menu-on) { background: var(--fill-hover); }
+/* Long lists stay quick: rows out of sight skip layout and paint until they
+   scroll near (1267 songs drew in 220 ms before, see DESIGN.md, Speed). */
+.tracks > .tr { content-visibility: auto; contain-intrinsic-size: auto 46px; } /* 58 px rows: 46 inside, 12 padding */
+.tr:focus-visible { outline-offset: -2px; }
+/* The playing row: the same soft fill as the open page in the library, no outline (December 2026). */
+.tr.current { background: var(--row-on); }
+/* The playing song, opened from its "Playing from" chip: it lights once while
+   the list glides to it, then fades back to its own colour. */
+.tr.spot { animation: spot 1800ms var(--ease-out) both; }
+@keyframes spot { from, 30% { background-color: color-mix(in srgb, var(--text) 16%, transparent); } }
+.tr .n { color: var(--faint); font-variant-numeric: tabular-nums; text-align: center; font-size: calc(13px * var(--st-type)); position: relative; height: 20px; display: grid; place-items: center; }
+.tr .n .ic { width: 17px; height: 17px; color: var(--text); opacity: 0; position: absolute; transition: opacity var(--hover) var(--ease-out); }
+.tr:is(:hover, .menu-on) .n .num { opacity: 0; }
+/* A missing row has nothing to play, so its number stays. */
+.tr.missing:is(:hover, .menu-on) .n .num { opacity: 1; }
+.tr:is(:hover, .menu-on) .n .ic { opacity: 1; }
+.tr .main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tr .cover.ms, .mrow .cover.ms { --s: 42px; border-radius: var(--r-sm); }
+.tr .tt { min-width: 0; display: flex; flex-direction: column; }
+.tr .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr.current .t { font-weight: 650; }
+.tr .a, .tr .al, .tr .q { color: var(--muted); font-size: calc(13px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr .al a:hover, .tr .a a.art:hover, .player .a a.art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+a.art { color: inherit; text-decoration: none; }
+.tr .q { color: var(--faint); font-size: calc(12px * var(--st-type)); }
+.tr .d { color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; font-size: calc(13px * var(--st-type)); }
+.tr .like { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity var(--hover) var(--ease-out), color var(--hover) var(--ease-out); }
+.tr .like .ic { width: 18px; height: 18px; }
+.tr:is(:hover, :focus-within, .menu-on) .like, .tr .like[aria-pressed="true"] { opacity: 1; }
+.tr .like:hover { color: var(--text); }
+.like[aria-pressed="true"] { color: var(--text); }
+/* Liking (December 2026, picked from three review rounds: a diamond is hard, so it
+   never squashes like jelly): the gem turns in on its upright axis as if it caught the
+   light, then rocks once gently on landing, while one thin ring opens from it and fades
+   (popHeart). Unliking only settles. In the gem's own colour, so it reads in OLED, dark
+   and light and on the glass. */
+.like .ic { transition: scale 300ms var(--ease-overshoot); }
+.like:active .ic { scale: .82; transition-duration: var(--still-dur-press-in); }
+.like.pop .ic { animation: gem-in 820ms both; }
+.like.unpop .ic { animation: gem-out 240ms var(--still-ease-out-strong); }
+@keyframes gem-in {
+  0% { transform: rotateY(-180deg); rotate: 0deg; scale: .85; animation-timing-function: cubic-bezier(.2, .8, .25, 1); }
+  50% { transform: rotateY(0deg); rotate: 6deg; scale: 1.07; animation-timing-function: cubic-bezier(.45, 0, .35, 1); }
+  72% { rotate: -2.5deg; scale: .99; }
+  88% { rotate: .8deg; scale: 1.003; }
+  100% { transform: rotateY(0deg); rotate: 0deg; scale: 1; }
+}
+@keyframes gem-out { 0% { scale: .82; } 100% { scale: 1; } }
+.like:not(.tlike, .mlike) { position: relative; }
+.gem-fx { position: absolute; inset: 0; pointer-events: none; }
+.gem-fx b {
+  position: absolute; inset: 20%; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0; animation: gem-ring 520ms cubic-bezier(.2, .8, .3, 1) 160ms both;
+}
+@keyframes gem-ring { 0% { scale: .6; opacity: .55; } 100% { scale: 1.5; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .like.pop .ic, .like.unpop .ic { animation: none; } .like:active .ic { scale: none; } }
+.tr.missing { cursor: default; }
+/* Search answers for the letters typed before, while the new answer is on its way. */
+.stale { opacity: .45; transition: opacity 200ms var(--ease-out); }
+/* Loading, wherever the eye is: the play buttons get a turning ring, the bar breathes. */
+.pb:not(.fab) { position: relative; }
+#app.starting .pb.play::after, #app.starting .np-ctl .pb::after {
+  content: ''; position: absolute; inset: -5px; border-radius: 50%;
+  border: 2px solid transparent; border-top-color: var(--text); border-right-color: var(--text);
+  animation: spin 800ms linear infinite;
+}
+#app.starting .p-seek .seek, #app.starting .np-times { animation: breathe 1.2s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  #app.starting .pb.play::after, #app.starting .np-ctl .pb::after { animation-duration: 2.4s; }
+  #app.starting .p-seek .seek, #app.starting .np-times { animation: none; opacity: .5; }
+}
+#app.starting .tr.current .n > * { visibility: hidden; }
+#app.starting .tr.current .n::after { content: ''; position: absolute; width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--edge); border-top-color: var(--text); animation: spin 800ms linear infinite; }
+/* Songs from a music source: save one with the arrow; the ring turns while home fetches it. */
+.tr[data-web] { cursor: pointer; }
+.tr .get { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: color var(--hover) var(--ease-out), scale var(--hover) var(--ease-out); }
+.tr .get .ic { width: 20px; height: 20px; }
+.tr .get:hover { color: var(--text); }
+.tr .get:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.tr .get.done { color: var(--text); }
+.tr .get.busy { color: var(--text); }
+.tr .get.busy .ic { animation: spin 800ms linear infinite; }
+.tr .xp { display: inline-grid; place-items: center; height: 15px; min-width: 15px; padding: 0 3px; margin-right: 6px; border-radius: 3px; background: var(--muted); color: var(--bg, #000); font-size: calc(9.5px * var(--st-type)); font-weight: 700; line-height: 1; vertical-align: 1px; }
+/* A song that only streams from home: one quiet glyph before its artist, the tooltip says from where.
+   Kept songs show nothing extra; missing songs keep their words and dimmed look. */
+.tr .away, .p-meta .away { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; color: var(--faint); }
+.tr .away .ic, .p-meta .away .ic { width: 13px; height: 13px; stroke-width: 1.9; }
+.tr.current .away { color: var(--muted); }
+.web-note { margin: 4px 0 0; }
+/* Album and artist pages: songs not kept yet are there, a step back, and say so. */
+.tr.away .main, .tr.away .d { opacity: .58; transition: opacity var(--hover) var(--ease-out); }
+.tr.away:is(:hover, :focus-visible, .current) .main, .tr.away:is(:hover, :focus-visible, .current) .d { opacity: 1; }
+.tr.away .q { color: var(--faint); }
+/* Recent, on the empty search page: song rows, and rows that lead to an artist, an album or a playlist.
+   No numbers, so the covers stand under the heading and the bars of what plays at the other end, as in the
+   library. Each has a cross, there when the row is pointed at or reached with Tab. */
+.tracks.recent .tr { grid-template-columns: minmax(0, 1fr) 36px 36px 56px 32px; padding-left: 6px; cursor: pointer; }
+.recent .cover.round { border-radius: 50%; }
+.tr.go { position: relative; }
+.tr.go .main { color: inherit; }
+.tr.go .main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.tr.go .main:focus-visible { outline: none; }
+.tr.go:has(.main:focus-visible) { outline: 2px solid color-mix(in srgb, var(--still-accent, var(--text)) 70%, transparent); outline-offset: -2px; }
+.recent .get { position: relative; z-index: 1; opacity: 0; transition: opacity var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--hover) var(--ease-out); }
+.recent .get .ic { width: 16px; height: 16px; }
+.recent .tr:is(:hover, :focus-within, :focus-visible, .menu-on) .get { opacity: 1; }
+@media (hover: none) { .recent .get { opacity: 1; } }
+
+/* Skeletons (DESIGN.md, Skeletons). Grey from the text colour, so they sit
+   right on OLED, dark and light. The light is fixed to the window, so one band
+   crosses every block on screen together; it starts and ends outside, so the
+   loop never jumps. They wait a moment before showing, so a quick answer
+   never flashes them. */
+.sk {
+  --sk: color-mix(in srgb, var(--text) 7%, transparent);
+  --sk-hi: color-mix(in srgb, var(--text) 13%, transparent);
+  background: linear-gradient(100deg, var(--sk) 0 42%, var(--sk-hi) 50%, var(--sk) 58% 100%) 100% 0 / 300% 100% fixed no-repeat;
+  box-shadow: none;
+  animation: sk-in 360ms var(--ease-out) 140ms both, sk-light 2.2s linear 140ms infinite;
+}
+.sk-line { display: inline-block; height: .72em; max-width: 100%; border-radius: 5px; vertical-align: middle; }
+.hero h1 .sk-line { height: .62em; border-radius: 10px; }
+.sk-play { display: block; width: 184px; height: 54px; border-radius: 999px; }
+.sk-row { pointer-events: none; }
+.sk-row .main { width: 100%; }
+.sk-row .tt { flex: 1; }
+/* One row of tiles, however wide the window. */
+.sk-shelf, .shelf.row1 { grid-template-rows: auto; grid-auto-rows: 0; row-gap: 0; overflow: hidden; }
+.sk-shelf { pointer-events: none; }
+@keyframes sk-in { from { opacity: 0; } }
+@keyframes sk-light { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: sk-in 360ms var(--ease-out) 140ms both; } }
+p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-type)); line-height: 1.6; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; overflow: hidden; }
+/* The Archived page says once what archiving does. */
+.archive-note { max-width: 72ch; margin: -8px 0 18px; font-size: calc(13.5px * var(--st-type)); line-height: 1.5; }
+#webHits.first > .sec:first-child { margin-top: 22px; }
+.tr.missing .want { grid-column: span 2; color: var(--muted); font-size: calc(12px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr.missing .want-signin { grid-column: span 2; justify-self: end; padding: 8px; color: var(--text); white-space: nowrap; }
+.tr.missing .t { color: var(--text); }
+.tr.missing .main, .tr.missing .a { color: var(--muted); }
+.tr.missing .cover { opacity: .5; }
+/* Downloads you can watch (DESIGN.md, Downloads). A song on its way: a small
+   ring and one word say what the home is really doing (Finding: a short arc
+   turns; Downloading: the ring fills to the share of the bytes; Saving: full),
+   and its name shimmers (below). Only rotate, opacity, the ring's dash and
+   the name's light move: nothing is laid out per frame. */
+.tr .want.getting, .tr.fetching .q { display: flex; align-items: center; color: var(--muted); }
+.dlx { display: inline-flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted); font-size: calc(12px * var(--st-type)); }
+.dlx .ring { position: relative; flex: none; width: 15px; height: 15px; }
+.dlx .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+.dlx .rf { rotate: -90deg; }
+.dlx .rt { opacity: .24; }
+.dlx .rp {
+  stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p, 0) * 100);
+  transition: stroke-dashoffset 560ms linear, opacity 240ms var(--ease-out);
+}
+/* With nothing to fill yet (a round cap would draw a dot) the fill waits unseen. */
+.dlx .rp { opacity: clamp(0, var(--p, 0) * 40, 1); }
+.dlx[data-ph="finding"] .rp { opacity: 0; }
+.dlx .rs { stroke-dasharray: 26 100; opacity: 1; animation: ring-turn 1.4s linear infinite; transition: opacity 240ms var(--ease-out); }
+.dlx:not([data-ph="finding"]) .rs { opacity: 0; }
+@keyframes ring-turn { to { rotate: 360deg; } }
+/* The three words share one cell, so the widest sets the width and a new word moves nothing. */
+.dlx .dlw { display: grid; min-width: 0; }
+.dlx .dlw i { grid-area: 1 / 1; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-out), visibility 200ms; }
+.dlx[data-ph="finding"] [data-w="finding"], .dlx[data-ph="downloading"] [data-w="downloading"], .dlx[data-ph="saving"] [data-w="saving"] { opacity: 1; visibility: visible; }
+.tr.fetching .cover { opacity: 1; }
+/* Its name shimmers: a soft light runs through the letters, one unhurried
+   pass, then a rest with the light outside, so the loop never jumps. */
+.tr.fetching .t {
+  background: linear-gradient(90deg, var(--faint) 0 42%, var(--text) 50%, var(--faint) 58% 100%) 100% 0 / 260% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: dl-shimmer 2.6s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+@keyframes dl-shimmer { 0% { background-position: 100% 0; } 70%, 100% { background-position: 0 0; } }
+.tr.queued .want { color: var(--faint); }
+/* What the sources answered for a missing song, after its artists: quiet, the age gate a little clearer. */
+.tr .a .why { color: var(--muted); }
+.tr .a .why.adult { color: var(--muted); }
+/* The row already says it is downloading; the button's own ring would say it twice. */
+.tr.fetching .get { opacity: 0; pointer-events: none; }
+/* A song that just came in writes itself into place, once: the cover
+   focuses, the name is written left to right with light trailing the pen,
+   the rest follows, and a faint white light passes over the row. No colour:
+   the app's own effects stay black, white and grey. */
+.arrive .cover { animation: arrive-cover 620ms var(--ease-out) both; }
+@keyframes arrive-cover { from { opacity: 0; scale: .84; filter: blur(10px); } }
+.arrive .t {
+  -webkit-mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 260% 100% no-repeat;
+  mask: linear-gradient(90deg, #000 40%, transparent 60%) 100% 0 / 260% 100% no-repeat;
+  background: linear-gradient(100deg, var(--text) 0 38%, #fff 46%, color-mix(in srgb, var(--text) 45%, transparent) 56% 100%) 100% 0 / 260% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: arrive-write 720ms var(--ease-out) 140ms both, arrive-light 1000ms var(--ease-out) 280ms both;
+}
+@keyframes arrive-write { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes arrive-light { to { background-position: 0 0; } }
+.arrive :is(.a, .al, .q, .d) { animation: arrive-fade 420ms var(--ease-out) 420ms both; }
+@keyframes arrive-fade { from { opacity: 0; } }
+.tr.arrive { animation: arrive-row 1400ms var(--ease-out) both; }
+@keyframes arrive-row { from { background-color: color-mix(in srgb, var(--text) 8%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .tr.fetching .t { animation: none; background: none; color: var(--muted); }
+  .dlx .rs { display: none; }
+  .dlx .rp { transition: none; }
+  .arrive .t { -webkit-mask: none; mask: none; background: none; color: inherit; animation: arrive-fade 200ms both; }
+  .arrive .cover { animation: arrive-fade 200ms both; }
+}
+.tr .want a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--edge); }
+.tr .want a:hover { color: var(--text); text-decoration-color: currentColor; }
+
+/* The playing song shows it on itself: three moving bars instead of its number. */
+/* Each bar is a full-height rounded bar that slides down inside its own
+   rounded slot: the slot rounds the bottom corners, the bar its top ones, so
+   it looks like a rounded bar of the shown height. Only a transform moves,
+   which the compositor runs without layout or paint (animating the heights
+   laid out the page every frame). Never a scale (a scaled 2 to 3 px bar
+   breaks into dashes, and its corners would squash). Width and gap snap to
+   whole device pixels. The playing box and its bars are layers of their
+   own, the box so its slots and bars snap to the same device pixels.
+   Live, --y (0 full, 1 empty) is set per frame and each bar stops on a
+   whole device pixel, as a laid-out height did. */
+.eq {
+  --bar: 3px; --gap: 2px;
+  --bw: calc(round(up, calc(var(--bar) * var(--dpr, 1)), 1px) / var(--dpr, 1));
+  --gw: calc(round(calc(var(--gap) * var(--dpr, 1)), 1px) / var(--dpr, 1));
+  --eh: 14px;
+  display: inline-flex; gap: var(--gw); flex: none; box-sizing: content-box;
+  width: calc(var(--bw) * 3 + var(--gw) * 2); height: var(--eh);
+}
+.eq i { display: block; flex: none; width: var(--bw); height: 100%; overflow: hidden; border-radius: 1px; }
+.eq i::before {
+  content: ''; display: block; height: 100%; border-radius: 1px; background: var(--text);
+  animation: eq 900ms var(--ease-in-out) infinite alternate;
+}
+.eq i:nth-child(2)::before { animation-delay: -.45s; }
+.eq i:nth-child(3)::before { animation-delay: -.2s; }
+:is(.tr.current, .li.playing) :is(.eq, .eq i::before) { will-change: transform; }
+:is(.paused, .bars-rest) .eq i::before, .eq.off i::before, .bars-cover .eq:not(#np .eq) i::before { animation-play-state: paused; }
+/* Live: the analyser drives the bars, so the loops stop. */
+.live .eq i::before { animation: none; transform: translateY(calc(round(var(--y, .78) * var(--eh) * var(--dpr, 1), 1px) / var(--dpr, 1))); }
+.live-mark .app.playing .mark-bars i { animation: none; }
+/* The logo told to rest (Settings): no live motion and no loop. */
+.mark-still .mark-bars i { animation: none !important; transform: none !important; }
+@keyframes eq { from { transform: translateY(0); } to { transform: translateY(70%); } }
+/* Paused before anything played live (after a reload): rest as the live bars do, three
+   low dots, never a loop stopped midway (December 2026: it looked frozen). */
+:root:not(.live) .paused .eq i::before { animation: none; transform: translateY(78%); }
+.tr .n .eq { display: none; }
+.tr.current .n .eq { display: inline-flex; }
+.tr.current .n .num, .tr.current .n .ic { display: none; }
+
+
+/* Empty state: what to do next, nothing else. */
+.empty-state { max-width: 680px; margin: 12vh auto 0; text-align: center; }
+.empty-state .mark { width: 54px; height: 40px; fill: var(--faint); margin-bottom: 18px; }
+.empty-state .btns { justify-content: center; }
+.empty-state .hint { color: var(--faint); font-size: calc(13px * var(--st-type)); margin-top: 18px; }
+
+/* ---------------------------------------------------- now playing panel */
+
+.side.panel { grid-area: side; margin-left: 8px; }
+.app:not(.side-open) .side.panel { visibility: hidden; }
+/* Only a real opening slides in; refreshing what the panel shows never does. */
+.app.side-entering .side.panel { animation: side-in 420ms var(--ease) backwards; }
+.app.side-open.side-closing .side.panel { animation: side-out 170ms var(--ease-out) both; }
+.app.tall.side-closing .seam-side { visibility: hidden; }
+@keyframes side-in { from { opacity: 0; translate: 28px 0; } }
+@keyframes side-out { to { opacity: 0; translate: 20px 0; } }
+.side-in { width: calc(var(--side-w, 356px) - 8px); min-width: 300px; height: 100%; display: flex; flex-direction: column; }
+.app:not(.side-open) .side-in { width: calc(var(--side-open-w, 356px) - 8px); }
+/* One 16 px gutter on both sides: the head's title, the cover, the cards and the
+   icons at the far right (close, like) all line up on it. The scroll area keeps the
+   12 px scrollbar gutter on the right whether it scrolls or not, so its padding
+   there is 16 - 12. */
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 8px 8px 16px; }
+.side-head.bare { display: none; } /* no "playing from" (Settings, Layout): nothing to head the panel */
+.side-head.bare + .side-scroll { padding-top: 14px; }
+.side-head.queue-head { justify-content: flex-start; gap: 4px; padding-left: 8px; }
+.side-head h2 { margin: 0; font-size: calc(15px * var(--st-type)); font-weight: 650; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The side panel's heading links back to where the music plays from, with its cover. */
+.side-head .ctx { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text); text-decoration: none; border-radius: calc(8px * var(--still-radius, 1)); margin: -4px -6px; padding: 4px 6px; transition: background-color var(--hover) var(--ease-out); }
+a.ctx:hover { background: var(--fill-hover); }
+a.ctx:hover h2 { text-decoration: underline; text-underline-offset: 3px; }
+a.ctx:active { background: var(--fill-press); }
+.cover.hd { --s: 28px; border-radius: calc(8px * var(--still-radius, 1)); font-size: calc(12px * var(--st-type)); }
+.cover.hd.round { border-radius: 50%; }
+.cover.hd.icon .ic { width: 50%; height: 50%; }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 4px 4px 18px 16px; }
+.side-scroll > h3 { font-size: calc(15px * var(--st-type)); font-weight: 650; margin: 18px 0 8px; }
+.side-scroll > .mrow-w, .side-scroll > .faded > .mrow-w { margin: 0 -6px; }
+.side-scroll > h3:first-child { margin-top: 6px; }
+.side-cover { display: block; width: 100%; border-radius: var(--r-lg); }
+/* As in the full view and on the phone (December 2026): paused, the cover sits back at .91 and
+   comes forward with a small overshoot when the music starts; the panel is lit by it (.side-scroll.lit). */
+/* The leaving cover of a song change keeps its absolute place (.cover.swap-old); only the shown one
+   takes room, or the frame and its light doubled in height for the change (December 2026). */
+.side-cover > .cover { z-index: 1; transition: scale 520ms var(--ease-overshoot); }
+.side-cover > .cover:not(.swap-old) { position: relative; }
+.paused .side-cover > .cover { scale: .91; transition: scale 420ms var(--ease); }
+.side-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 16px 0 0; }
+.side-meta .tt { min-width: 0; display: flex; flex-direction: column; }
+.side-meta .t { font-size: calc(22px * var(--st-type)); font-weight: 650; letter-spacing: -.02em; line-height: 1.2; }
+.side-meta .a { color: var(--muted); font-size: calc(15px * var(--st-type)); margin-top: 2px; }
+.side-meta .src { color: var(--faint); font-size: calc(12.5px * var(--st-type)); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-meta a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* The song's own sound (songsound.js) beside the heart; filled while the song has settings of its own. */
+.side-acts { display: flex; align-items: center; gap: 2px; flex: none; }
+.side-acts .ib.toggle { width: 30px; height: 30px; }
+.side-acts .ib.toggle .ic { width: 20px; height: 20px; }
+.side-meta .ib.like { width: 30px; height: 30px; margin-right: -4px; }
+.side-meta .ib.like .ic { width: 22px; height: 22px; }
+.side .chip { height: 28px; padding: 0 11px; font-size: calc(12.5px * var(--st-type)); }
+/* Cards: text sits 14 px in; their rows reach 8 px in so a hovered row's corners
+   (14 - 8 = 6) follow the card's. */
+.card { background: var(--card); border-radius: var(--r-lg); padding: 14px; margin-top: 16px; }
+.card h3 { font-size: calc(15px * var(--st-type)); font-weight: 650; margin: 0 0 10px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.card-head h3 { margin-bottom: 0; }
+.card-head .link { margin-right: -4px; }
+.card .sub { font-size: calc(13px * var(--st-type)); }
+.card [data-listen] { padding: 12px 0 0; }
+.card .mrow-w { margin: 0 -6px; }
+.card .mrow-w:last-child { margin-bottom: -6px; }
+.card .mrow { border-radius: calc(8px * var(--still-radius, 1)); } /* the card's 16 px less the 8 px it sits in */
+/* Next in queue: its rows move inside it, so the song that leaves goes up and out under the card's
+   head and the one that comes rises from its bottom edge (the margin keeps a lifted row whole).
+   Open, it holds the whole queue, its parts named in small muted words, and Autoplay at its foot. */
+.next-list { position: relative; overflow: clip; overflow-clip-margin: 6px; }
+.card .next-list > .mrow-w:last-child, .card .next-list > .faded:last-child > .mrow-w:last-child { margin-bottom: 0; }
+.card.next .next-list { margin-bottom: -6px; }
+.card.next.open .next-list { margin-bottom: 0; }
+.next-list > h4 { font-size: calc(12.5px * var(--st-type)); font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+.next-list > h4:first-child { margin-top: 4px; }
+.card.next .switch-row { margin: 10px -14px -14px; padding: 14px; }
+.card.file p { margin: 0 0 2px; font-size: calc(13px * var(--st-type)); }
+.card.file .fname { word-break: break-all; margin: 0; }
+.card.file .pill { margin-top: 12px; }
+.pill {
+  height: 30px; padding: 0 12px 0 9px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border-radius: calc(15px * var(--still-radius, 1)); flex: none;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-size: calc(12.5px * var(--st-type)); font-weight: 600;
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.pill .ic { width: 16px; height: 16px; }
+.pill:hover { background: var(--fill-hover); }
+.pill:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.link { font-size: calc(12.5px * var(--st-type)); font-weight: 600; color: var(--muted); padding: 4px; border-radius: calc(6px * var(--still-radius, 1)); }
+.link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.mrow {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; text-align: left;
+  padding: 6px; border-radius: calc(var(--r-sm) + 6px * var(--still-radius, 1)); /* the cover's radius plus the 6 px around it */
+  transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.mrow:is(:hover, .menu-on) { background: var(--fill-hover); }
+.mrow { cursor: pointer; }
+.mrow:focus-visible { outline-offset: -2px; }
+.mrow .a a.art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+/* A song tile: the title leads to where the song comes from, each artist to their page (app.js tileArtists). */
+.tile[data-song] .t:hover, .tile[data-song] .a .art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.mrow:active { background: var(--fill-press); scale: .98; transition-duration: var(--still-dur-press-in); }
+.mrow .tt { min-width: 0; display: flex; flex-direction: column; }
+.mrow .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mrow .a { color: var(--muted); font-size: calc(12.5px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The like on song tiles (a gem, Still Music's own sign since December 2026): in
+   the cover's top left corner, across from Play, only while the pointer is on the
+   tile. It sits on a small glass disc that blurs and dims the art under it, so the
+   white gem reads on the brightest cover without a flat dark sticker (the bare
+   gem drowned in bright art, the old solid disc looked pasted on). It comes in just
+   after Play, from slightly smaller; liking it fills the gem with a quick pop. */
+.tlike {
+  position: absolute; top: 8px; left: 8px;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: #fff;
+  background: rgb(0 0 0 / .28);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) brightness(.85); backdrop-filter: blur(14px) saturate(1.5) brightness(.85);
+  box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+  opacity: 0; scale: .82;
+  transition: opacity 180ms var(--ease-out), scale 320ms var(--ease-out-strong), background-color var(--hover) var(--ease-out);
+}
+.tile .tlike[aria-pressed] { color: #fff; } /* white on the glass in every theme, liked or not */
+.tlike .ic { width: 17px; height: 17px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
+.tile:is(:hover, :focus-visible, .menu-on) .tlike { opacity: 1; scale: 1; transition-delay: 40ms; }
+.tile .tlike:hover { background: rgb(0 0 0 / .42); scale: 1.06; transition-delay: 0ms; }
+.tlike:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.mrow-w { position: relative; }
+.mrow-w .mrow { padding-right: 44px; }
+.mlike {
+  position: absolute; right: 6px; top: 50%; margin-top: -16px;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted);
+  opacity: 0; transition: opacity var(--hover) var(--ease-out), color var(--hover) var(--ease-out);
+}
+.mlike .ic { width: 18px; height: 18px; }
+.mrow-w:is(:hover, :focus-within) .mlike, .mlike[aria-pressed="true"] { opacity: 1; }
+.mlike:hover { color: var(--text); }
+@media (pointer: coarse) { .mlike { opacity: 1; scale: 1; } }
+/* Queue rows that can be rearranged (reorder.js): a grip beside the heart on
+   hover; the held row lifts (Still's lift, 1.035 over 240 ms) on a surface
+   of its own while the others slide under it. */
+.mrow-w.can-move .mrow { padding-right: 76px; }
+.grip {
+  position: absolute; right: 40px; top: 50%; margin-top: -14px; z-index: 1;
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted); cursor: grab;
+  opacity: 0; transition: opacity var(--hover) var(--ease-out), color var(--hover) var(--ease-out);
+}
+.grip .ic { width: 16px; height: 16px; }
+.mrow-w:is(:hover, :focus-within) .grip, .lifting .grip { opacity: 1; }
+.grip:hover, .lifting .grip { color: var(--text); }
+.lifting { position: relative; z-index: 3; scale: 1.035; transition: scale 240ms var(--ease-out-strong); }
+/* Only a light under it, the text colour at 16 % in the row's own shape: no outline,
+   no grey slot, no shadow (on the phone, December 2026: the old look was ugly). */
+.lifting .mrow { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.reordering .mrow { pointer-events: none; }
+/* A playlist held in the library: the same lift on the row's own soft fill. */
+.li.lifting { background: color-mix(in srgb, var(--text) 16%, transparent); }
+/* A song held in a playlist's list: the same lift and light, and the rows under it stay quiet. */
+.tr.lifting { background: color-mix(in srgb, var(--text) 16%, transparent); }
+/* Carried far from its own place it would count as out of sight and stop being drawn. */
+.tracks > .tr:is(.lifting, .st-swiping) { content-visibility: visible; } /* a row skipping its paint would cut off what hangs out of it */
+.reordering .tr { pointer-events: none; }
+.reordering .li { pointer-events: none; }
+.grabbing, .grabbing * { cursor: grabbing !important; }
+.faded { opacity: .55; transition: opacity var(--hover) var(--ease-out); }
+.faded:hover { opacity: 1; }
+.pad { padding: 4px; }
+.switch-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px 16px; border-top: 1px solid var(--edge); cursor: pointer; }
+.switch-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.switch-row b { font-weight: 650; }
+.switch-row .sub { font-size: calc(12.5px * var(--st-type)); }
+/* Still's switch (still-window.css .agent-switch): a grey track, a white
+   knob, Still's green when on. */
+.switch {
+  appearance: none; -webkit-appearance: none; margin: 0; flex: none;
+  width: 34px; height: 20px; border-radius: 10px;
+  background: color-mix(in srgb, var(--still-text) 18%, transparent); position: relative; cursor: pointer;
+  transition: background-color 180ms var(--still-ease-out);
+}
+.switch::before {
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
+  transition: translate 240ms var(--ease-overshoot);
+}
+.switch:checked { background: var(--still-switch-on); }
+.switch:checked::before { translate: 14px 0; }
+
+/* ------------------------------------------------------------- player */
+
+.player {
+  grid-area: player;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 720px) minmax(0, 1fr);
+  align-items: center; gap: 16px;
+  padding: 0 8px 0 8px;
+  position: relative;
+}
+.p-now { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.p-cover { border-radius: calc(9px * var(--still-radius, 1)); flex: none; transition: scale var(--still-dur-press-out) var(--ease-out-strong); }
+.p-cover:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.app:not(.has-song) .p-cover { pointer-events: none; }
+.p-cover .cover .mark { width: 24px; height: 18px; fill: var(--faint); }
+.p-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+/* One line titles (marquee.js): the host keeps its own box; .mq-w clips the
+   line, with a gutter just outside its start (where words fade out while it
+   moves, so at rest the first letter stands at full strength and in line with
+   everything under it), a fade inside its end, and a little room above and
+   below for accents (FRÖA); .mq-r rolls on the compositor. */
+.mq { display: block; min-width: 0; white-space: nowrap; overflow: visible; }
+.mq-w {
+  --mq-f: clamp(6px, .4em, 24px); --mq-v: .16em;
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: var(--mq-v) var(--mq-f); margin: calc(-1 * var(--mq-v)) 0 calc(-1 * var(--mq-v)) calc(-1 * var(--mq-f));
+}
+.mq-r { position: relative; }
+/* A line that fits (within marquee.js' half pixel of slack) is never cut: a fraction over runs into the gutter. */
+.mq:not(.mq-over) .mq-w { text-overflow: clip; }
+.mq-run .mq-w {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - var(--mq-f)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - var(--mq-f)), transparent);
+}
+.mq-run .mq-r { display: inline-block; will-change: transform; }
+/* A line that runs by itself and does not fit ends in a soft fade while it rests, never in
+   "...": the carousel takes it from there (December 2026: a cut title looked broken).
+   Lines that run on hover (the player bar) and reduced motion keep the ellipsis. */
+@media (prefers-reduced-motion: no-preference) {
+  .mq-over[data-mq="auto"]:not(.mq-run) .mq-w {
+    text-overflow: clip;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.4em), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 2.4em), transparent);
+  }
+}
+.mq-c { padding-left: max(28px, 1.6em); }
+/* One line each; a line too long scrolls while the pointer rests on it (marquee.js). */
+.p-meta .t, .p-meta .a { white-space: nowrap; }
+.p-meta .t { font-weight: 600; }
+.p-meta .a { color: var(--muted); font-size: calc(12.5px * var(--st-type)); }
+.side-meta a.art:hover { text-decoration: underline; text-underline-offset: 3px; }
+.p-meta a[href]:hover { text-decoration: underline; text-underline-offset: 2px; color: var(--text); }
+.app:not(.has-song) .p-meta .t { color: var(--muted); font-weight: 550; }
+.app:not(.has-song) .p-meta .a { color: var(--faint); }
+.app:not(.has-song) :is(.p-now, .p-right [data-cmd^="panel"]) { visibility: hidden; }
+.p-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.p-ctl { display: flex; align-items: center; gap: 10px; }
+.p-ctl .ib:not(.play) { width: 36px; height: 36px; }
+.p-ctl .ib.sm { width: 34px; height: 34px; }
+.p-ctl .pb { --d: 40px; margin: 0 6px; }
+.p-seek { width: 100%; display: flex; align-items: center; gap: 10px; }
+.p-right { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
+.p-right #vol { flex: 0 1 112px; margin: 0 8px 0 2px; }
+/* Still Connect: the device button. While another device plays, it names that
+   device in Still's soul, and the player is the remote for it. */
+.dev-btn {
+  height: 34px; min-width: 34px; padding: 0 7.5px; border-radius: calc(17px * var(--still-radius, 1)); flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--muted);
+  transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.dev-btn .ic { width: 19px; height: 19px; flex: none; }
+.dev-btn:hover { color: var(--text); background: var(--fill-hover); }
+.dev-btn:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.dev-btn span { font-size: calc(12.5px * var(--st-type)); font-weight: 600; max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-btn span:empty { display: none; }
+/* The other device keeps its own volume; this one has nothing to set meanwhile. */
+.app.remote .p-right :is(#vol, #muteBtn) { display: none; }
+.dev-btn.remote { color: var(--text); background: var(--fill-press); padding: 0 12px 0 9px; margin: 0 4px; }
+/* Moving the music: the button names the new device at once, its glyph and name come in
+   anew (a soft blur and rise), and it breathes quietly until that device is heard. */
+.dev-btn.morph :is(.ic, span) { animation: dev-morph 420ms var(--ease-overshoot) both; }
+.dev-btn.morph span { animation-delay: 40ms; }
+@keyframes dev-morph { from { opacity: 0; scale: .7; filter: blur(3px); } }
+.dev-btn.handing :is(.ic, span) { animation: dev-wait 1.4s var(--ease) infinite alternate; }
+@keyframes dev-wait { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .dev-btn :is(.ic, span) { animation: none !important; } }
+.time { font-size: calc(11.5px * var(--st-type)); color: var(--faint); font-variant-numeric: tabular-nums; min-width: 38px; }
+.time.cur { text-align: right; }
+.p-line { display: none; }
+
+.ib {
+  width: 40px; height: 40px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  color: var(--muted);
+  transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.ib:hover { color: var(--text); }
+.ib:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+.ib.sm { width: 34px; height: 34px; }
+.ib.sm .ic { width: 19px; height: 19px; }
+.ib:hover { background: var(--fill-hover); }
+.ib.lg { width: 52px; height: 52px; }
+.ib.lg .ic { width: 26px; height: 26px; }
+.pb.xl { --d: 64px; }
+/* An active toggle: the library's soft fill, no outline (December 2026). */
+.ib.toggle[aria-pressed="true"] { color: var(--text); background: var(--fill-press); }
+/* Panel toggles show their state in the glyph, not a box: the panel icon's
+   right pane fills while the panel is open, the queue icon turns white. */
+.p-right .ib.toggle[aria-pressed="true"] { background: none; box-shadow: none; }
+.p-right .ib.toggle[aria-pressed="true"]:hover { background: var(--fill-hover); }
+.pane { opacity: var(--pane, 0); transition: opacity 220ms var(--ease-out); }
+[data-cmd="panel-np"][aria-pressed="true"] { --pane: 1; }
+.ib.like[aria-pressed="true"] { color: var(--text); }
+.ib-space { width: 40px; }
+
+/* Range: a thin line that shows its knob under the pointer. What has played
+   ends in a round cap, like the line's own ends (December 2026: the cut
+   was square): a dot of the line's radius (--r) closes the filled part. */
+.range {
+  --p: 0%; --r: 2px;
+  /* Solid, so the cap and the line do not add up where they meet. */
+  --fill: color-mix(in srgb, var(--text) 86%, var(--bg));
+  --played: radial-gradient(circle var(--r) at calc(var(--p) - var(--r)) 50%, var(--fill) calc(var(--r) - .6px), transparent var(--r)),
+    linear-gradient(90deg, var(--fill) calc(var(--p) - var(--r)), var(--track) calc(var(--p) - var(--r)));
+  flex: 1; min-width: 0;
+  appearance: none; -webkit-appearance: none;
+  height: 18px; margin: 0;
+  background: transparent; cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: var(--played);
+}
+.range:hover { --fill: var(--text); }
+.range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--text); }
+/* The knob's middle is where the played part ends (December 2026: it showed beside it, then,
+   on the cap's middle, too far left). The browser puts its middle at 6px + p * (width - 12px), the
+   end is at p * width: the gap is p * 12px - 6px, and a percentage in translate is of the knob's 12px. */
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); scale: 0; translate: calc(var(--p) - 6px) 0; transition: scale 160ms var(--ease-out-strong); }
+.range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); scale: 0; transition: scale 160ms var(--ease-out-strong); }
+.range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb, .range:active::-webkit-slider-thumb { scale: 1; }
+.range:hover::-moz-range-thumb, .range:focus-visible::-moz-range-thumb, .range:active::-moz-range-thumb { scale: 1; }
+/* The ring is round, around the knob, not a box around the whole line. */
+.range:focus-visible { outline: none; }
+.range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--still-accent, var(--text)) 70%, transparent); }
+.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--still-accent, var(--text)) 70%, transparent); }
+
+
+/* ------------------------------------------------------------ full view */
+
+.np {
+  position: fixed; inset: 0; z-index: 40;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  padding: 14px clamp(24px, 4vw, 72px) calc(28px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  translate: 0 100%;
+  transition: translate 460ms var(--ease-drawer);
+  overflow: hidden auto;
+  isolation: isolate;
+  /* The cover is as big as the window lets it be, beside a column of words. */
+  --np-s: clamp(240px, min(calc(100dvh - 170px), 44vw), 680px);
+  /* What the speed and reverb sliders take under the controls, where the cover stands over them. */
+  --np-fx: 0px;
+}
+.np.speeds { --np-fx: 60px; }
+.np.open { translate: 0 0; }
+/* On the computer the full view grows out of the cover (morph.js): no slide,
+   its light fades in behind while one copy of the cover flies to its place. */
+.np.morph { translate: none; transition: none; }
+.np.flying .np-reel { opacity: 0; }
+.app.fly-side .side-cover, .app.fly-bar .p-cover { opacity: 0; }
+.np-flight { position: fixed; left: 0; top: 0; z-index: 41; pointer-events: none; transform-origin: 0 0; will-change: transform; contain: layout style; }
+.np-flight[hidden] { display: none; }
+.np-flight-shade { position: absolute; inset: 0; border-radius: calc(18px * var(--still-radius, 1)); will-change: opacity; }
+.np-flight-clip { position: absolute; inset: 0; overflow: hidden; background: var(--tile); container-type: size; }
+.np-flight-clip > .cover { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; box-shadow: none; scale: none; translate: none; transform: none; font-size: 30cqi; }
+.np-flight-clip canvas { width: 100%; height: 100%; display: block; }
+
+/* The backdrop is the cover itself, blurred into light that turns slowly and
+   sinks into the theme's black at the edges. Drawn small on a canvas and
+   stretched, so it costs nothing per frame. */
+.np-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.np-bg i {
+  position: absolute; left: 50%; top: 50%;
+  width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax;
+  background: center / cover no-repeat;
+  opacity: 0;
+  transition: opacity 1400ms var(--ease);
+  animation: np-drift 150s linear infinite;
+}
+.np-bg i + i { animation-delay: -75s; }
+.np-bg i.on { opacity: var(--np-bg-a, .85); }
+.np-bg i.raw { filter: blur(70px) saturate(1.4); }
+.np-bg::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(110% 85% at 32% 46%, transparent 0%, color-mix(in srgb, var(--bg) 42%, transparent) 58%, var(--bg) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 52%, transparent) 55%, var(--bg) 100%);
+}
+:root[data-theme="light"] .np { --np-bg-a: .55; }
+/* Settings, Cover light, Player off: the plain canvas. */
+.np-plain .np-bg { display: none; }
+/* Player Deep (dark themes): richer and darker, the light kept round the cover
+   and falling into true black at the edges and toward the bottom. */
+:root.np-deep:not([data-theme="light"]) .np { --np-bg-a: .62; }
+:root.np-deep:not([data-theme="light"]) .np-bg i.on { filter: saturate(1.5) brightness(.85); }
+:root.np-deep:not([data-theme="light"]) .np-bg i.on.raw { filter: blur(70px) saturate(2) brightness(.85); }
+:root.np-deep:not([data-theme="light"]) .np-bg::after {
+  background:
+    radial-gradient(70% 62% at 32% 42%, transparent 0%, color-mix(in srgb, #000 55%, transparent) 55%, #000 100%),
+    linear-gradient(180deg, color-mix(in srgb, #000 30%, transparent) 0%, color-mix(in srgb, #000 60%, transparent) 50%, #000 92%);
+}
+:root.np-deep:not([data-theme="light"]) .np.tall .np-bg::after {
+  background:
+    radial-gradient(85% 50% at 50% 30%, transparent 0%, color-mix(in srgb, #000 55%, transparent) 55%, #000 100%),
+    linear-gradient(180deg, color-mix(in srgb, #000 30%, transparent) 0%, color-mix(in srgb, #000 60%, transparent) 50%, #000 92%);
+}
+@keyframes np-drift { to { rotate: 360deg; } }
+
+/* ---- gestures (gestures.js). The finger moves these; nothing here
+   animates a drag, only what happens before and after it. */
+.np-scrim { position: fixed; inset: 0; z-index: 39; background: #000; opacity: 0; pointer-events: none; }
+.np-grab { display: none; }
+.np-art { position: relative; width: var(--np-s); aspect-ratio: 1; align-self: center; touch-action: none !important; user-select: none; -webkit-user-select: none; }
+.np-reel { position: relative; width: 100%; height: 100%; will-change: translate; }
+.np-ghost { position: absolute; top: 0; width: 100%; height: 100%; }
+.np-art .cover.xl { --s: 100%; width: 100%; height: 100%; }
+/* Like Apple Music: the cover sits back a little while paused and comes
+   forward with a small overshoot when the music starts. */
+.np-beat { position: relative; width: 100%; height: 100%; will-change: scale; }
+.np-beat > .cover { transition: scale 520ms var(--ease-overshoot); }
+/* Paused, the cover rests at .91 and its light dims and loses colour a little (like
+   Apple Music, slightly; the phone's NowRest): 50 % colour and 88 % light, 65 % colour in light. */
+.paused .np-beat > .cover { scale: .91; transition: scale 420ms var(--ease); }
+.np-bg { transition: filter 700ms var(--ease); }
+.paused .np-bg { filter: saturate(.5) brightness(.88); }
+:root[data-theme="light"] .paused .np-bg { filter: saturate(.65) brightness(.88); }
+.np-art .cover.xl { border-radius: calc(clamp(14px, 2.6cqi, 24px) * var(--still-radius, 1)); box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .75), 0 12px 30px -12px rgba(0, 0, 0, .5); }
+:root[data-theme="light"] .np-art .cover.xl { box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .4); }
+/* A halo of the cover's own light that flares with the hits. */
+.np-halo {
+  position: absolute; inset: -14%; z-index: -1; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  opacity: 0; will-change: opacity;
+}
+/* Two layers, so a new song's light crossfades in like the backdrop's. */
+.np-halo i { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1400ms var(--ease); }
+.np-halo i.on { opacity: 1; }
+.np-burst {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  pointer-events: none; opacity: 0; color: #fff;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, .5));
+}
+.np-burst .ic { width: 30%; height: 30%; }
+.np-burst.go { animation: burst 760ms var(--ease) both; }
+@keyframes burst {
+  0% { opacity: 0; scale: .4; }
+  22% { opacity: 1; scale: 1.12; }
+  40% { scale: .96; }
+  55% { opacity: 1; scale: 1; }
+  100% { opacity: 0; scale: 1.06; }
+}
+.np-top { touch-action: none; }
+/* Grab the seek line anywhere: it thickens under the finger and moves from
+   where it is, the times brighten (Apple Music). */
+.np-seek { touch-action: pan-y; padding: 10px 0; margin: -10px 0; }
+.np-seek .range { transition: height 220ms var(--ease-out-strong); }
+.np-seek .range::-webkit-slider-runnable-track { transition: height 220ms var(--ease-out-strong), margin 220ms var(--ease-out-strong); }
+.np-seek.held .range { --r: 5px; --fill: var(--text); }
+.np-seek.held .range::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; margin-top: -3px; }
+.np-seek.held .range::-webkit-slider-thumb { scale: 0 !important; }
+.np-times span { transition: color 220ms var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
+.np-seek.held .np-times :is(.cur, .dur) { color: var(--text); }
+.np-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+/* On the computer only where it plays from: the background, Escape or the player's cover close the view (no down arrow). */
+/* On the computer where it plays from sits over the title (#npAlbum), not at the top. */
+@media (min-width: 761px) { .np-top { justify-content: center; } .np-top :is([data-cmd="big-close"], .ib-space, .np-from) { display: none; } .np:focus { outline: none; } }
+.np-from { color: var(--muted); font-size: calc(13px * var(--st-type)); text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-from b { color: var(--text); font-weight: 600; }
+a.np-from { text-decoration: none; border-radius: 99px; padding: 4px 10px; transition: background-color 160ms var(--ease-out); }
+a.np-from:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.np-body {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: var(--np-s) minmax(300px, 500px);
+  gap: clamp(36px, 5.5vw, 112px);
+  align-items: center; justify-content: center;
+  padding-bottom: 2dvh;
+}
+.np-art { container-type: inline-size; }
+.np-side { display: flex; flex-direction: column; gap: 22px; height: var(--np-s); min-height: 300px; min-width: 0; }
+/* The words keep one height whatever the song: the album line keeps its
+   room when a song has none, the title and the artist are one line each
+   (marquee.js), the heart sits beside the artist only, so the title has the
+   whole width. Nothing under them moves when the song changes. */
+.np-meta { display: flex; align-items: flex-end; gap: 14px; width: 100%; }
+.np-titles { flex: 1; min-width: 0; }
+.np-album {
+  display: inline-block; max-width: 100%; margin-bottom: 10px;
+  color: var(--muted); font-size: calc(13px * var(--st-type)); font-weight: 600; letter-spacing: .01em;
+  text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.np-album:hover { color: var(--text); }
+.np-album.from { font-weight: 500; letter-spacing: 0; }
+.np-album.from b { color: var(--text); font-weight: 600; }
+.np-album:empty::before { content: '\a0'; }
+.np-meta h2 {
+  margin: 0; font-size: calc(clamp(30px, 3.3vw, 60px) * var(--st-type)); line-height: 1.02; font-weight: 700;
+  letter-spacing: -.035em; padding-bottom: .06em;
+}
+/* Shrunk to fit, the words keep the title's baseline and its letter spacing. */
+.np-meta h2 .mq-r { letter-spacing: -.035em; }
+.np-meta p { margin: 10px 54px 0 0; color: var(--muted); font-size: calc(clamp(16px, 1.35vw, 20px) * var(--st-type)); }
+.np-meta p a.art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.np-meta .like { position: absolute; right: 0; bottom: -4px; }
+/* The goosebumps star (Settings, Playback) sits left of the gem, only when it is on. */
+.np-meta .hit { position: absolute; right: 46px; bottom: -4px; }
+.np-meta .hit .ic { width: 24px; height: 24px; }
+.np.hits .np-meta p { margin-right: 100px; }
+.ib.hit[aria-pressed="true"] { color: var(--text); }
+.np-meta .like .ic { width: 26px; height: 26px; }
+.np-seek { width: 100%; margin-top: calc(clamp(4px, 1.6dvh, 20px) - 10px); }
+.np-seek .range { width: 100%; }
+.np-times { display: flex; justify-content: space-between; font-size: calc(12px * var(--st-type)); color: var(--faint); font-variant-numeric: tabular-nums; margin-top: 4px; }
+#npQuality { min-width: 0; padding: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.np-ctl { display: flex; align-items: center; justify-content: space-between; margin: -4px -8px 0; }
+/* Speed and reverb (speed-row.js), side by side under the controls: a song's own sound's sliders
+   (songsound.css), named like the times. The value shows while held or away from the default. */
+.np-speed { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 28px; width: 100%; margin-top: -2px; }
+.np-speed[hidden], .np-fx[hidden] { display: none; }
+.np-fx .ss-top :is(label, .np-fx-v) { font-size: calc(12px * var(--st-type)); font-weight: 500; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; transition: color 220ms var(--ease-out), opacity var(--still-dur-slide) var(--ease-out); }
+.np-fx-v { opacity: 0; }
+.np-fx:is(.on, .held) .np-fx-v, .np-fx:has(:focus-visible) .np-fx-v { opacity: 1; }
+.np-fx.held .ss-top :is(label, .np-fx-v) { color: var(--text); }
+.np-queue {
+  flex: 1 1 0; min-height: 0;
+  display: flex; flex-direction: column;
+  margin: 22px -8px 0;
+}
+.np-queue .np-auto { font-size: calc(12px * var(--st-type)); font-weight: 600; color: var(--muted); margin: 12px 0 4px 8px; }
+.np-queue ol {
+  list-style: none; margin: 0; padding: 0; overflow-y: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 40px), transparent);
+}
+/* A window too short for the column keeps the cover and the controls. */
+@media (max-height: 700px) and (min-width: 721px) { .np-queue { display: none; } .np.speeds .np-side { min-height: 360px; } }
+/* Narrow but not a phone: the words go under the cover. */
+@media (max-width: 1000px) and (min-width: 721px) {
+  .np { --np-s: clamp(240px, min(calc(100dvh - 380px - var(--np-fx)), 66vw), 540px); }
+  .np-body { grid-template-columns: minmax(0, 540px); justify-items: center; align-content: center; gap: 26px; }
+  .np-side { height: auto; min-height: 0; width: min(100%, max(var(--np-s), 360px)); }
+  .np-queue { display: none; }
+}
+/* Portrait (a window clearly taller than wide; `tall` is set by fitNp in
+   app.js, never on the phone): one calm block in the middle of the window,
+   with as much air around it as landscape has. The cover on top (56 % of the
+   width, at most 720 px), the words and controls under it as wide as the
+   cover, then a short Up next (three to five rows, fading out). The block
+   keeps to about 74 % of the height: a shorter window shrinks the cover first
+   (never under 46 % of the width), and one under 1250 px drops Up next, as a
+   short landscape window does. A taller window only adds air around it. */
+.np.tall {
+  --np-pad: clamp(28px, 6vw, 96px);
+  --np-q: clamp(150px, 26dvh - 220px, 290px);
+  --np-under: calc(430px + var(--np-fx) + var(--np-q));
+  --np-s: clamp(240px, min(56vw, max(46vw, 74dvh - var(--np-under))), 720px);
+  padding-left: var(--np-pad); padding-right: var(--np-pad);
+}
+.np.tall .np-body {
+  flex: 1 0 auto;
+  grid-template-columns: min(100%, max(var(--np-s), 360px));
+  grid-template-rows: auto auto;
+  justify-content: center; justify-items: stretch;
+  align-items: start; align-content: center;
+  gap: clamp(28px, 2.4dvh, 44px);
+  padding: 0 0 2dvh;
+}
+.np.tall .np-art { justify-self: center; }
+.np.tall .np-side { height: auto; min-height: 0; width: auto; container-type: inline-size; }
+.np.tall .np-meta h2 { font-size: calc(clamp(32px, 9cqi, 60px) * var(--st-type)); }
+.np.tall .np-meta p { font-size: calc(clamp(16px, 3cqi, 20px) * var(--st-type)); }
+.np.tall .np-queue { display: flex; flex: none; margin-top: 4px; }
+.np.tall .np-queue ol { height: var(--np-q); }
+@media (max-height: 1250px) {
+  .np.tall { --np-under: calc(400px + var(--np-fx)); }
+  .np.tall .np-queue { display: none; }
+}
+/* The light centres on the cover above, not on the left. */
+.np.tall .np-bg::after {
+  background:
+    radial-gradient(120% 70% at 50% 30%, transparent 0%, color-mix(in srgb, var(--bg) 42%, transparent) 58%, var(--bg) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent) 0%, color-mix(in srgb, var(--bg) 52%, transparent) 55%, var(--bg) 100%);
+}
+
+/* ------------------------------------------------------ drop and toast */
+
+.drop {
+  position: fixed; inset: 10px; z-index: 60;
+  border-radius: calc(22px * var(--still-radius, 1));
+  border: 1.5px dashed color-mix(in srgb, var(--text) 40%, transparent);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  display: grid; place-items: center;
+  font-size: calc(18px * var(--st-type)); font-weight: 600;
+  opacity: 0; scale: .985; pointer-events: none;
+  transition: opacity 180ms var(--ease-out), scale 260ms var(--ease);
+}
+.drop.on { opacity: 1; scale: 1; }
+
+/* Picking a song up (songdrag.js). Pictures and links never travel on their own
+   (they would carry an address out); a song does, from its cover or its row.
+   What follows the pointer: the cover with the corners covers have at this size
+   and a pill with the title and artist on Still's lifted surface. It is drawn
+   into this element, kept off screen. */
+img, a { -webkit-user-drag: none; }
+[draggable="true"] { -webkit-user-drag: element; }
+.song-ghost {
+  --sg-r: var(--r);
+  --sg-fill: var(--tile);
+  position: fixed; left: -10000px; top: 0; z-index: -1;
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 30px 30px 14px; /* room for the lifted shadow */
+  color: var(--muted); font-weight: 650;
+  pointer-events: none;
+}
+.sg-cover {
+  width: 72px; height: 72px; flex: none; border-radius: var(--sg-r);
+  box-shadow: 0 0 0 1px var(--edge), var(--still-slot-lifted-shadow);
+}
+.sg-pill {
+  display: flex; flex-direction: column; min-width: 0; max-width: 220px;
+  padding: 7px 16px 8px; border-radius: 999px;
+  background: var(--still-slot-lifted); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--still-slot-lifted-edge), var(--still-slot-lifted-shadow);
+  line-height: 1.3;
+}
+.sg-pill > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg-pill b { font-size: calc(13px * var(--st-type)); font-weight: 650; }
+.sg-pill span { font-size: calc(12px * var(--st-type)); font-weight: 450; color: var(--muted); }
+.sg-pill span:empty { display: none; }
+/* Where it can go lights up as it comes over (soul fill and edge, the cover lifted);
+   anywhere else nothing changes. A dragged song never shows the import overlay. */
+.li .cover, .quick .cover, .tile-cov { transition: scale var(--still-dur-lift) var(--ease-out-strong); }
+.li.drop-on, .quick.drop-on, .tile.drop-on, .ib.drop-on { background: var(--soul-fill); box-shadow: inset 0 0 0 1px var(--soul-edge); }
+.li.drop-on .cover, .quick.drop-on .cover, .tile.drop-on .tile-cov { scale: var(--still-lift-scale); }
+.view-edge { transition: box-shadow var(--hover) var(--ease-out), background-color var(--hover) var(--ease-out); }
+.view.drop-on + .view-edge { background: var(--soul-fill); box-shadow: inset 0 0 0 1px var(--soul-edge); }
+@media (prefers-reduced-motion: reduce) {
+  .li.drop-on .cover, .quick.drop-on .cover, .tile.drop-on .tile-cov { scale: none; }
+}
+
+.toast {
+  position: fixed; z-index: 70; left: 50%;
+  bottom: calc(var(--tab-h) + var(--player-h) + 16px + var(--safe-bottom, env(safe-area-inset-bottom)));
+  translate: -50% 12px;
+  max-width: min(560px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 18px; border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge), var(--shadow);
+  opacity: 0; pointer-events: none; scale: .94;
+  transition: opacity 180ms var(--ease-out), translate 240ms var(--ease), scale 240ms var(--ease);
+}
+/* Something went wrong: Still's own look, whatever pack is on. */
+.toast.st-trusted-sheet { --text: var(--still-text); --muted: var(--still-muted); background: var(--st-surface); color: var(--text); }
+:root[data-theme="oled"] .toast { background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+/* In on a spring with a hint of scale; out quickly and plainly. */
+.toast.on { opacity: 1; translate: -50% 0; scale: 1; pointer-events: auto; transition: opacity 200ms var(--ease-out), translate 460ms var(--ease-overshoot), scale 460ms var(--ease-overshoot); }
+/* A toast following one still showing changes in place: its contents come up anew. */
+.toast.swap > * { animation: toast-swap 300ms var(--ease-out) both; }
+@keyframes toast-swap { from { opacity: 0; translate: 0 5px; } }
+/* A song's cover drops in, and a small badge says what happened to it. */
+.toast-cov { position: relative; flex: none; display: grid; }
+.toast.on .toast-cov > .cover { animation: toast-cover 460ms var(--ease-overshoot) 60ms both; }
+@keyframes toast-cover { from { opacity: 0; translate: 0 -10px; scale: .7; } }
+.toast-badge {
+  position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--text); color: var(--bg);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+:root[data-theme="oled"] .toast-badge { box-shadow: 0 0 0 2px #000; }
+.toast-badge .ic { width: 11px; height: 11px; stroke-width: 2.4; }
+.toast.on .toast-badge { animation: toast-badge 380ms var(--ease-overshoot) 280ms both; }
+@keyframes toast-badge { from { scale: 0; } }
+.toast-msg.two { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.25; }
+.toast-msg.two > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast-msg.two > span { color: var(--muted); font-size: calc(12.5px * var(--st-type)); }
+@media (prefers-reduced-motion: reduce) {
+  .toast, .toast.on { scale: none; }
+  .toast *, .toast.swap > * { animation: none !important; }
+}
+.toast-act { font-weight: 650; padding: 4px 10px; margin: -4px -10px -4px 0; border-radius: 999px; }
+.toast-act:hover { background: var(--fill-hover); }
+/* A toast that opens what it is about (a playlist): its cover and words are one button. */
+.toast-body { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.toast-body:hover .toast-msg b { text-decoration: underline; text-underline-offset: 2px; }
+.toast-body:focus-visible { outline-offset: 4px; border-radius: 999px; }
+/* A toast about something with a cover (a playlist): still a pill, so the cover at the
+   left is round and concentric with the pill's end (8 px inside a 25 px radius), its
+   name brighter than the words around it. */
+.toast.with-cover { padding: 8px 18px 8px 8px; border-radius: 999px; gap: 12px; }
+.toast .cover { --s: 34px; border-radius: 50%; font-size: calc(13px * var(--st-type)); }
+.toast-msg { min-width: 0; }
+.toast.with-cover .toast-msg { color: var(--muted); }
+.toast-msg b { color: var(--text); font-weight: 650; }
+
+.tabbar { display: none; }
+
+/* ------------------------------------------------------ the top bar
+   On the computer it holds only settings and the window's controls, out of
+   sight until the pointer comes to the window's top right corner (app.js
+   BAR). They drop in there with Still's entrance (still-window.css
+   #still-chrome) on a shade of the canvas that fades out from the corner, and
+   leave 300 ms after the pointer does. Search is no part of it: it has its own
+   page (.search-top). The panels start right under the window's edge; that
+   edge (--top-h) moves the window. On a phone the bar stays, in its row. */
+@media (min-width: 761px) {
+  :root { --top-h: 10px; --bar-h: 64px; }
+  .top {
+    position: fixed; inset: 0 0 auto 0; z-index: 35; /* under the full view (40), menus and toasts */
+    height: var(--bar-h); padding: 0 8px;
+    pointer-events: none;
+  }
+  .top::before {
+    content: ''; position: absolute; z-index: -1; inset: 0 0 -120px auto; width: 520px;
+    pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse 100% 100% at 100% 0%,
+      color-mix(in srgb, var(--bg) 86%, transparent) 0%,
+      color-mix(in srgb, var(--bg) 66%, transparent) 30%,
+      color-mix(in srgb, var(--bg) 36%, transparent) 58%,
+      color-mix(in srgb, var(--bg) 12%, transparent) 80%,
+      transparent 100%);
+    transform: translateY(-26px);
+    transition: opacity 160ms ease, transform 240ms var(--ease);
+  }
+  .top .brand, .top .hist, .top .top-c { display: none; }
+  .top .top-r { grid-column: -2 / -1; }
+  /* Settings take the whole width and the library steps aside, so the mark stays in the
+     same corner from here: the bar's own brand, where the library's head has it. */
+  .app.route-settings .top .brand { display: flex; pointer-events: auto; height: 36px; padding: 0 10px; margin-left: -2px; border-radius: calc(18px * var(--still-radius, 1)); font-size: calc(15px * var(--st-type));
+    transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
+  .app.route-settings .top .brand:hover { background: var(--fill-hover); }
+  .app.route-settings .top .brand:active { scale: .96; transition-duration: var(--still-dur-press-in); }
+  /* Still's entrance (still-window.css #still-chrome .slot, .top-control): each place
+     drops from 64 px up at .96, leaning in from the side the cursor is on (--entry-x),
+     the ones nearest the cursor first (--enter-delay, app.js barShow); going, they rise
+     the other way round. Once out they stay put: nothing follows the cursor (
+     December 2026: no magnet). */
+  .top .top-controls > .top-control {
+    will-change: transform, opacity;
+    opacity: 0;
+    transform: translateX(var(--entry-x, 0px)) translateY(-64px) scale(.96);
+    transition: transform 250ms var(--still-ease), opacity 140ms ease;
+  }
+  .top .top-controls > .top-control {
+    transition: transform 250ms var(--still-ease), opacity 140ms ease,
+      scale 220ms var(--still-ease-out-strong), background-color var(--still-dur-hover) var(--still-ease-out),
+      border-color var(--still-dur-hover) var(--still-ease-out), color var(--still-dur-hover) var(--still-ease-out),
+      box-shadow var(--still-dur-hover) var(--still-ease-out);
+  }
+  .app:not(.bar-open) .top:not(:has(:focus-visible)) .top-control:nth-child(1) { transition-delay: 48ms; }
+  .app:not(.bar-open) .top:not(:has(:focus-visible)) .top-control:nth-child(2) { transition-delay: 32ms; }
+  .app:not(.bar-open) .top:not(:has(:focus-visible)) .top-control:nth-child(3) { transition-delay: 16ms; }
+  .app:not(.bar-open) .top:not(:has(:focus-visible)) .top-control:nth-child(4) { transition-delay: 0ms; }
+  /* Open, only the controls take the pointer: the rest of the bar's band stays the page's.
+     A control reached with the keyboard brings them all out; one clicked does not keep them. */
+  .app.bar-open .top .top-controls, .top:has(:focus-visible) .top-controls { pointer-events: auto; }
+  .app.bar-open .top::before, .top:has(:focus-visible)::before { opacity: 1; transform: translateY(0); }
+  .app.bar-open .top .top-controls > .top-control, .top:has(:focus-visible) .top-controls > .top-control {
+    opacity: 1; transform: translateY(0) scale(1);
+  }
+  .app.bar-open .top .top-controls > .top-control { transition-delay: var(--enter-delay, 0ms), var(--enter-delay, 0ms), 0ms, 0ms, 0ms, 0ms, 0ms; }
+  /* Until Settings were opened once on this device (settings-found.js) the gear stays out, so
+     someone new finds it; the window's controls still wait for the pointer. */
+  .app.gear-keep .top .top-controls > .top-control[data-cmd="settings"] {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+  }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .top::before, .top .top-controls > .top-control { transform: none !important; translate: none !important; transition: opacity 150ms ease !important; transition-delay: 0ms !important; }
+}
+
+/* ------------------------------------------------------ desktop window
+   Still's own window controls: round, a quiet lift on hover, the close
+   turns red and its cross turns a quarter. The top band is a title bar. */
+
+/* The desktop app is used with a mouse: no sheet grab, whatever the system says of its pointers (still-ui.css hides it for a fine pointer). */
+.desk .st-sheet-grab { display: none; }
+/* The window's top band moves the window, 18 px like the Still browser's (#still-reveal), over the
+   panels' first 8 px; the bar's controls cut holes in it. Electron adds and subtracts drag regions in
+   page order, so nothing after the band may be no-drag across it: the wide layout used to set the
+   whole bar no-drag, which erased the band and the window could not be grabbed (December 2026). */
+.win-grab { display: none; }
+.desk .top :is(a, button, label, input) { -webkit-app-region: no-drag; }
+@media (max-width: 760px) { .desk .top { -webkit-app-region: drag; } }
+@media (min-width: 761px) {
+  .desk .win-grab { display: block; position: fixed; inset: 0 0 auto 0; height: 18px; z-index: 34; -webkit-app-region: drag; }
+}
+/* -------------------------------------------- Still's top controls
+   Ported as is from still-browser/firefox/chrome/content/still-window.css
+   (window controls, lines 697-1195): the utility button and minimize,
+   maximize, close are the same 43 px round pills, filled with Still's pill
+   tint and edged with the slot edge, with Still's hover lift, press, glyph
+   motions and red close. Only the selector root differs (#still-chrome
+   becomes .top-controls) and the bar is always shown here, so there is no
+   entrance slide. Token values from still-browser/design/tokens.json. */
+:root {
+  --still-toolbar-height: 43px;
+  --still-toolbar-gap: 8px;
+  /* 1 CSS px of the controls. The desktop window draws the app at 13/14
+     (desktop/preload.js, webFrame.setZoomFactor); the controls undo it so they measure
+     exactly Still's 43 device px, glyphs and gap included. */
+  --still-unzoom: 1;
+  /* The hover lift of the controls (tokens.json lightHoverLift, darkHoverLift). */
+  --still-control-lift: calc(var(--still-dark-hover-lift) * 100%);
+}
+:root[data-theme="light"] { --still-control-lift: calc(var(--still-light-hover-lift) * 100%); }
+
+.desk { --still-unzoom: calc(14 / 13); --still-toolbar-height: calc(43px * 14 / 13); --still-toolbar-gap: calc(8px * 14 / 13); }
+.top-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--still-toolbar-gap);
+}
+.top-controls svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.top-controls .top-control {
+  --still-glass-tint: var(--still-pill);
+  width: var(--still-toolbar-height);
+  height: var(--still-toolbar-height);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: calc(var(--still-toolbar-height) / 2);
+  cursor: pointer;
+  color: var(--still-text);
+  background-color: var(--still-glass-tint);
+  border: 1px solid var(--still-line);
+  border-color: var(--still-slot-edge);
+  box-shadow: var(--still-slot-shadow);
+  scale: 1;
+  transition:
+    scale 220ms var(--still-ease-out-strong),
+    background-color var(--still-dur-hover) var(--still-ease-out),
+    border-color var(--still-dur-hover) var(--still-ease-out),
+    color var(--still-dur-hover) var(--still-ease-out),
+    box-shadow var(--still-dur-hover) var(--still-ease-out);
+}
+.top-controls .top-control:focus-visible { outline: 2px solid color-mix(in srgb, var(--still-accent) 70%, transparent); outline-offset: 1px; }
+.control-icon { width: calc(17px * var(--still-unzoom)); height: calc(17px * var(--still-unzoom)); }
+.top-controls .top-control:is(:hover, :focus-visible) {
+  --still-glass-tint: color-mix(in srgb, var(--still-text) var(--still-control-lift), var(--still-pill-hover));
+  border-color: color-mix(in srgb, var(--still-text) 22%, var(--still-line));
+}
+.top-controls .top-control:active {
+  scale: .93;
+  --still-glass-tint: color-mix(in srgb, var(--still-text) calc(var(--still-control-lift) + 7%), var(--still-pill-hover));
+  transition-duration: var(--still-dur-press-in);
+}
+.top-controls .top-control.danger:is(:hover, :focus-visible) {
+  --still-glass-tint: var(--still-danger);
+  color: #fff;
+  border-color: var(--still-danger);
+}
+.top-controls .top-control.danger:active { --still-glass-tint: var(--still-danger-press); border-color: var(--still-danger-press); }
+.top-controls .utility-button.panel-open { --still-glass-tint: var(--still-pill-strong); border-color: color-mix(in srgb, var(--still-text) 22%, var(--still-line)); }
+
+.top-control .control-icon,
+.top-control .control-icon * {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms var(--still-ease-out-strong), opacity 160ms var(--still-ease-out);
+}
+.minimize-control:hover .control-icon { transform: translateY(1.5px); }
+.close-control:hover .control-icon { transform: rotate(90deg); }
+.maximize-control:hover:not(.restore) .maximize-front { transform: scale(1.12); }
+.maximize-control .restore-back { opacity: 0; transform: translate(-3px, 3px); }
+.maximize-control.restore .maximize-front { transform: translate(-1.3px, 1.3px) scale(.82); }
+.maximize-control.restore .restore-back { opacity: 1; transform: none; }
+.maximize-control.restore:hover .maximize-front { transform: translate(-2px, 2px) scale(.82); }
+.maximize-control.restore:hover .restore-back { transform: translate(.7px, -.7px); }
+.utility-button:hover .utility-icon-stage { transform: scale(1.08); }
+.utility-icon-stage { position: relative; width: calc(21px * var(--still-unzoom)); height: calc(21px * var(--still-unzoom)); display: block; overflow: hidden; transition: transform 220ms var(--still-ease-out-strong); }
+.utility-glyph { position: absolute; inset: 0; display: grid; place-items: center; }
+.utility-glyph svg { width: calc(20px * var(--still-unzoom)); height: calc(20px * var(--still-unzoom)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .top-controls .top-control:active { scale: 1; }
+  .top-control .control-icon,
+  .top-control .control-icon *,
+  .utility-icon-stage { transition: opacity 150ms var(--still-ease-out); }
+  .minimize-control:hover .control-icon,
+  .close-control:hover .control-icon,
+  .maximize-control:hover .maximize-front,
+  .utility-button:hover .utility-icon-stage { transform: none; }
+}
+
+/* ------------------------------------------------------------ settings
+   The page, its groups and rows are the kit's (vendor/still/still-ui.css, .st-settings); here is only
+   where the page stands and the few rows of Music's own (settings-page.js, kind own). */
+.v-settings { padding-top: 22px; }
+/* Settings is a page under the bar, like Still's: it takes the whole
+   width, so its column lines up with the search above it. */
+.app.route-settings :is(.lib, .seam, .side.panel) { display: none; }
+.app.route-settings .view-frame { grid-column: 1 / -1; }
+/* The page is centred on the window; the search pill sits 27 px right of
+   that (half the home button and its gap), and the column follows it. */
+@media (min-width: 761px) {
+  .app.route-settings .st-settings { margin-left: clamp(0px, calc((100% - 640px) / 2 + 27px), calc(100% - 640px)); }
+}
+.eq-card { display: grid; gap: 14px; padding: 12px 14px 14px; animation: enter 260ms var(--ease) backwards; }
+/* Custom is what the dots make, not something to pick: it shows only while it is the one. */
+:is(.eq-card, .ss-chips) .st-chip:disabled { opacity: 1; }
+:is(.eq-card, .ss-chips) .st-chip:disabled:not([aria-checked="true"]) { display: none; }
+.eq-graph { display: grid; gap: 6px; }
+:is(.eq-plot, .ss-eqplot) {
+  position: relative; height: 168px; margin: 0 8px;
+  touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none;
+}
+:is(.eq-plot, .ss-eqplot) svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.eq-zero { stroke: color-mix(in srgb, var(--still-text) 12%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 4; }
+.eq-fill { fill: color-mix(in srgb, var(--still-text) 7%, transparent); }
+.eq-line { fill: none; stroke: var(--still-text); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+:is(.eq-dot, .ss-eqdot) {
+  position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%);
+  width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%;
+  display: grid; place-items: center; cursor: ns-resize; outline: none;
+}
+:is(.eq-dot, .ss-eqdot)::before {
+  content: ""; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--bg); box-shadow: inset 0 0 0 2px var(--still-text);
+  transition: scale 260ms var(--ease-overshoot), background-color 120ms var(--still-ease-out);
+}
+:is(.eq-dot, .ss-eqdot):hover::before, :is(.eq-dot, .ss-eqdot):focus-visible::before { scale: 1.2; }
+:is(.eq-dot, .ss-eqdot).held::before { scale: 1.35; background: var(--still-text); }
+:is(.eq-dot, .ss-eqdot):focus-visible::before { box-shadow: inset 0 0 0 2px var(--still-text), 0 0 0 4px color-mix(in srgb, var(--still-accent) 35%, transparent); }
+.eq-val {
+  position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 4px;
+  padding: 3px 7px; border-radius: calc(7px * var(--still-radius, 1)); white-space: nowrap;
+  background: var(--still-text); color: var(--bg); font-size: calc(11.5px * var(--st-type)); font-weight: 650; font-variant-numeric: tabular-nums;
+  opacity: 0; pointer-events: none;
+  transition: opacity 120ms var(--still-ease-out), translate 200ms var(--ease-out-strong);
+}
+:is(.eq-dot, .ss-eqdot).held .eq-val, :is(.eq-dot, .ss-eqdot):focus-visible .eq-val { opacity: 1; translate: -50% 0; }
+.eq-freqs { position: relative; height: 16px; margin: 0 8px; color: var(--muted); font-size: calc(11.5px * var(--st-type)); font-variant-numeric: tabular-nums; }
+.eq-freqs span { position: absolute; left: calc(var(--x) * 100%); translate: -50% 0; }
+.eq-hint { margin: 0; color: var(--muted); font-size: calc(12px * var(--st-type)); }
+
+/* Music at home: the sync glyph turns while it works; the address form is a row. */
+.set-works > .ic { width: 17px; height: 17px; color: var(--muted); }
+.set-works[data-busy] > .ic { animation: spin 900ms linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.st-settings-row.home-at { grid-template-columns: minmax(0, 1fr) auto; }
+.home-at input {
+  min-width: 0; height: 34px; padding: 0 12px; border-radius: calc(17px * var(--still-radius, 1)); border: 0; outline: 0;
+  background: color-mix(in srgb, var(--still-text) 7%, transparent); color: var(--still-text); font-size: calc(13.5px * var(--st-type));
+  transition: box-shadow var(--hover) var(--ease-out);
+}
+.home-at input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--still-accent) 55%, transparent); }
+
+/* Plugins in Settings (app/plugins.js). The shared parts come from
+   still-ui.css: .st-perms (what it may do), .st-plugin-actions, .st-review
+   (the sheet before adding), .st-drop. Each plugin is its own group of rows. */
+.plug > [data-plug-act="toggle"] { grid-template-columns: auto minmax(0, 1fr) auto; }
+.plug-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--still-canvas); background: var(--still-text); }
+.plug-mark .st-ic { width: 18px; height: 18px; }
+#plug-review-title .plug-mark { margin-inline-end: 10px; vertical-align: middle; }
+.plug-settings .plug-choice { gap: 8px; }
+.plug-section { gap: 10px; }
+.plug > .st-perms { padding: 0 14px 12px; margin-top: -4px; box-shadow: none; }
+.plug-hint { margin: -2px 4px 2px; color: var(--muted); font-size: calc(12.5px * var(--st-type)); }
+.plug > .plug-more { justify-self: stretch; height: 40px; padding: 0 14px; border-radius: 0; justify-content: space-between; }
+.plug-settings[hidden] { display: none; }
+.plug-settings > * { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--still-text) 7%, transparent); }
+.st-settings-row.st-info.plug-field { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); cursor: default; }
+.plug-input-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.plug-input {
+  flex: 1; width: 100%; min-width: 0; height: 32px; padding: 0 12px; border-radius: calc(16px * var(--still-radius, 1)); border: 0; outline: 0;
+  background: color-mix(in srgb, var(--still-text) 7%, transparent); color: var(--still-text); font: inherit; font-size: calc(13px * var(--st-type));
+  transition: box-shadow var(--hover) var(--ease-out), background-color var(--hover) var(--ease-out);
+}
+.plug-input::placeholder { color: var(--muted); }
+.plug-input:hover { background: color-mix(in srgb, var(--still-text) 10%, transparent); }
+.plug-input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--still-accent) 55%, transparent); }
+.plug-upload { cursor: pointer; }
+.plug > .st-plugin-actions { padding: 10px 10px 10px 14px; }
+.plug-form .plug-at { grid-template-columns: minmax(0, 1fr) auto; cursor: default; }
+.plug-form .plug-drop-note { min-height: 40px; padding-top: 8px; padding-bottom: 10px; gap: 4px; }
+.plug-form small { color: var(--muted); font-size: calc(12.5px * var(--st-type)); }
+.plug-choose { color: var(--still-text); font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--still-text) 30%, transparent); text-underline-offset: 2px; }
+.plug-form .plug-error { color: var(--still-danger); }
+.plug-add { display: flex; }
+.plug-section.st-drop-on { padding: 6px; margin: -6px; }
+.plug-from { margin-top: 14px; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .st-settings-row.st-info.plug-field { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .plug-input-row { justify-content: stretch; }
+  .plug-input { height: 38px; border-radius: calc(19px * var(--still-radius, 1)); }
+}
+
+
+/* ------------------------------------------------------------- menu */
+
+/* Still's newer menu (the browser's icon select): a solid sheet a step
+   lighter than the page, no outline, lifted by its shadow; pill rows 5 px
+   in, so its corners are concentric with theirs (18 + 5); one highlight
+   glides to the row under the pointer or the keys. It grows from where it
+   was opened (`placeMenu` sets the origin) on Still's menu timing. */
+.menu {
+  position: fixed; z-index: 80;
+  min-width: 220px; max-width: 320px;
+  max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: none;
+  padding: 5px;
+  border-radius: 23px;
+  background: color-mix(in srgb, var(--text) 7%, var(--bg));
+  box-shadow: var(--still-slot-lifted-shadow);
+}
+.menu.on { animation: menu-in var(--still-dur-menu) var(--still-ease-out-strong) backwards; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+.menu button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; height: 34px; padding: 0 10px;
+  border-radius: 8px; text-align: left;
+  transition: background-color var(--hover) var(--ease-out);
+}
+.menu button span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.menu button .ic { width: 17px; height: 17px; color: var(--muted); }
+.menu button:is(:hover, :focus-visible) { background: var(--fill-hover); outline: none; }
+/* Actions that cannot be taken back wear Still's danger red. */
+.menu button.danger, .menu button.danger .ic { color: var(--still-danger); }
+.menu button.danger:is(:hover, :focus-visible) { background: var(--still-danger); color: #fff; }
+.menu button.danger:is(:hover, :focus-visible) .ic { color: #fff; }
+.menu button.danger:active { background: var(--still-danger-press); }
+.ib.danger:is(:hover, :focus-visible) { color: #fff; background: var(--still-danger); }
+.ib.danger:active { background: var(--still-danger-press); }
+.menu hr { border: 0; height: 1px; background: var(--edge); margin: 5px 14px; }
+.menu-head { font-size: calc(12px * var(--st-type)); font-weight: 600; color: var(--faint); padding: 7px 12px 4px; }
+/* The menu's rows: true pills, the highlight under them instead of a fill of their own. */
+.menu > button[data-i] {
+  position: relative; z-index: 1;
+  height: auto; min-height: 36px; padding: 7px 14px 7px 12px;
+  border-radius: 999px; background: none;
+  transition: color var(--hover) var(--ease-out);
+}
+.menu > button[data-i]:is(:hover, :focus-visible, :active) { background: none; }
+.menu > button[aria-haspopup] .ic:last-child { margin-left: auto; width: 15px; height: 15px; }
+.menu > button.back { font-weight: 600; }
+.menu > button.back .ic { color: var(--text); }
+.menu > button.danger[data-i].lit, .menu > button.danger[data-i].lit .ic { color: #fff; }
+.menu-hl {
+  position: absolute; top: 0; left: 5px; right: 5px; height: 36px;
+  border-radius: 999px; pointer-events: none;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  opacity: 0;
+  transition: transform var(--still-dur-menu) var(--still-ease-out-strong), height var(--still-dur-menu) var(--still-ease-out-strong),
+    opacity var(--hover) var(--ease-out), background-color var(--hover) var(--ease-out);
+}
+.menu-hl.on { opacity: 1; }
+.menu-hl.danger { background: var(--still-danger); }
+@media (prefers-reduced-motion: reduce) { .menu-hl { transition: opacity var(--hover) var(--ease-out); } }
+.menu button.on { color: var(--text); font-weight: 600; }
+.menu button.on .ic { color: var(--text); }
+.menu button.on .ic:last-child { margin-left: auto; width: 16px; height: 16px; }
+/* Playlists show their own cover, centred on the glyph column; names start with the other labels. */
+.menu button.with-cover { padding-left: 8px; gap: 8px; }
+.menu .cover.xs { --s: 24px; border-radius: calc(8px * var(--still-radius, 1)); font-size: calc(10px * var(--st-type)); }
+/* Artists show their picture, round, in the glyph's place (a 20 px slot that never changes size). */
+.menu .face { flex: none; width: 20px; height: 20px; margin: 0 -1.5px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
+.menu .face:not(.none) { background: var(--tile); box-shadow: inset 0 0 0 1px var(--edge); }
+.menu .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu-note { max-width: 240px; font-size: calc(12.5px * var(--st-type)); color: var(--muted); padding: 4px 10px 8px; margin: 0; }
+/* Where it is: the menu turns into a short list of the devices that keep the song. */
+.places { display: grid; width: 272px; padding: 2px 2px 4px; outline: none; }
+.places-list { list-style: none; margin: 0; padding: 2px 0 4px; display: grid; gap: 2px; }
+.places-list li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 12px; }
+.places-list .ic { width: 18px; height: 18px; color: var(--muted); }
+.places-list .pl-t { display: grid; min-width: 0; }
+.places-list b { font-weight: 600; font-size: calc(14px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.places-list .sub { font-size: calc(12.5px * var(--st-type)); color: var(--muted); }
+.places .menu-note { max-width: none; padding: 2px 12px 8px; }
+.places > button { border-radius: max(calc(18px * var(--st-r)), var(--st-round)); padding: 0 12px; height: 36px; }
+/* Edit details: the menu turns into a small form. */
+.edit-song { display: grid; gap: 8px; width: 288px; padding: 2px 4px 4px; }
+.edit-song label { display: grid; gap: 4px; padding: 0 6px; font-size: calc(12.5px * var(--st-type)); color: var(--muted); }
+.edit-song input {
+  height: 34px; padding: 0 10px; border-radius: calc(8px * var(--still-radius, 1)); border: 0; outline: 0;
+  background: var(--fill-hover); color: var(--text); font: inherit; font-size: calc(14px * var(--st-type));
+  box-shadow: inset 0 0 0 1px var(--edge); transition: box-shadow var(--hover) var(--ease-out);
+}
+.edit-song input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 45%, transparent); }
+.edit-song .menu-note { max-width: none; padding: 2px 6px 0; }
+.edit-btns { display: flex; justify-content: flex-end; gap: 6px; padding: 4px 2px 0; }
+.menu:has(.edit-song) { max-width: none; }
+
+h1.rename { width: fit-content; min-width: 4ch; max-width: 100%; border-radius: calc(10px * var(--still-radius, 1)); margin-inline: auto; padding: 0 8px; outline: none; transition: background-color var(--hover) var(--ease-out); cursor: text; }
+h1.rename:hover { background: var(--fill-hover); }
+h1.rename:focus { background: var(--fill-press); box-shadow: inset 0 0 0 1px var(--edge); }
+
+.phone-lib { display: none; }
+
+/* Album and Quality are columns only when Settings asks for them (`.hide-al`,
+   `.hide-q` on .app, app.js paintCols). Without Quality, a song being fetched
+   shows its ring where the heart is, as in a narrow view; a missing song's note
+   takes the Album column, and with neither column it goes (its arrow stays).
+   :where() keeps these as light as the base rules: they come after the
+   table's own rules and before the narrower layouts, which still win. */
+:where(.app.hide-al) .thead .al, :where(.app.hide-al) .tr .al, :where(.app.hide-q) .thead .q, :where(.app.hide-q) .tr .q { display: none; }
+:where(.app.hide-al) .thead, :where(.app.hide-al) .tr { grid-template-columns: 36px minmax(0, 1fr) 108px 36px 56px; }
+:where(.app.hide-q) .thead, :where(.app.hide-q) .tr { grid-template-columns: 36px minmax(0, 4fr) minmax(0, 3fr) 36px 56px; }
+:where(.app.hide-q) .thead.noalbum, :where(.app.hide-q) .tracks.noalbum .tr,
+:where(.app.hide-al.hide-q) .thead, :where(.app.hide-al.hide-q) .tr, :where(.app.hide-al.hide-q) .thead.noalbum, :where(.app.hide-al.hide-q) .tracks.noalbum .tr { grid-template-columns: 36px minmax(0, 1fr) 36px 56px; }
+:where(.app.hide-al, .app.hide-q) .tr.missing .want { grid-column: span 1; }
+/* With no column beyond the song and its time there is nothing to name: the
+   table header (#, Title, the clock) and its line go, and the songs follow the
+   header straight away (December 2026: more minimal). */
+:where(.app.hide-al.hide-q) .thead, :where(.app.hide-q) .thead.noalbum { display: none; }
+:where(.app.hide-q) .tr.fetching:not(.missing) .q { display: flex; justify-content: center; }
+:where(.app.hide-q) .tr.fetching:not(.missing) .get, :where(.app.hide-q) .tr.fetching .dlw { display: none; }
+:where(.app.hide-al.hide-q) .tr.missing .want { display: none; }
+:where(.app.hide-al.hide-q) .tr.missing.fetching .want.getting { display: flex; justify-content: center; }
+:where(.app.hide-al.hide-q) .tr.missing.fetching .want.getting + span { display: none; }
+
+/* ------------------------------------------------------------ narrower */
+
+@media (max-width: 1040px) {
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .p-right #vol { display: none; }
+}
+/* The track table follows the room it has, not the window. */
+@container view (max-width: 900px) {
+  .thead, .tr { grid-template-columns: 36px minmax(0, 1fr) 96px 36px 56px; }
+  .tr .al, .thead .al { display: none; }
+  .tr.missing .want { grid-column: span 1; }
+  /* No Quality column either: only title, heart and length (see .hide-q above). */
+  :where(.app.hide-q) .thead, :where(.app.hide-q) .tr, :where(.app.hide-q) .thead.noalbum, :where(.app.hide-q) .tracks.noalbum .tr { grid-template-columns: 36px minmax(0, 1fr) 36px 56px; }
+  :where(.app.hide-q) .tr.missing .want { display: none; }
+  :where(.app.hide-q) .tr.missing.fetching .want.getting { display: flex; justify-content: center; }
+  :where(.app.hide-q) .tr.missing.fetching .want.getting + span { display: none; }
+}
+@container view (max-width: 660px) {
+  .thead, .tr, .thead.noalbum, .tracks.noalbum .tr { grid-template-columns: 36px minmax(0, 1fr) 36px 56px; }
+  .tr .q, .thead .q, .tr.missing .want { display: none; }
+  /* No room for the word: the ring alone stands in the button's place. */
+  .tr.missing.fetching .want.getting { display: flex; grid-column: span 1; justify-content: center; }
+  .tr.missing.fetching .want.getting + span { display: none; }
+  .tr.fetching:not(.missing) .q { display: flex; justify-content: center; }
+  .tr.fetching:not(.missing) .get { display: none; }
+  .tr.fetching .dlw { display: none; }
+  .hero { gap: 20px; }
+}
+/* Too narrow for cover and name side by side: the cover sits above. */
+@container view (max-width: 520px) {
+  .hero { gap: 18px; padding-top: 16px; }
+  .hero .cover.lg { --s: min(64cqi, 232px); }
+}
+
+/* ------------------------------------------------------ portrait window
+   A window clearly taller than wide (`.app.tall`, set by fitWindow in
+   app.js): width is short and height is spare, so nothing sits beside the
+   view but the library's rail. The now playing panel and the queue become a
+   dock under the view (its seam drags its height), and the player bar takes
+   two rows so the song's name is readable. Landscape is untouched. */
+/* The toast sits outside the grid, so it is told the taller player bar too. */
+.app.tall, .app.tall ~ .toast { --player-h: 124px; }
+.app.tall {
+  --dock-h: 0px;
+  grid-template-columns: var(--lib-w) minmax(0, 1fr);
+  grid-template-rows: var(--top-h) minmax(0, 1fr) var(--dock-h) var(--player-h);
+  grid-template-areas: "top top" "lib view" "lib side" "player player";
+}
+/* A height dragged in a taller window never pushes the view under 360 px
+   (DOCK.viewMin in app.js) or the player bar out of a shorter one. */
+.app.tall.side-open { --dock-h: min(var(--dock-open-h, clamp(300px, 26dvh, 480px)), calc(100dvh - var(--top-h) - var(--player-h) - 360px)); }
+/* Settings hides the dock (it takes the whole window), so its row goes too:
+   otherwise the page would end where the dock would start. */
+.app.tall.route-settings { --dock-h: 0px; }
+.app.tall .seam-lib { grid-row: 2 / 4; }
+.app.tall .side.panel { margin: 8px 0 0; container: dock / inline-size; }
+.app.tall .side-in, .app.tall:not(.side-open) .side-in { width: 100%; min-width: 0; }
+.app.tall.side-entering .side.panel { animation-name: dock-up; }
+.app.tall.side-open.side-closing .side.panel { animation-name: dock-down; }
+@keyframes dock-up { from { opacity: 0; translate: 0 28px; } }
+@keyframes dock-down { to { opacity: 0; translate: 0 20px; } }
+/* The dock's seam lies along its top edge. */
+.app.tall .seam-side {
+  grid-column: 2; grid-row: 3; align-self: start; justify-self: stretch;
+  width: auto; height: 12px; margin: -2px 0 0; padding: 0 14px;
+  cursor: row-resize;
+}
+.app.tall .seam-side > span { width: 100%; height: 3px; }
+.app.tall.resizing:has(.seam-side.dragging) { cursor: row-resize; }
+/* Now playing in the dock: the cover at the dock's height on the left, the
+   words, chips and Next in queue beside it; with room for a third column the
+   other cards move there (CSS columns, so the two columns never share rows).
+   The cover sits out of the flow. */
+.app.tall .side-scroll:has(> .side-cover) {
+  /* Never taller than a dock at its smallest can show (DOCK.min 280 - 92). */
+  --dock-cover: clamp(150px, calc(var(--dock-h) - 92px), 420px);
+  padding-left: calc(16px + var(--dock-cover) + 20px);
+  /* Its own height, so the columns never spill sideways; the dock scrolls. */
+  flex: none; overflow: visible; min-height: calc(var(--dock-cover) + 22px);
+}
+.app.tall .side-in:has(> .side-scroll > .side-cover) { overflow-y: auto; scrollbar-gutter: stable; }
+.app.tall .side-in:has(> .side-scroll > .side-cover) > .side-head { position: sticky; top: 0; z-index: 2; background: var(--panel); }
+.app.tall .side-scroll > .side-cover { position: absolute; left: 16px; top: 4px; width: var(--dock-cover); }
+.app.tall .side-scroll > .side-meta { margin-top: 0; }
+/* Two columns only where both still fit beside the largest cover (420 px):
+   two of 240 px, their gap, the cover's margins and the scrollbar. */
+@container dock (min-width: 980px) {
+  .app.tall .side-scroll:has(> .side-cover) { columns: 2; column-gap: 20px; }
+  .app.tall .side-scroll:has(> .side-cover) > * { break-inside: avoid; }
+  /* The first card after Next in queue starts the second column. */
+  .app.tall .side-scroll > .card:not(.next):not(.card:not(.next) ~ *) { break-before: column; margin-top: 0; }
+}
+/* The dock and the player bar are one surface: one card under the view,
+   beside the rail, its controls along the bottom edge. With now playing in
+   the dock the song shows once (the dock's cover, words and heart), so the
+   bar keeps only the controls, the seek line and the actions, in one row.
+   The bar's chevron folds the details away: the dock goes and the bar is the
+   compact two row player again. */
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) {
+  grid-template-areas: "top top" "lib view" "lib side" "lib player";
+}
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .seam-lib { grid-row: 2 / 5; }
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .side.panel {
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .player {
+  margin-bottom: 8px;
+  background: var(--panel);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+}
+.app.tall.side-np[data-player="bottom"]:not(.route-settings), .app.tall.side-np[data-player="bottom"]:not(.route-settings) ~ .toast { --player-h: 76px; }
+.app.tall.side-np[data-player="bottom"]:not(.route-settings) .player {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "mid right";
+  padding: 0 10px 0 12px;
+}
+.app.tall.side-np[data-player="bottom"]:not(.route-settings) .p-now { display: none; }
+/* The queue in the card: the playing song is the bar right under it. */
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .side-scroll > :is([data-key="h:now"], [data-key="h:now"] + .mrow-w) { display: none; }
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .side-scroll > [data-key="h:now"] + .mrow-w + h3 { margin-top: 6px; }
+/* What scrolls in the dock fades out just above the controls. */
+.app.tall.side-open[data-player="bottom"]:not(.route-settings) .side-in:has(> .side-scroll > .side-cover) {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
+}
+/* The panel button in portrait: a chevron, up to show the details, turning
+   down to fold them away. */
+.p-right [data-cmd="panel-np"] .chev { display: none; }
+/* Beside the view the panel opens and closes at its edge; the bar keeps the
+   button only in portrait, where it folds the dock. */
+.app:not(.tall) .p-right [data-cmd="panel-np"] { display: none; }
+.app.tall .p-right [data-cmd="panel-np"] use:not(.chev) { display: none; }
+.app.tall .p-right [data-cmd="panel-np"] .chev { display: inline; }
+.app.tall .p-right [data-cmd="panel-np"] .ic { transition: rotate 240ms var(--ease); }
+.app.tall .p-right [data-cmd="panel-np"][aria-pressed="true"] .ic { rotate: 180deg; }
+
+/* The player bar in two rows: the song and the panel buttons, then the
+   controls beside a seek line as wide as the window. */
+.app.tall .player {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "now right" "mid mid";
+  align-content: center;
+  row-gap: 6px; column-gap: 16px;
+  padding: 4px 8px 10px;
+}
+.app.tall .p-now { grid-area: now; }
+.app.tall .p-right { grid-area: right; }
+.app.tall .p-mid { grid-area: mid; flex-direction: row; gap: 18px; }
+.app.tall .p-ctl .pb { margin: 0 2px; }
+.app.tall .p-seek { flex: 1; }
+
+/* --------------------------------------------------------------- phone */
+
+@media (max-width: 760px) {
+  :root { --tab-h: 58px; --player-h: 0px; }
+  .app {
+    padding: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "top" "view";
+  }
+  .lib, .side.panel, .seam { display: none; }
+  .view { scrollbar-gutter: auto; }
+  .view-edge { display: none; }
+  .st-scroll-bar *::-webkit-scrollbar { width: 0; height: 0; }
+  .view.panel { border-radius: 0; box-shadow: none; background: var(--bg); }
+  .thead { background: var(--bg); }
+  .top { grid-template-columns: minmax(0, 1fr) auto; padding-top: var(--safe-top, env(safe-area-inset-top)); min-height: 56px; gap: 0; }
+  .top-l { padding-left: 16px; }
+  .hist { display: none; }
+  .top-r { padding-right: 12px; }
+  .top-c { display: none; }
+  .app.route-search .top-c { display: flex; grid-column: 1 / -1; grid-row: 2; padding: 0 16px 10px; }
+  .view-page { padding: 4px 16px calc(var(--tab-h) + 96px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+  .quicks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .quick { height: 56px; padding-right: 10px; gap: 10px; }
+  .quick .cover.q { --s: 56px; }
+  .quick .t { font-size: calc(13px * var(--st-type)); }
+  .quick .fab { display: none; }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fab { display: none; }
+  .thead { display: none; }
+  .thead, .tr, .tracks.noalbum .tr { grid-template-columns: 26px minmax(0, 1fr) 36px 44px; gap: 10px; padding-left: 4px; padding-right: 6px; }
+  .tracks.recent .tr { grid-template-columns: minmax(0, 1fr) 26px 36px 44px 32px; }
+  .tr { min-height: 60px; }
+  .tr.fetching .dlw { display: none; }
+  .tr .like { opacity: 1; }
+  .tr .like[aria-pressed="false"] { color: var(--faint); }
+  .tr .n .ic { display: none; }
+  .tr:hover .n .num { opacity: 1; }
+  .hero { gap: 16px; padding-top: 12px; }
+  .hero .cover.lg { --s: min(62vw, 240px); }
+  .hero h1 { font-size: calc(28px * var(--st-type)); margin-block: 4px 6px; }
+
+  .player {
+    position: fixed; z-index: 20;
+    left: 8px; right: 8px; bottom: calc(var(--tab-h) + 8px + var(--safe-bottom, env(safe-area-inset-bottom)));
+    height: 62px; border-radius: calc(14px * var(--still-radius, 1));
+    grid-template-columns: minmax(0, 1fr) auto; gap: 6px;
+    padding: 0 6px;
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--edge), var(--shadow);
+    overflow: hidden;
+    animation: dock-in 430ms var(--ease) backwards;
+  }
+  :root[data-theme="oled"] .player { background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+  @keyframes dock-in { from { opacity: 0; translate: 0 16px; } }
+  .app:not(.has-song) .player { display: none; }
+  .player .cover.sm { --s: 48px; }
+  .p-now { gap: 10px; }
+  .p-mid, .p-ctl { display: contents; }
+  .p-seek, .p-right, .p-ctl > :not([data-cmd="play"]) { display: none; }
+  /* The phone's mini player shows the glyph alone, larger, without the disc. */
+  .p-ctl .pb { --d: 48px; background: none; color: var(--text); margin: 0; }
+  .p-ctl .pb > .pp { width: 24px; height: 24px; }
+  .p-line { display: block; position: absolute; left: 14px; right: 14px; bottom: 0; height: 2px; border-radius: 1px; background: var(--track); }
+  .p-line::after { content: ""; position: absolute; inset: 0; background: var(--text); transform-origin: left; transform: scaleX(var(--p, 0)); border-radius: inherit; }
+
+  .tabbar {
+    position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
+    height: calc(var(--tab-h) + var(--safe-bottom, env(safe-area-inset-bottom)));
+    padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom));
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    background: var(--bg);
+    border-top: 1px solid var(--edge);
+  }
+  /* The tabs slot (still-music.tabs): the app's own bar, or a pack's module filling the bar. */
+  .tabbar > .st-slot-default, .tabbar-own { display: contents; }
+  .tabbar[data-mode="module"] { display: block; }
+  .tabbar > .st-slot-frame { height: 100% !important; }
+  .tabbar :is(a, button) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: calc(11px * var(--st-type)); color: var(--muted); transition: color var(--hover) var(--ease-out); }
+  .tabbar :is(a, button)[aria-current="page"] { color: var(--text); font-weight: 600; }
+  .tabbar .ic { width: 22px; height: 22px; }
+  .toast { bottom: calc(var(--tab-h) + 82px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+
+  .phone-lib { display: flex; flex-direction: column; margin: 0 -16px; }
+  .phone-lib .lib-head { padding: 8px 8px 0 16px; }
+  .phone-lib .lib-list { overflow: visible; }
+
+  .np { padding: calc(10px + var(--safe-top, env(safe-area-inset-top))) 18px calc(20px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+  .np-body { grid-template-columns: 1fr; gap: 28px; align-items: start; }
+  .np-side { height: auto; min-height: 0; }
+  .np-meta h2 { font-size: calc(26px * var(--st-type)); }
+  .np-ctl { justify-content: center; gap: 14px; margin: 0; }
+  .np-queue { max-height: none; margin: 0; }
+  .np-queue ol { -webkit-mask-image: none; mask-image: none; }
+  .np { --np-s: min(calc(100vw - 36px), calc(100dvh - 420px - var(--np-fx))); }
+  .np-art { justify-self: center; } /* where the height decides its size it is narrower than the seek line */
+  /* One under the other, as wide as the seek line, for a finger. */
+  .np.speeds { --np-fx: 108px; }
+  .np-speed { grid-auto-flow: row; gap: 8px; margin-top: 0; }
+  .np-speed .ss-range { height: 28px; touch-action: pan-y; }
+  .np-grab { display: block; position: absolute; top: calc(6px + var(--safe-top, env(safe-area-inset-top))); left: 50%; translate: -50% 0; width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+  .np-seek .range { pointer-events: none; }
+  .tr { touch-action: pan-y; }
+  .player .p-now { touch-action: none !important; } /* the kit would leave it one way to scroll (StillUI.gestures) */
+  .cover.xl { align-self: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .page-in { animation: none; }
+  .np { transition: opacity 150ms linear !important; translate: 0 0; opacity: 0; pointer-events: none; }
+  .np.open { opacity: 1; pointer-events: auto; }
+  .np-bg i { animation: none; }
+}
+
+.pill.freeplay {
+  height: 44px; border-radius: max(calc(22px * var(--st-r)), var(--st-round)); padding: 0 20px 0 16px;
+  background: var(--text); color: var(--bg); font-size: calc(14px * var(--st-type)); box-shadow: none;
+  display: flex; width: fit-content; margin: 0 auto 20px;
+}
+.st-search-action.freeplay .ic { width: 14px; height: 14px; color: currentColor; }
+.st-search-action.freeplay:hover { background: var(--text); color: var(--bg); }
+.pill.freeplay:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+
+/* Add to playlist and other rows with more open their list beside the menu on the computer
+   (app.js flyOpen); the row it came from stays lit while it is open. */
+.menu > button[data-i].open:not(.lit) { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.menu.fly.on { animation: fly-in var(--still-dur-menu) var(--still-ease-out-strong) backwards; }
+.menu.fly.to-left.on { animation-name: fly-in-left; }
+@keyframes fly-in { from { opacity: 0; transform: translateX(-6px) scale(.97); } }
+@keyframes fly-in-left { from { opacity: 0; transform: translateX(6px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .menu.fly.on { animation: none; } }
+
+/* ---------------------------------------------------------------- packs
+   Still packs (packs.js; still-ecosystem plans/PACK-FORMAT.md). The look comes in as the
+   shared --still-* variables (the engine's <style id="still-packs">); here are the parts
+   only Still Music has: the Packs page in Settings, a pack's logo, and Base, the layout
+   people know from other players, in Still's look. Still's own layout is the default. */
+
+/* The band's links, when the library is hidden beside the page (below). */
+.lib-go {
+  display: flex; align-items: center; gap: 14px; height: 42px; padding: 0 12px;
+  border-radius: var(--r); color: var(--muted); font-weight: 600; font-size: calc(14.5px * var(--st-type)); text-decoration: none;
+  transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.lib-go .ic { width: 22px; height: 22px; }
+.lib-go:hover { color: var(--text); background: var(--fill-hover); }
+.lib-go:active { scale: .98; background: var(--fill-press); transition-duration: var(--still-dur-press-in); }
+.lib-go[aria-current="page"] { color: var(--text); }
+/* library.view grid: the library as covers, beside the page and as a page. */
+.app[data-lib-view="grid"]:not(.lib-mini) .lib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); align-content: start; gap: 2px; }
+.app[data-lib-view="grid"]:not(.lib-mini) .li { flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; border-radius: var(--r); }
+.app[data-lib-view="grid"]:not(.lib-mini) .li .cover { width: 100%; height: auto; aspect-ratio: 1; }
+.app[data-lib-view="grid"]:not(.lib-mini) .li-sub { display: none; }
+/* The playing one keeps its bars on its cover, as on the rail. */
+.app[data-lib-view="grid"]:not(.lib-mini) .li { position: relative; }
+.app[data-lib-view="grid"]:not(.lib-mini) .li.playing .eq { position: absolute; right: 14px; top: 14px; margin: 0; --eh: 12px; padding: 3px 4px; border-radius: calc(6px * var(--still-radius, 1)); background-color: var(--bg); }
+.app[data-lib-view="grid"]:not(.lib-mini) .li-t { font-size: calc(13px * var(--st-type)); }
+.app[data-lib-view="grid"] .phone-lib .lib-list.lib-list { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+/* The narrow window (and the phone): the small player floats over the tabs or sits flush on them
+   (mini.style), the tabs at the bottom or at the top (tabs.position), and the full player covers the
+   screen or slides up as a sheet (player.open). Base starts with the flush one and the sheet. */
+@media (max-width: 760px) {
+  .app[data-mini="bar"] .player {
+    left: 0; right: 0; bottom: calc(var(--tab-h) + var(--safe-bottom, env(safe-area-inset-bottom)));
+    height: 60px; border-radius: 0; padding: 0 8px 0 10px;
+    background: var(--surface); box-shadow: inset 0 1px 0 var(--edge);
+  }
+  :root[data-theme="oled"] .app[data-mini="bar"] .player { background: var(--bg); box-shadow: inset 0 1px 0 var(--edge); }
+  .app[data-mini="bar"] .player .cover.sm { --s: 44px; }
+  .app[data-mini="bar"] .p-line { left: 0; right: 0; top: 0; bottom: auto; border-radius: 0; }
+  .app[data-mini="bar"] .tabbar { border-top: 0; }
+  .app[data-mini="bar"] .view-page { padding-bottom: calc(var(--tab-h) + 84px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+  .app[data-mini="bar"] ~ .toast { bottom: calc(var(--tab-h) + 76px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+
+  /* Tabs at the top, or none (one tab is no choice): nothing stands at the bottom but the small player. */
+  .app:is([data-tabs="top"], [data-tabs="none"]), .app:is([data-tabs="top"], [data-tabs="none"]) ~ .toast { --tab-h: 0px; }
+  .app[data-tabs="none"] .tabbar { display: none; }
+  .app[data-tabs="top"] { grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "top" "tabs" "view"; }
+  .app[data-tabs="top"] .tabbar {
+    position: static; grid-area: tabs; height: auto; padding: 2px 12px 10px; border-top: 0;
+    display: flex; gap: 6px; background: var(--bg); overflow-x: auto; scrollbar-width: none;
+  }
+  .app[data-tabs="top"] .tabbar :is(a, button) { flex: none; flex-direction: row; gap: 6px; height: 34px; padding: 0 11px; border-radius: calc(17px * var(--still-radius, 1)); font-size: calc(13px * var(--st-type)); background: var(--tile); }
+  .app[data-tabs="top"] .tabbar :is(a, button)[aria-current="page"] { background: var(--text); color: var(--bg); }
+  .app[data-tabs="top"] .tabbar .ic { width: 18px; height: 18px; }
+  .app[data-tabs="top"] .tabbar[data-mode="module"] { display: block; padding: 0; }
+
+  .app[data-player-open="sheet"] ~ .np {
+    top: calc(12px + var(--safe-top, env(safe-area-inset-top)));
+    padding-top: 14px;
+    border-radius: calc(18px * var(--still-radius, 1)) calc(18px * var(--still-radius, 1)) 0 0;
+    box-shadow: 0 -1px 0 var(--edge);
+  }
+  .app[data-player-open="sheet"] ~ .np .np-grab { top: 6px; }
+  .app[data-player-open="sheet"] ~ .np { --np-s: min(calc(100vw - 36px), calc(100dvh - 440px - var(--np-fx))); }
+  /* Behind the sheet the page dims, so its top edge reads as a sheet. */
+  .app[data-player-open="sheet"] ~ .np-scrim:has(~ .np.open) { display: block; opacity: .5; }
+}
+
+/* ------------------------------------------------- where the parts sit
+   The layout's places over 760 px (arrange.js, app.js paintPlaces): the library left, right or
+   hidden, the now playing panel right, left or hidden, the player bar at the bottom, the top or
+   floating. Without a pack every place is the usual one and none of this applies. */
+.band { display: none; }
+@media (min-width: 761px) {
+  /* The library on the right: outside the now playing panel, as it is on the left. */
+  .app[data-lib-side="right"]:not(.tall) { grid-template-columns: minmax(0, 1fr) var(--side-w) var(--lib-w); grid-template-areas: "top top top" "view side lib" "player player player"; }
+  .app[data-playing="left"]:not(.tall) { grid-template-columns: var(--lib-w) var(--side-w) minmax(0, 1fr); grid-template-areas: "top top top" "lib side view" "player player player"; }
+  .app[data-lib-side="right"][data-playing="left"]:not(.tall) { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--lib-w); grid-template-areas: "top top top" "side view lib" "player player player"; }
+  :root { --controls-w: 212px; } /* Settings and the window's three */
+  .app[data-lib-side="right"] .lib { margin: 0 0 0 8px; }
+  .app[data-lib-side="right"] .seam-lib { grid-column: lib; justify-self: start; margin: 0 0 0 -2px; }
+  .app[data-lib-side="right"]:not(.tall):not([data-playing="left"]) .seam-side { grid-column: side; }
+  .app[data-playing="left"]:not(.tall) .side.panel { margin: 0 8px 0 0; }
+  .app[data-playing="left"]:not(.tall) .seam-side { grid-column: side; justify-self: end; margin: 0 -2px 0 0; }
+  /* Closed, its edge lies on the page's side, clear of the library's. */
+  .app[data-playing="left"]:not(.tall, .side-open) .seam-side { justify-self: start; margin: 0 0 0 2px; }
+  .app[data-playing="hidden"]:not(.side-open) .seam-side { display: none; }
+  .app[data-playing="left"]:not(.tall).side-entering .side.panel { animation-name: side-in-left; }
+  .app[data-playing="left"]:not(.tall).side-open.side-closing .side.panel { animation-name: side-out-left; }
+  .app.tall[data-lib-side="right"] { grid-template-columns: minmax(0, 1fr) var(--lib-w); grid-template-areas: "top top" "view lib" "side lib" "player player"; }
+  .app.tall[data-lib-side="right"] .seam-side { grid-column: 1; }
+  .app.tall.side-open[data-player="bottom"][data-lib-side="right"]:not(.route-settings) { grid-template-areas: "top top" "view lib" "side lib" "player lib"; }
+
+  /* The library hidden: a band at the top leads to Home, Search and Your library, a page of its own. */
+  .app[data-lib-side="hidden"] { --top-h: 56px; }
+  .app[data-lib-side="hidden"] :is(.lib:not(.phone-lib), .seam-lib) { display: none; }
+  .app[data-lib-side="hidden"]:not(.tall) { grid-template-columns: 0px minmax(0, 1fr) var(--side-w); }
+  .app[data-lib-side="hidden"][data-playing="left"]:not(.tall) { grid-template-columns: 0px var(--side-w) minmax(0, 1fr); }
+  .app.tall[data-lib-side="hidden"] { grid-template-columns: 0px minmax(0, 1fr); }
+  .app[data-lib-side="hidden"] .band:not([hidden]) {
+    position: fixed; z-index: 34; left: 8px; top: 0; height: var(--top-h);
+    display: flex; align-items: center; gap: 4px; padding: 0 8px;
+  }
+  .desk .band .lib-go { -webkit-app-region: no-drag; }
+  .band .lib-go { height: 36px; padding: 0 14px 0 11px; gap: 9px; border-radius: calc(18px * var(--still-radius, 1)); font-size: calc(13.5px * var(--st-type)); }
+  .band .lib-go .ic { width: 19px; height: 19px; }
+  .band .lib-go[aria-current="page"] { background: var(--row-on); }
+  .app.route-settings[data-lib-side="hidden"] .top .brand { display: none; }
+
+  /* The player bar at the top, under the window's edge: the window's controls share its row and stay in
+     sight, or they would come down on its volume. With the band at the top they keep to the band. */
+  .app[data-player="top"] { grid-template-rows: var(--top-h) var(--player-h) minmax(0, 1fr); grid-template-areas: "top top top" "player player player" "lib view side"; }
+  .app[data-player="top"][data-lib-side="right"] { grid-template-areas: "top top top" "player player player" "view side lib"; }
+  .app[data-player="top"][data-playing="left"] { grid-template-areas: "top top top" "player player player" "lib side view"; }
+  .app[data-player="top"][data-lib-side="right"][data-playing="left"] { grid-template-areas: "top top top" "player player player" "side view lib"; }
+  .app[data-player="top"] .seam { grid-row: 3; }
+  .app[data-player="top"] ~ .toast { --player-h: 0px; }
+  .app[data-player="top"] { padding-bottom: 8px; }
+  .app.tall[data-player="top"] { grid-template-rows: var(--top-h) var(--player-h) minmax(0, 1fr) var(--dock-h); grid-template-areas: "top top" "player player" "lib view" "lib side"; }
+  .app.tall[data-player="top"][data-lib-side="right"] { grid-template-areas: "top top" "player player" "view lib" "side lib"; }
+  .app.tall[data-player="top"] .seam-lib { grid-row: 3 / 5; }
+  .app.tall[data-player="top"] .seam-side { grid-row: 4; }
+  .app[data-player="top"]:not([data-lib-side="hidden"]) .p-right { padding-right: var(--controls-w); }
+  /* A pack's own player bar gets the same row: it ends where Still's own bar's buttons end, before the window's. */
+  .app[data-player="top"]:not([data-lib-side="hidden"]) #player > .st-slot-frame { width: calc(100% - var(--controls-w)); }
+  .app[data-player="top"]:not([data-lib-side="hidden"]) .top { height: calc(2 * var(--top-h) + var(--player-h)); }
+  .app.tall[data-player="top"]:not([data-lib-side="hidden"]) .top { height: calc(2 * var(--top-h) + 62px); }
+  .app[data-player="top"]:not([data-lib-side="hidden"]) .top::before { display: none; }
+  .app[data-player="top"]:not([data-lib-side="hidden"]) .top .top-controls { pointer-events: auto; }
+  .app[data-player="top"]:not([data-lib-side="hidden"]) .top .top-controls > .top-control { opacity: 1; transform: none; transition-delay: 0ms; }
+  .app.route-settings[data-player="top"] .top .brand { display: none; }
+
+  /* Floating: a card over the foot of the window; what scrolls under it ends clear of it. */
+  .app[data-player="floating"], .app[data-player="floating"] ~ .toast { --player-h: 100px; }
+  .app[data-player="floating"]:not(.tall) { grid-template-rows: var(--top-h) minmax(0, 1fr) 8px; }
+  .app.tall[data-player="floating"] { grid-template-rows: var(--top-h) minmax(0, 1fr) var(--dock-h) 8px; }
+  .app[data-player="floating"] .player {
+    position: fixed; z-index: 20; left: 50%; bottom: 20px; translate: -50% 0;
+    width: min(1080px, calc(100% - 48px)); height: 80px; padding: 0 16px 0 14px;
+    border-radius: calc(20px * var(--still-radius, 1));
+    background: var(--surface); box-shadow: inset 0 0 0 1px var(--edge), var(--shadow);
+  }
+  :root[data-theme="oled"] .app[data-player="floating"] .player { background: var(--still-canvas); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--still-text) 16%, transparent); }
+  .app.tall[data-player="floating"] .player { height: 118px; padding: 4px 16px 8px 14px; }
+  /* The song's name keeps its room: the seek line gives way first. */
+  .app[data-player="floating"]:not(.tall) .player { grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.7fr) minmax(110px, 1fr); }
+  .app[data-player="top"]:not(.tall, [data-lib-side="hidden"]) .player { grid-template-columns: minmax(170px, 1fr) minmax(220px, 1.7fr) minmax(calc(var(--controls-w) + 50px), 1fr); }
+  .app[data-player="floating"] .view-page { padding-bottom: 132px; }
+  .app[data-player="floating"] :is(.lib-list, .side-scroll) { padding-bottom: 116px; }
+
+  /* The library as a page: its rows in columns, or its covers. */
+  .v-library .phone-lib { display: flex; flex-direction: column; margin: 0; }
+  .phone-lib .lib-head { padding: 22px 0 6px; }
+  .phone-lib .lib-title { height: auto; padding: 0; margin: 0; font-size: calc(32px * var(--st-type)); line-height: 1.15; letter-spacing: -.02em; }
+  .phone-lib .lib-title .ic { display: none; }
+  .phone-lib .chips { padding-left: 0; }
+  .phone-lib .lib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 12px; overflow: visible; padding: 8px 0; -webkit-mask-image: none !important; mask-image: none !important; }
+  .phone-lib .lib-foot { border: 0; padding: 12px 0; }
+}
+@keyframes side-in-left { from { opacity: 0; translate: -28px 0; } }
+@keyframes side-out-left { to { opacity: 0; translate: -20px 0; } }
+
+/* ------------------------------------------------ a pack's pictures */
+
+/* The kit lays the picture into a frame (StillUI.background): the page's, the library's, the panel's
+   or the full player's. What fills that frame turns see through, and the app's quiet text follows the
+   kit's stronger one, so everything stays readable on any picture. */
+.st-on-picture { --muted: var(--still-muted); --faint: var(--still-muted); }
+.view-frame.st-on-picture > .view.panel { background: transparent; }
+.view-frame.st-on-picture .thead { background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.np.st-on-picture > .np-bg { display: none; }
+@media (max-width: 760px) { .view-frame { border-radius: 0; } }
+
+/* ------------------------------------------------ the parts a module may draw (slots.js) */
+
+/* The app's own parts stay laid out by the part around them; a module's frame fills that part. */
+.lib-in > :not([data-mode="module"]) > .st-slot-default, :is(#side, #player, #npBody):not([data-mode="module"]) > .st-slot-default, :is(#libHead, #libRows) { display: contents; }
+#libTop { flex: none; }
+/* Over the height a module asks for: the part has its own. */
+:is(#side, #player, #npBody) > .st-slot-frame { position: absolute; inset: 0; height: 100% !important; border-radius: inherit; }
+#npBody[data-mode="module"] { min-height: 320px; }

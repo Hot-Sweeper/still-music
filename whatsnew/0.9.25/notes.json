@@ -1,0 +1,144 @@
+{
+  "version": "0.9.25",
+  "date": "2026-12-22",
+  "en": {
+    "summary": "Make Still Music your own with packs, and take your settings from the computer to your phone.",
+    "new": [
+      {
+        "title": "Packs",
+        "line": "Settings, Packs, Add from file. A pack brings its own colours, font, corners, pictures and sounds. Switch it off and everything is as it was.",
+        "media": {
+          "src": "packs.jpg",
+          "alt": "Still Music with the Kiln pack: warm clay colours and a serif font"
+        }
+      },
+      {
+        "title": "Your own layout",
+        "line": "Settings, Layout, What sits where: where the tabs sit, the small and the big player, Library and Home. A pack can suggest one, your pick always wins.",
+        "media": {
+          "src": "layout.jpg",
+          "alt": "What sits where in Settings"
+        }
+      },
+      {
+        "title": "Gestures and keys",
+        "line": "Settings, Gestures: choose what a swipe on a song, a double tap on the cover or holding the mini player does. On the computer, keys and mouse too."
+      },
+      {
+        "title": "Your devices",
+        "line": "Settings, Your devices, Connect a device. Your settings, layouts and packs then follow you between the computer and the phone. The library stays with your home."
+      },
+      {
+        "title": "Language",
+        "line": "Settings, More, Language: English or German, whatever your system speaks."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Settings",
+        "was": "Its own order on each device",
+        "now": "One page in the same order as every Still app"
+      },
+      {
+        "title": "Haptics",
+        "was": "On some taps",
+        "now": "On the phone, every row, tile and chip, the moment you press"
+      },
+      {
+        "title": "Tabs on the phone",
+        "was": "Swipe hid them",
+        "now": "Your pick first, then a pack's tabs, then Swipe"
+      },
+      {
+        "title": "Listening on the computer",
+        "was": "Its two files came by themselves",
+        "now": "Only after you say yes, with progress and Cancel"
+      },
+      {
+        "title": "What's new",
+        "was": "Also after a fresh install",
+        "now": "Only after a real update"
+      }
+    ],
+    "removed": [
+      {
+        "title": "The Theme page on the phone",
+        "line": "The colours are on the first page of Settings now, with Packs right below."
+      },
+      {
+        "title": "How gestures work",
+        "line": "Settings, Gestures shows every gesture and lets you change it."
+      }
+    ]
+  },
+  "de": {
+    "summary": "Mach Still Music mit Packs zu deinem, und nimm deine Einstellungen vom Computer aufs Handy mit.",
+    "new": [
+      {
+        "title": "Packs",
+        "line": "Einstellungen, Packs, Aus Datei hinzufügen. Ein Pack bringt eigene Farben, Schrift, Ecken, Bilder und Töne. Schalte es aus, und alles ist wie vorher.",
+        "media": {
+          "src": "packs.jpg",
+          "alt": "Still Music mit dem Pack Kiln: warme Tonfarben und eine Serifenschrift"
+        }
+      },
+      {
+        "title": "Dein eigenes Layout",
+        "line": "Einstellungen, Layout, Was wo sitzt: wo die Tabs sitzen, der kleine und der große Player, Mediathek und Start. Ein Pack kann eins vorschlagen, deine Wahl gewinnt immer.",
+        "media": {
+          "src": "layout.jpg",
+          "alt": "Was wo sitzt in den Einstellungen"
+        }
+      },
+      {
+        "title": "Gesten und Tasten",
+        "line": "Einstellungen, Gesten: wähle, was ein Wisch über einen Song, ein Doppeltippen aufs Cover oder Halten des Mini-Players tut. Am Computer auch Tasten und Maus."
+      },
+      {
+        "title": "Deine Geräte",
+        "line": "Einstellungen, Deine Geräte, Gerät verbinden. Deine Einstellungen, Layouts und Packs folgen dir dann zwischen Computer und Handy. Die Mediathek bleibt bei deinem Zuhause."
+      },
+      {
+        "title": "Sprache",
+        "line": "Einstellungen, Mehr, Sprache: Englisch oder Deutsch, wie dein System spricht."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Einstellungen",
+        "was": "Auf jedem Gerät eine eigene Reihenfolge",
+        "now": "Eine Seite in derselben Reihenfolge wie jede Still App"
+      },
+      {
+        "title": "Haptik",
+        "was": "Bei manchen Tipps",
+        "now": "Auf dem Handy bei jeder Zeile, Kachel und jedem Chip, sobald du drückst"
+      },
+      {
+        "title": "Tabs auf dem Handy",
+        "was": "Wischen blendete sie aus",
+        "now": "Erst deine Wahl, dann die Tabs eines Packs, dann Wischen"
+      },
+      {
+        "title": "Zuhören am Computer",
+        "was": "Seine zwei Dateien kamen von selbst",
+        "now": "Erst nach deinem Ja, mit Fortschritt und Abbrechen"
+      },
+      {
+        "title": "Was ist neu",
+        "was": "Auch nach einer frischen Installation",
+        "now": "Nur nach einem echten Update"
+      }
+    ],
+    "removed": [
+      {
+        "title": "Die Seite Design auf dem Handy",
+        "line": "Die Farben stehen jetzt auf der ersten Seite der Einstellungen, Packs direkt darunter."
+      },
+      {
+        "title": "So funktionieren Gesten",
+        "line": "Einstellungen, Gesten zeigt jede Geste, und du kannst sie ändern."
+      }
+    ]
+  }
+}

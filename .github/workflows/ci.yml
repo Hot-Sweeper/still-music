@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop and home
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm --prefix desktop ci
+      - run: npm --prefix desktop run check
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v5
+      - run: ./gradlew :app:assembleDebug
+        working-directory: android
+      # The rules shared with the computer, matching, updates and plugins. The screens too are tested on
+      # a developer's machine: all of them together need more memory than a runner has.
+      - run: >-
+          ./gradlew :app:testDebugUnitTest
+          --tests '*ParityTest' --tests '*UpdaterTest' --tests '*PluginManifestTest' --tests '*SongMatchTest'
+          --tests '*SameLengthTest' --tests '*MissingLookupTest' --tests '*DeviceKindTest' --tests '*AlbumGetTest'
+          --tests '*OfflineFirstTest' --tests '*MoodTreeTest' --tests '*HomeAddressTest' --tests '*SwipeIntentTest'
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: android-test-report
+          path: android/app/build/reports/tests
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: still-music-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7

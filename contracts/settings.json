@@ -1,0 +1,217 @@
+{
+  "$comment": "Settings a pack may give a new default (plans/PACK-FORMAT.md, Settings): look and feel only. A value the person set keeps winning (app/packs.js PACKED names the app's own setting for each) and goes to your other devices, but for local: true, the ones about this window. Never here: home, plugins, sources, downloads, updates, what Still learns, and how loud or clear music plays (equalizer, loudness, mono): those are about the ears and the speakers, not the look. library.covers, rows.album, rows.quality, panel.*: a window over 760 px wide.",
+  "app": "still-music",
+  "version": 1,
+  "settings": [
+    {
+      "key": "player.coverLight",
+      "type": "choice",
+      "choices": [
+        "off",
+        "glow",
+        "deep"
+      ],
+      "default": "glow",
+      "title": "setting.coverLight",
+      "line": "setting.coverLight.line"
+    },
+    {
+      "key": "pages.coverLight",
+      "type": "choice",
+      "choices": [
+        "off",
+        "glow"
+      ],
+      "default": "glow",
+      "title": "setting.pageLight",
+      "line": "setting.pageLight.line"
+    },
+    {
+      "key": "cover.bounce",
+      "type": "number",
+      "min": 0,
+      "max": 2,
+      "default": 1,
+      "title": "bounce.title",
+      "line": "setting.bounce.line"
+    },
+    {
+      "key": "rows.live",
+      "type": "switch",
+      "default": true,
+      "title": "set.live",
+      "line": "set.liveNote"
+    },
+    {
+      "key": "logo.live",
+      "type": "switch",
+      "default": true,
+      "title": "set.mark",
+      "line": "set.markNote"
+    },
+    {
+      "key": "covers.style",
+      "type": "choice",
+      "choices": [
+        "every",
+        "shapes",
+        "clay",
+        "paper",
+        "nature",
+        "night",
+        "screen",
+        "silk"
+      ],
+      "default": "every",
+      "title": "setting.artStyle",
+      "line": "setting.artStyle.line"
+    },
+    {
+      "key": "covers.colors",
+      "type": "choice",
+      "choices": [
+        "song",
+        "pack"
+      ],
+      "default": "song",
+      "title": "setting.artColors",
+      "line": "setting.artColors.line"
+    },
+    {
+      "key": "feel.haptics",
+      "type": "switch",
+      "default": true,
+      "title": "set.haptics",
+      "line": "set.hapticsNote"
+    },
+    {
+      "key": "playback.autoplay",
+      "type": "switch",
+      "default": true,
+      "title": "set.autoplay",
+      "line": "set.autoplayNote"
+    },
+    {
+      "key": "playback.crossfade",
+      "type": "switch",
+      "default": true,
+      "title": "set.xfade",
+      "line": "set.xfadeNote"
+    },
+    {
+      "key": "playback.crossfadeStyle",
+      "type": "choice",
+      "choices": [
+        "smooth",
+        "filter",
+        "reverb",
+        "both"
+      ],
+      "default": "both",
+      "title": "blend.style",
+      "line": "setting.crossfadeStyle.line"
+    },
+    {
+      "key": "playback.crossfadeAmount",
+      "type": "choice",
+      "choices": [
+        "subtle",
+        "medium",
+        "strong"
+      ],
+      "default": "subtle",
+      "title": "blend.amount",
+      "line": "setting.crossfadeAmount.line"
+    },
+    {
+      "key": "playback.softPause",
+      "type": "switch",
+      "default": true,
+      "title": "set.soft",
+      "line": "set.softNote"
+    },
+    {
+      "key": "shuffle.memory",
+      "type": "switch",
+      "default": true,
+      "title": "set.shufMem",
+      "line": "set.shufMemNote"
+    },
+    {
+      "key": "player.goosebumps",
+      "type": "switch",
+      "default": false,
+      "title": "set.hits",
+      "line": "set.hitsNote"
+    },
+    {
+      "key": "library.covers",
+      "type": "switch",
+      "default": false,
+      "title": "set.rail",
+      "line": "set.railNote",
+      "local": true
+    },
+    {
+      "key": "library.sort",
+      "type": "choice",
+      "choices": [
+        "played",
+        "added",
+        "name"
+      ],
+      "default": "played",
+      "title": "t.sortLists",
+      "line": "setting.sort.line"
+    },
+    {
+      "key": "library.albums",
+      "type": "switch",
+      "default": true,
+      "title": "set.libAlbums",
+      "line": "set.libAlbumsNote"
+    },
+    {
+      "key": "library.artists",
+      "type": "switch",
+      "default": true,
+      "title": "set.libArtists",
+      "line": "set.libArtistsNote"
+    },
+    {
+      "key": "library.missing",
+      "type": "switch",
+      "default": true,
+      "title": "set.libMissing",
+      "line": "set.libMissingNote"
+    },
+    {
+      "key": "rows.album",
+      "type": "switch",
+      "default": false,
+      "title": "set.colAlbum",
+      "line": "set.colAlbumNote"
+    },
+    {
+      "key": "rows.quality",
+      "type": "switch",
+      "default": false,
+      "title": "set.colQuality",
+      "line": "set.colQualityNote"
+    },
+    {
+      "key": "panel.from",
+      "type": "switch",
+      "default": false,
+      "title": "set.sideFrom",
+      "line": "set.sideFromNote"
+    },
+    {
+      "key": "panel.details",
+      "type": "switch",
+      "default": false,
+      "title": "set.sideDetails",
+      "line": "set.sideDetailsNote"
+    }
+  ]
+}

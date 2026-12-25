@@ -1,0 +1,9 @@
+{
+  "$comment": "A module that throws as it starts: the frame goes, the app's own tabs stay, and a quiet line on the Packs page says why.",
+  "app": "still-music",
+  "form": "desktop",
+  "refused": null,
+  "leftOut": [],
+  "modules": ["still-music.tabs"],
+  "fingerprint": "3d6023c2a2162195112d929b4d49ae5d2c2dfb377bd60ae83b94111e38c28f71"
+}

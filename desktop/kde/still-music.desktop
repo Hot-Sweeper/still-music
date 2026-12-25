@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Still Music
+GenericName=Music Player
+GenericName[de]=Musikplayer
+Comment=Your own music, in Still's look
+Comment[de]=Deine eigene Musik, im Look von Still
+Exec=@BIN@ %F
+TryExec=@BIN@
+Icon=@ICON@
+Terminal=false
+StartupWMClass=still-music
+Categories=AudioVideo;Audio;Player;
+MimeType=audio/aac;audio/aiff;audio/flac;audio/m4a;audio/mp3;audio/mp4;audio/mpeg;audio/ogg;audio/opus;audio/vnd.wave;audio/wav;audio/x-aac;audio/x-aiff;audio/x-flac;audio/x-m4a;audio/x-mp3;audio/x-opus+ogg;audio/x-vorbis+ogg;audio/x-wav;

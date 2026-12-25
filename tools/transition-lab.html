@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8">
+<script type="module">
+import { createChain } from '../app/chain.js';
+const channels = [];
+window.loadDeck = (i,data) => {
+  const raw = Uint8Array.fromBase64(data);
+  channels[i] = new Float32Array(raw.buffer);
+};
+window.mix = async ({rate,lead,duration,style,amount,a,b,plan:p}) => {
+  const ctx = new OfflineAudioContext(2,Math.ceil(duration*rate),rate);
+  const sources = channels.map(pcm => {
+    const node=ctx.createBufferSource(), buf=ctx.createBuffer(2,pcm.length/2,rate);
+    for(let i=0;i<2;i++) {
+      const dst=buf.getChannelData(i);
+      for(let j=0;j<dst.length;j++) dst[j]=pcm[2*j+i];
+    }
+    node.buffer=buf;
+    return node;
+  });
+  const decks=sources.map((src,i)=>({i,paused:false,pause(){},play:async()=>src.start(lead)}));
+  const chain=createChain(decks,{level:true},{context:ctx,source:d=>sources[d.i],later:()=>0,cancel(){}});
+  chain.start();
+  chain.set('trackPeak',a.peakDb,0);
+  chain.set('trackDb',a.loud,0);
+  sources[0].start();
+  const useEcho=p.echoAt!=null && style!=='smooth';
+  const echoTime=lead+p.echoAt-p.at;
+  const crossing=Math.max(0,lead-.02);
+  const echo=useEcho && echoTime<crossing-.005 ? ctx.suspend(Math.max(0,echoTime)) : null;
+  const before=ctx.suspend(crossing);
+  const done=ctx.startRendering();
+  function send() {
+    chain.echo({amount,peak:lead+p.last-p.at-ctx.currentTime,stop:lead+p.stop-p.at-ctx.currentTime});
+  }
+  if(echo) { await echo; send(); await ctx.resume(); }
+  await before;
+  if(useEcho && !echo) send();
+  await chain.cross({trackDb:b.loud,trackPeak:b.peakDb,outDur:p.outDur,inDur:p.inDur,
+    hold:p.hold,swap:p.swap,style:p.kind==='fade'?style:'smooth',amount,
+    curves:{out:Float32Array.from(p.out),in:Float32Array.from(p.in)}});
+  await ctx.resume();
+  const result=await done;
+  const stereo=new Float32Array(result.length*2);
+  for(let i=0;i<2;i++) {
+    const src=result.getChannelData(i);
+    for(let j=0;j<src.length;j++) stereo[2*j+i]=src[j];
+  }
+  return new Uint8Array(stereo.buffer).toBase64();
+};
+</script>

@@ -1,0 +1,16 @@
+html { overflow: hidden; }
+body { margin: 0; color: var(--still-text); font: 600 14px var(--st-font, sans-serif); }
+button { border: 0; padding: 8px 14px; border-radius: 99px; color: inherit; background: var(--still-pill); font: inherit; }
+button[aria-current] { color: var(--still-canvas); background: var(--still-accent); }
+.words { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
+.now {
+  box-sizing: border-box; height: 100vh; padding: 12px;
+  display: grid; justify-items: center; align-content: center; gap: 10px; text-align: center;
+  background: repeating-linear-gradient(45deg, var(--still-pill) 0 18px, var(--still-canvas) 18px 36px);
+}
+.now p { margin: 0; }
+.now img { width: min(60vw, 40vh); aspect-ratio: 1; object-fit: cover; border-radius: 50%; }
+.now input { width: 80%; }
+.now.wide { grid-auto-flow: column; justify-content: start; gap: 16px; text-align: left; }
+.now.wide img { width: auto; height: calc(100vh - 24px); }
+.now.wide small { display: none; }

@@ -1,0 +1,96 @@
+<!doctype html><meta charset="utf-8">
+<!-- Renders the desktop's whole sound chain (app/chain.js) offline for no-duck.test.mjs. -->
+<script type="module">
+import { createChain } from '../../app/chain.js';
+const fs = 48000, rate = fs;
+/** A 1 kHz tone, quiet for 2 s, then loud for 2 s: what a limiter would duck. */
+function tone(quietDb, loudDb) {
+  const n = 4 * fs, x = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = 10 ** ((i < n / 2 ? quietDb : loudDb) / 20) * Math.sin(2 * Math.PI * 1000 * i / rate);
+  return x;
+}
+const rms = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+// Probe the actual deck filters independently of the loudness planner.
+// The transition starts after the chain's 20 ms scheduling lead.
+async function renderSwap({ style, hz, incoming, swap = 1 }) {
+  const ctx = new OfflineAudioContext(2, 3 * fs, fs);
+  const tone = ctx.createOscillator(), silence = ctx.createGain();
+  tone.frequency.value = hz;
+  const decks = [false,true].map(second => ({ second, play() {} }));
+  const chain = createChain(decks, { level:false }, {
+    context:ctx, source:d => d.second === incoming ? tone : silence, later:()=>0, cancel() {},
+  });
+  const flat = Float32Array.of(1,1);
+  chain.cross({ inDur:2, outDur:2, curves:{in:flat, out:flat}, style, amount:'strong', swap });
+  tone.start(.02);
+  const y = (await ctx.startRendering()).getChannelData(0);
+  const level = (start,end) => 20 * Math.log10(Math.SQRT2 * rms(y, Math.round((start+.02)*fs), Math.round((end+.02)*fs)));
+  return { before:level(.5,.8), attack:level(1,1.0125), after:level(1.3,1.5), tail:level(2.2,2.4) };
+}
+/** The Still Connect handover gain (chain.hand): a 1 kHz tone through the whole chain, its level
+    every 10 ms. `soft` plays with the soft Play ramp first, `hold` starts muted. */
+async function renderHand({ dir, at, dur = 1.2, hold = false, soft = true, secs = 2.5 }) {
+  const ctx = new OfflineAudioContext(2, secs * fs, fs);
+  const tone = ctx.createOscillator(); tone.frequency.value = 1000;
+  const decks = [{ paused: true, play() { this.paused = false; return Promise.resolve(); } }, { paused: true, play() {} }];
+  const chain = createChain(decks, { level: false, soft }, { context: ctx, source: (d) => (d === decks[0] ? tone : ctx.createGain()), later: () => 0, cancel() {} });
+  chain.play({ hold });
+  const heldAfterPlay = chain.held;
+  chain.hand(dir, at, dur);
+  tone.start(0);
+  const y = (await ctx.startRendering()).getChannelData(0);
+  const step = fs / 100, levels = [];
+  for (let i = 0; i + step <= y.length; i += step) levels.push(Math.SQRT2 * rms(y, i, i + step));
+  return { levels, heldAfterPlay };
+}
+/** chain.warm: 0.5 s with no song (or a muted handover start of a 1 kHz tone), the output's
+    largest and smallest magnitude, and the analyser's (what the drawing reads). */
+async function renderWarm({ on = true, off = false, held = false }) {
+  const ctx = new OfflineAudioContext(2, fs / 2, fs);
+  const tone = ctx.createOscillator(); tone.frequency.value = 1000;
+  const decks = [{ paused: true, play() { this.paused = false; return Promise.resolve(); } }, { paused: true, play() {} }];
+  let nodes;
+  const chain = createChain(decks, { level: false }, { context: ctx, source: (d) => (held && d === decks[0] ? tone : ctx.createGain()), later: () => 0, cancel() {}, built: (n) => { nodes = n; } });
+  if (held) { chain.play({ hold: true }); tone.start(0); }
+  if (on) chain.warm(true);
+  const warming = chain.warming;
+  if (off) chain.warm(false);
+  const probe = ctx.createAnalyser(); probe.fftSize = 2048;
+  const seen = new Float32Array(2048);
+  // Never built (no play, no warm): nothing reaches the output at all.
+  if (nodes) {
+    nodes.an.connect(probe);
+    ctx.suspend(.4).then(() => { probe.getFloatTimeDomainData(seen); ctx.resume(); });
+  }
+  const y = (await ctx.startRendering()).getChannelData(0);
+  let top = 0, low = Infinity;
+  for (const v of y) { top = Math.max(top, Math.abs(v)); low = Math.min(low, Math.abs(v)); }
+  let drawn = 0; for (const v of seen) drawn = Math.max(drawn, Math.abs(v));
+  return { top, low, drawn, warming, after: chain.warming };
+}
+window.render = async ({ quietDb, loudDb, loud, peakDb, opts = {}, adjust = null, handoff, hand, warm }) => {
+  if (warm) return renderWarm(warm);
+  if (hand) return renderHand(hand);
+  if (handoff) return renderSwap(handoff);
+  const x = tone(quietDb, loudDb);
+  const ctx = new OfflineAudioContext(2, x.length, fs);
+  const buf = ctx.createBuffer(2, x.length, fs);
+  buf.copyToChannel(x, 0); buf.copyToChannel(x, 1);
+  const decks = [{ id: 'a' }, { id: 'b' }];
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const silent = ctx.createGain(); silent.gain.value = 0;
+  const chain = createChain(decks, { level: true, ...opts }, { context: ctx, source: (el) => (el.id === 'a' ? src : silent), later: () => 0, cancel: () => {} });
+  chain.start();
+  if (adjust) chain.adjust(decks[0], adjust, 0);
+  chain.set('trackPeak', peakDb, 0);
+  chain.set('trackDb', loud, 0);
+  src.start(0);
+  const out = (await ctx.startRendering()).getChannelData(0);
+  // Each half after its first 0.25 s (the level settles at once, the tone's edges are left out).
+  const q = 20 * Math.log10(rms(out, fs / 4, 2 * fs) / rms(x, fs / 4, 2 * fs));
+  const l = 20 * Math.log10(rms(out, 2 * fs + fs / 4, 4 * fs) / rms(x, 2 * fs + fs / 4, 4 * fs));
+  let top = 0; for (const v of out) top = Math.max(top, Math.abs(v));
+  return { quietGain: q, loudGain: l, levelDb: chain.levelDb(), outPeakDb: 20 * Math.log10(top) };
+};
+window.ready = true;
+</script>

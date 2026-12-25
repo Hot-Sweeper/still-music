@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- More than its manifest says: Still Music refuses it. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <application android:label="Greedy Tones" tools:replace="android:label" />
+</manifest>

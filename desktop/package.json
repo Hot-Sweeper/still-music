@@ -1,0 +1,23 @@
+{
+  "name": "still-music",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Your own music, on your own devices",
+  "homepage": "https://github.com/Hot-Sweeper/still-music",
+  "license": "MPL-2.0",
+  "author": "Hot-Sweeper <131392600+Hot-Sweeper@users.noreply.github.com>",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "sh ../scripts/check.sh",
+    "pack": "node pack.mjs"
+  },
+  "devDependencies": {
+    "electron": "43.4.0",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "electron-updater": "^6.8.11"
+  }
+}

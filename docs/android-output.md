@@ -1,0 +1,19 @@
+# Still Connect in Android's output switcher
+
+On Android 14 through 16, the lock screen belongs to System UI. For remote playback it looks up a routing session using the media controller's volume control ID. It can match the provider's original session ID when the provider and media session share a package. The session supplies the name and the selected route supplies the device type for the icon. See [Android 14's matching code](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-14.0.0_r1/media/java/android/media/MediaRouter2Manager.java#L924-L943), [Android 15's device selection](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-15.0.0_r1/packages/SettingsLib/src/com/android/settingslib/media/InfoMediaManager.java#L412-L446) and [Android 16's media card](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-16.0.0_r1/packages/SystemUI/src/com/android/systemui/media/controls/domain/pipeline/MediaDeviceManager.kt#L355-L392).
+
+Media3 1.11.1 passes [DeviceInfo.routingControllerId](https://developer.android.com/reference/androidx/media3/common/DeviceInfo#routingControllerId()) through its volume provider. ConnectPlayer uses `still-connect` for the one remote session. ConnectRouteProvider publishes the other open players privately, retaining the current owner across brief gaps in the device list. The system owns the phone, headphones and Bluetooth routes. Android 12 and 13 keep the previous behavior because [restricted route visibility](https://developer.android.com/reference/android/media/MediaRoute2Info.Builder#setVisibilityRestricted(java.util.Set%3Cjava.lang.String%3E)) arrived in Android 14.
+
+When playback starts elsewhere, ConnectRouter asks Android to select the existing owner. That gives the app [the controller Android needs to switch back](https://github.com/aosp-mirror/platform_frameworks_base/blob/android-16.0.0_r1/media/java/android/media/MediaRouter2.java#L1453-L1479). This request carries a hint so a late callback cannot change the song's destination. Picking a different device calls `Connect.playOn`, just like the app. A remote selection changes when the destination claims playback. Choosing a system output brings playback here. Releasing a controller by itself never starts the phone.
+
+## Check on a Pixel
+
+Robolectric exercises the provider, controller callbacks and Connect handoffs. Android's service binding, the actual card and the system mixer require a phone.
+
+1. With the phone playing, check that the chip follows speaker and Bluetooth changes. Open the picker and confirm one entry per other Still device. A different music app should see none of them.
+2. Start a song on the computer with the app open on the phone, then lock the phone without opening the picker. Check the computer icon and name in both the notification shade and lock screen. Repeat with the phone already locked, then with the song paused.
+3. Switch from phone to computer, between two remote devices and back to the phone or headphones. Repeat while paused. Check the position, queue, cover, like button, play, pause, skip and seek. Only the chosen player should sound after each handoff.
+4. Try the volume keys and output slider. Check that they follow the selected player and that the keys return to local volume after switching back. An older home that rejects volume commands retains its existing local rocker fallback.
+5. Interrupt a transfer, close the remote player, reconnect and restart Still Music. Verify that a failed choice keeps the old player, an expired owner leaves the picker and the phone never starts just because a route vanished.
+
+If the chip is wrong, compare the Still Music entries in `adb shell dumpsys media_session` and `adb shell dumpsys media_router`. Look for remote playback, a routing session ending in `still-connect`, the device name and a single selected route. Check the release package or the debug package as appropriate.

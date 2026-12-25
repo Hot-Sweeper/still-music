@@ -1,0 +1,593 @@
+{
+  "$comment": "The layouts Still Music offers packs and what each lets them place (still-ecosystem plans/PACK-FORMAT.md, Layouts). desktop: the window over 760 px wide; phone: the Android app and a narrow window. app.js paintLayout puts the resolved values on #app as data attributes, app.css places the parts by them; the Android app takes the phone entries. An option without a pack is the look the app always had. player.buttons: the five in the middle of the player bar. later: the Android app does not do it yet; take the mark away when it does.",
+  "app": "still-music",
+  "version": 1,
+  "layouts": [
+    {
+      "name": "still",
+      "forms": [
+        "desktop"
+      ],
+      "line": "layout.still.desk",
+      "options": [
+        {
+          "key": "library.side",
+          "type": "choice",
+          "title": "layout.library",
+          "line": "layout.library.line",
+          "choices": [
+            "left",
+            "right",
+            "hidden"
+          ],
+          "default": "left"
+        },
+        {
+          "key": "library.view",
+          "type": "choice",
+          "title": "layout.libraryView",
+          "choices": [
+            "list",
+            "grid"
+          ],
+          "default": "list"
+        },
+        {
+          "key": "playing.side",
+          "type": "choice",
+          "title": "layout.playing",
+          "line": "layout.playing.line",
+          "choices": [
+            "right",
+            "left",
+            "hidden"
+          ],
+          "default": "right"
+        },
+        {
+          "key": "player.position",
+          "type": "choice",
+          "title": "layout.player",
+          "line": "layout.player.line",
+          "choices": [
+            "bottom",
+            "top",
+            "floating"
+          ],
+          "default": "bottom"
+        },
+        {
+          "key": "player.buttons",
+          "type": "list",
+          "title": "layout.buttons",
+          "members": [
+            {
+              "value": "shuffle",
+              "title": "t.shuffle"
+            },
+            {
+              "value": "previous",
+              "title": "t.previous"
+            },
+            {
+              "value": "play",
+              "title": "t.play"
+            },
+            {
+              "value": "next",
+              "title": "t.next"
+            },
+            {
+              "value": "repeat",
+              "title": "t.repeat"
+            }
+          ],
+          "required": [
+            "play"
+          ],
+          "default": [
+            "shuffle",
+            "previous",
+            "play",
+            "next",
+            "repeat"
+          ]
+        },
+        {
+          "key": "home.sections",
+          "type": "list",
+          "title": "layout.home",
+          "line": "layout.home.line",
+          "members": [
+            {
+              "value": "recent",
+              "title": "t.recentPlayed"
+            },
+            {
+              "value": "foryou",
+              "title": "rec.picks"
+            },
+            {
+              "value": "releases",
+              "title": "rec.releases"
+            },
+            {
+              "value": "discover",
+              "title": "rec.discover"
+            },
+            {
+              "value": "mixes",
+              "title": "t.mixes"
+            },
+            {
+              "value": "playlists",
+              "title": "t.playlists"
+            },
+            {
+              "value": "added",
+              "title": "t.recent"
+            },
+            {
+              "value": "albums",
+              "title": "t.albums"
+            },
+            {
+              "value": "artists",
+              "title": "t.artists"
+            }
+          ],
+          "default": [
+            "recent",
+            "foryou",
+            "releases",
+            "discover",
+            "mixes",
+            "playlists",
+            "added"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "still",
+      "forms": [
+        "phone"
+      ],
+      "line": "layout.still.phone",
+      "options": [
+        {
+          "key": "tabs.shown",
+          "type": "list",
+          "title": "layout.tabs",
+          "line": "layout.tabs.line",
+          "members": [
+            {
+              "value": "home",
+              "title": "t.home"
+            },
+            {
+              "value": "search",
+              "title": "t.searchShort"
+            },
+            {
+              "value": "library",
+              "title": "t.libraryShort"
+            },
+            {
+              "value": "settings",
+              "title": "t.settings"
+            }
+          ],
+          "required": [
+            "home"
+          ],
+          "default": [
+            "home",
+            "search",
+            "library"
+          ]
+        },
+        {
+          "key": "tabs.position",
+          "type": "choice",
+          "title": "layout.tabsAt",
+          "choices": [
+            "bottom",
+            "top"
+          ],
+          "default": "bottom"
+        },
+        {
+          "key": "mini.style",
+          "type": "choice",
+          "title": "layout.mini",
+          "choices": [
+            "floating",
+            "bar"
+          ],
+          "default": "floating"
+        },
+        {
+          "key": "player.open",
+          "type": "choice",
+          "title": "layout.open",
+          "choices": [
+            "full",
+            "sheet"
+          ],
+          "default": "full"
+        },
+        {
+          "key": "library.view",
+          "type": "choice",
+          "title": "layout.libraryView",
+          "choices": [
+            "list",
+            "grid"
+          ],
+          "default": "list"
+        },
+        {
+          "key": "home.sections",
+          "type": "list",
+          "title": "layout.home",
+          "line": "layout.home.line",
+          "members": [
+            {
+              "value": "shortcuts",
+              "title": "layout.shortcuts"
+            },
+            {
+              "value": "recent",
+              "title": "t.recentPlayed"
+            },
+            {
+              "value": "foryou",
+              "title": "rec.picks"
+            },
+            {
+              "value": "releases",
+              "title": "rec.releases"
+            },
+            {
+              "value": "discover",
+              "title": "rec.discover"
+            },
+            {
+              "value": "mixes",
+              "title": "t.mixes"
+            },
+            {
+              "value": "playlists",
+              "title": "t.playlists"
+            },
+            {
+              "value": "added",
+              "title": "t.recent"
+            },
+            {
+              "value": "missing",
+              "title": "t.wanted"
+            },
+            {
+              "value": "albums",
+              "title": "t.albums"
+            },
+            {
+              "value": "artists",
+              "title": "t.artists"
+            }
+          ],
+          "default": [
+            "shortcuts",
+            "recent",
+            "foryou",
+            "releases",
+            "discover",
+            "mixes",
+            "playlists",
+            "added",
+            "missing"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "base",
+      "forms": [
+        "desktop"
+      ],
+      "line": "layout.base.desk",
+      "like": {
+        "en": "music apps",
+        "de": "Musik-Apps"
+      },
+      "options": [
+        {
+          "key": "library.side",
+          "type": "choice",
+          "title": "layout.library",
+          "line": "layout.library.line",
+          "choices": [
+            "left",
+            "right",
+            "hidden"
+          ],
+          "default": "left"
+        },
+        {
+          "key": "library.view",
+          "type": "choice",
+          "title": "layout.libraryView",
+          "choices": [
+            "list",
+            "grid"
+          ],
+          "default": "list"
+        },
+        {
+          "key": "playing.side",
+          "type": "choice",
+          "title": "layout.playing",
+          "line": "layout.playing.line",
+          "choices": [
+            "right",
+            "left",
+            "hidden"
+          ],
+          "default": "right"
+        },
+        {
+          "key": "player.position",
+          "type": "choice",
+          "title": "layout.player",
+          "line": "layout.player.line",
+          "choices": [
+            "bottom",
+            "top",
+            "floating"
+          ],
+          "default": "bottom"
+        },
+        {
+          "key": "player.buttons",
+          "type": "list",
+          "title": "layout.buttons",
+          "members": [
+            {
+              "value": "shuffle",
+              "title": "t.shuffle"
+            },
+            {
+              "value": "previous",
+              "title": "t.previous"
+            },
+            {
+              "value": "play",
+              "title": "t.play"
+            },
+            {
+              "value": "next",
+              "title": "t.next"
+            },
+            {
+              "value": "repeat",
+              "title": "t.repeat"
+            }
+          ],
+          "required": [
+            "play"
+          ],
+          "default": [
+            "shuffle",
+            "previous",
+            "play",
+            "next",
+            "repeat"
+          ]
+        },
+        {
+          "key": "home.sections",
+          "type": "list",
+          "title": "layout.home",
+          "line": "layout.home.line",
+          "members": [
+            {
+              "value": "recent",
+              "title": "t.recentPlayed"
+            },
+            {
+              "value": "foryou",
+              "title": "rec.picks"
+            },
+            {
+              "value": "releases",
+              "title": "rec.releases"
+            },
+            {
+              "value": "discover",
+              "title": "rec.discover"
+            },
+            {
+              "value": "mixes",
+              "title": "t.mixes"
+            },
+            {
+              "value": "playlists",
+              "title": "t.playlists"
+            },
+            {
+              "value": "added",
+              "title": "t.recent"
+            },
+            {
+              "value": "albums",
+              "title": "t.albums"
+            },
+            {
+              "value": "artists",
+              "title": "t.artists"
+            }
+          ],
+          "default": [
+            "recent",
+            "foryou",
+            "releases",
+            "discover",
+            "mixes",
+            "playlists",
+            "added"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "base",
+      "forms": [
+        "phone"
+      ],
+      "line": "layout.base.phone",
+      "like": {
+        "en": "music apps",
+        "de": "Musik-Apps"
+      },
+      "options": [
+        {
+          "key": "tabs.shown",
+          "type": "list",
+          "title": "layout.tabs",
+          "line": "layout.tabs.line",
+          "members": [
+            {
+              "value": "home",
+              "title": "t.home"
+            },
+            {
+              "value": "search",
+              "title": "t.searchShort"
+            },
+            {
+              "value": "library",
+              "title": "t.libraryShort"
+            },
+            {
+              "value": "settings",
+              "title": "t.settings"
+            }
+          ],
+          "required": [
+            "home"
+          ],
+          "default": [
+            "home",
+            "search",
+            "library"
+          ]
+        },
+        {
+          "key": "tabs.position",
+          "type": "choice",
+          "title": "layout.tabsAt",
+          "choices": [
+            "bottom",
+            "top"
+          ],
+          "default": "bottom"
+        },
+        {
+          "key": "mini.style",
+          "type": "choice",
+          "title": "layout.mini",
+          "choices": [
+            "floating",
+            "bar"
+          ],
+          "default": "bar"
+        },
+        {
+          "key": "player.open",
+          "type": "choice",
+          "title": "layout.open",
+          "choices": [
+            "full",
+            "sheet"
+          ],
+          "default": "sheet"
+        },
+        {
+          "key": "library.view",
+          "type": "choice",
+          "title": "layout.libraryView",
+          "choices": [
+            "list",
+            "grid"
+          ],
+          "default": "list"
+        },
+        {
+          "key": "home.sections",
+          "type": "list",
+          "title": "layout.home",
+          "line": "layout.home.line",
+          "members": [
+            {
+              "value": "shortcuts",
+              "title": "layout.shortcuts"
+            },
+            {
+              "value": "recent",
+              "title": "t.recentPlayed"
+            },
+            {
+              "value": "foryou",
+              "title": "rec.picks"
+            },
+            {
+              "value": "releases",
+              "title": "rec.releases"
+            },
+            {
+              "value": "discover",
+              "title": "rec.discover"
+            },
+            {
+              "value": "mixes",
+              "title": "t.mixes"
+            },
+            {
+              "value": "playlists",
+              "title": "t.playlists"
+            },
+            {
+              "value": "added",
+              "title": "t.recent"
+            },
+            {
+              "value": "missing",
+              "title": "t.wanted"
+            },
+            {
+              "value": "albums",
+              "title": "t.albums"
+            },
+            {
+              "value": "artists",
+              "title": "t.artists"
+            }
+          ],
+          "default": [
+            "shortcuts",
+            "recent",
+            "foryou",
+            "releases",
+            "discover",
+            "mixes",
+            "playlists",
+            "added",
+            "missing"
+          ]
+        }
+      ]
+    }
+  ]
+}
