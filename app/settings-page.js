@@ -32,7 +32,10 @@ const KINDS = {
       if (s.icon) { el.lastElementChild.outerHTML = s.icon; el.classList.add('set-works'); }
       return el;
     },
-    paint(el, s) { el.toggleAttribute('data-busy', !!s.busy); },
+    paint(el, s, was) {
+      el.toggleAttribute('data-busy', !!s.busy);
+      if (s.icon && s.icon !== was.icon) el.lastElementChild.outerHTML = s.icon;
+    },
   },
   info: { make: (UI, s) => UI.infoRow({ title: s.title, note: s.note }) },
   chips: {

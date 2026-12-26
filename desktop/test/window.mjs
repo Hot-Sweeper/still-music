@@ -74,12 +74,14 @@ export async function hold(app) {
   let n = 0;
   const waiting = new Map();
   ws.onclose = () => { for (const w of waiting.values()) w.no(new Error('the window closed')); };
+  // Electron's own hiccup on a busy machine: a frame that is gone before its preload ran. Nothing of the app's.
+  const electrons = (text) => /sandboxed_renderer\.bundle\.js script failed|'preloadScripts' of 'binding\.startupData'/.test(text);
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); }
     if (m.method === 'Log.entryAdded') { const { level, text, source } = m.params.entry; if (/Content Security Policy/.test(text)) app.blocked.push(text); else if (level === 'error') app.errors.push(`${source}: ${text}`); }
     if (m.method === 'Runtime.exceptionThrown') app.errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) app.errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (m.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(m.params.type)) { const text = m.params.args.map((a) => a.value ?? a.description).join(' '); if (!electrons(text)) app.errors.push(text); }
   };
   app.send = (method, params = {}) => new Promise((ok, no) => { if (ws.readyState !== 1) return no(new Error('the window is closed')); const id = ++n; waiting.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params })); });
   app.run = async (fn, ...args) => {

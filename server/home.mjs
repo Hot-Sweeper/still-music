@@ -15,7 +15,8 @@
 //   POST /api/discover             find releases and suggestions through enabled sources
 //   POST /api/recommend            rank library embeddings with a paired device’s temporary votes
 //   POST /api/changes               likes, archived songs, playlists, what a device heard, sound settings,
-//                                   shuffle memory (played, rounds, goosebumps hits: app/shuffle.js)
+//                                   shuffle memory (played, rounds, goosebumps hits: app/shuffle.js),
+//                                   the icons picked for devices (app/device-icons.js)
 //   PUT  /api/songs/:id             upload a song (body = the file)
 //   GET  /api/songs/:id             the file, with Range
 //   GET  /api/songs/:id/cover       its artwork
@@ -62,7 +63,7 @@ import { discoverAtHome } from './discover.mjs';
 import { openProfile } from './profile.mjs';
 import { homeListening } from './listen.mjs';
 import { rankAtHome } from './recommend.mjs';
-import { PLACES_V, takeKeeps, placesOf, seenNow } from './places.mjs';
+import { PLACES_V, nameNow, takeKeeps, placesOf, seenNow } from './places.mjs';
 import http from 'node:http';
 import net from 'node:net';
 import fs from 'node:fs';
@@ -77,6 +78,7 @@ import { readTags } from '../app/tags.js';
 import { versionOf } from '../app/importers.js';
 import { cleanAdjust, newerAdjust } from '../app/adjust.js';
 import { mergeMemory } from '../app/shuffle.js';
+import { mergeIcons } from '../app/device-icons.js';
 import { oldFolder, ownFolder } from '../desktop/listening-files.js';
 import { createImports } from './imports.mjs';
 import { lookAt } from './links.mjs';
@@ -177,7 +179,7 @@ const LIB = path.join(conf.data, 'library.json');
 const DEV = path.join(conf.data, 'devices.json');
 // A library that cannot be read is never an empty one: the home stops instead (safe-file.cjs), and nothing is lost.
 const stop = (err) => { console.error(`The home does not start: ${err.message}`); process.exit(1); };
-const lib = { rev: 0, tracks: {}, playlists: {}, likes: {}, archived: {}, ...await readSafe(LIB, { renew: true }).catch(stop) };
+const lib = { rev: 0, tracks: {}, playlists: {}, likes: {}, archived: {}, icons: {}, ...await readSafe(LIB, { renew: true }).catch(stop) };
 // Taken away, it means that no device gets in any more, so its copy does not count then.
 const devices = await readSafe(DEV, { gone: 'new' }).catch(stop) || {};
 const writeDevices = () => writeSafe(DEV, JSON.stringify(devices, null, 1), { copy: true });
@@ -624,6 +626,9 @@ async function handle(req, res) {
   const dev = Object.hasOwn(devices, token) && devices[token];
   if (!dev) return send(res, 401, 'Connect this device first.', cors);
   if (seenNow(dev)) saveDevices();
+  // What it is and calls itself, said as it opens its live line, known then also while it is away (a phone
+  // connects by its model and plays by its own name). A watch comes in with its phone's key: that is not the phone.
+  if (p === '/api/live' && !String(url.searchParams.get('id')).startsWith('watch-') && nameNow(dev, url.searchParams.get('name'), url.searchParams.get('kind'))) saveDevices();
   // Disconnect on a device: its own token stops working here too (apps up to 0.9.25 never ask; theirs stay).
   if (p === '/api/pair' && req.method === 'DELETE') {
     delete devices[token]; // and with it what it kept (places.mjs)
@@ -633,7 +638,7 @@ async function handle(req, res) {
     return send(res, 200, { ok: true }, cors);
   }
 
-  if (p === '/api/devices') return send(res, 200, { devices: Object.entries(devices).map(([k, d]) => ({ device: d.device, at: d.at, you: k === token })) }, cors);
+  if (p === '/api/devices') return send(res, 200, { devices: Object.entries(devices).map(([k, d]) => ({ device: d.device, name: d.name || d.device, at: d.at, kind: d.kind || null, you: k === token })) }, cors);
 
   if (p === '/api/discover' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
@@ -671,7 +676,7 @@ async function handle(req, res) {
     // Played times of the last 60 days are enough for shuffle (a round older than that starts fresh).
     const lately = Date.now() - 60 * 864e5;
     const played = Object.fromEntries(Object.entries(lib.played || {}).filter(([, t]) => t > lately));
-    return send(res, 200, { rev: lib.rev, name: conf.name, tracks, playlists, likes: lib.likes, archived: lib.archived || {}, played, rounds: lib.rounds || {}, hits: lib.hits || {}, ids, removed: (lib.removed || []).filter((r) => r.rev > since).map((r) => r.id), drawn: DRAWN_V, places: PLACES_V, accounts: plugins.accounts() }, cors);
+    return send(res, 200, { rev: lib.rev, name: conf.name, tracks, playlists, likes: lib.likes, archived: lib.archived || {}, played, rounds: lib.rounds || {}, hits: lib.hits || {}, icons: lib.icons, ids, removed: (lib.removed || []).filter((r) => r.rev > since).map((r) => r.id), drawn: DRAWN_V, places: PLACES_V, accounts: plugins.accounts() }, cors);
   }
   // What devices mirror: every song file, without the heavy fields.
   if (p === '/api/files' && req.method === 'GET') {
@@ -742,6 +747,8 @@ async function handle(req, res) {
       changed++;
       if (JSON.stringify(lib.hits) !== hitsBefore) { bump(); wait = undefined; }
     }
+    // The icon picked for a device (app/device-icons.js): every device shows it, so they hear at once.
+    if (mergeIcons(lib.icons, body.icons).length) { changed++; bump(); wait = undefined; }
     if (changed) { if (Object.keys(body.likes || {}).length || Object.keys(body.archived || {}).length) bump(); save(wait); }
     // What this device keeps (places.mjs): not the library, so no rev.
     const kept = body.keeps ? takeKeeps(dev, body.keeps) : null;

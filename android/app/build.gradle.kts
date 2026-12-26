@@ -18,8 +18,8 @@ android {
         // Android 12: the stretch overscroll, haptic primitives and the Still kit (still-kit, app.still.kit.Tactile) needs it.
         minSdk = 31
         targetSdk = 37
-        versionCode = 46
-        versionName = "0.9.29"
+        versionCode = 47
+        versionName = "0.9.30"
         // The home this build belongs to, tried when the app has never connected (-PstillMusicHome; public builds have none).
         buildConfigField("String", "HOME", "\"${(project.findProperty("stillMusicHome") as String?).orEmpty()}\"")
         // Where updates come from without a paired home: a manifest any phone on the tailnet can read, no pairing,

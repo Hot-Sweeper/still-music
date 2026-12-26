@@ -53,7 +53,7 @@ function device(h, { tracks = [], playlists = [], kept = { home: { base: 'http:/
   const env = {
     S, home, store, packTrack, unpackTrack, knownFields, mergeMeasurements, settleMemory, mergeMemory, HOME_HEARD: HEARD, console: { ...console, warn: () => {} },
     HS: { busy: false, send: null }, likeLog: {}, likeSeen: {}, editLog: {}, archiveLog: {}, deadLists: {}, deadSongs: {}, uploads, painted: [],
-    MEM: { played: {}, rounds: {}, hits: {} }, MEM_OUT: { played: {}, rounds: {}, hits: {} }, DRAWN: { failed: new Set() }, PLORDER: { held: () => false },
+    MEM: { played: {}, rounds: {}, hits: {} }, MEM_OUT: { played: {}, rounds: {}, hits: {} }, ICONS_OUT: {}, takeIcons() {}, DRAWN: { failed: new Set() }, PLORDER: { held: () => false },
     SET: { homeLost: 'lost', homeAway: 'away' }, SP: {}, location: { hash: '#/' }, DESK: null,
     SS: { outgoing: () => [], sent() {}, take() {} }, rec: { shared: { sync() {} } }, extras: { refresh() {} },
     putAll: async (name, items) => { for (const x of items) put(name, x); },

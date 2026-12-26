@@ -38,6 +38,7 @@ import { initReorder } from './reorder.js';
 import { initViewer } from './viewer.js';
 import { initSongDrag, draggingHere, isSongDrag } from './songdrag.js';
 import { metaOf, pictureOf, wantsFull, applyPatch, deviceIcon } from './connect-sync.js';
+import { ICONS, HOME as HOME_KEY, iconKey, iconDevices, pickedIcon } from './device-icons.js';
 import { inspireNeighbours } from './soundart-near.js';
 import { freeplay } from './freeplay.js';
 import { runPlan, pickBy, packLibrary, addEvent, shareOf, takeShared, fitted } from './upnext.js';
@@ -1046,13 +1047,16 @@ const listCover = (pl, cls) => (pl.hasCover && home.connected
   : likedThere(pl) ? iconCover('gem-filled', cls, 'liked')
   : groupCover(resolve(pl).map((r) => r.track), cls, pl.name));
 const iconCover = (ic, cls, kind = '') => `<span class="cover icon ${kind} ${cls}">${icon(ic)}</span>`;
-// A mix is drawn from its own sound: the picture of all its songs as one.
+/**
+ * A mix shows four of its songs (December 2026, Tim: "4 cover arts of the songs in that mood"): the first artworks
+ * in it, each album once. With fewer than four, songs without artwork fill up with the picture drawn from their sound.
+ */
 function mixCover(m, cls = '') {
-  const label = small(cls) ? '' : `<b>${esc(titleCase(m.name))}</b>`;
-  // Keyed by its name, not by its songs: a mix that gains or loses a few songs (new
-  // music arriving) keeps its picture. Redrawn only once its songs can be heard.
-  const heard = m.tracks.some((t) => t.v || t.clap) ? 'v' : 'n';
-  return artCover(lookKey(`mix:${m.name}|${heard}`), () => blendFeatures(`mix:${m.name}`, m.tracks, m.name), `mixc ${cls}`, label);
+  const arts = new Map();
+  for (const t of m.tracks) if (arts.size < 4 && coverUrl(t, 480)) { const key = t.album ? `${t.artist}|${t.album}` : t.id; if (!arts.has(key)) arts.set(key, t); }
+  const plain = arts.size < 4 && !PACK_COVER.url && !small(cls) ? m.tracks.filter((t) => !coverUrl(t, 480)).slice(0, 4 - arts.size) : [];
+  if (!plain.length || arts.size + plain.length < 4) return groupCover(m.tracks, cls, m.name);
+  return `<span class="cover grid4 ${cls}">${[...arts.values(), ...plain].map((t) => cover(t, 'md')).join('')}</span>`;
 }
 
 /* ------------------------------------------------------------ adding music */
@@ -4641,7 +4645,7 @@ const SETTING_PAGES = {
   library: () => ({ title: LISTEN.title, groups: [{ id: 'listen', rows: listenRows }] }),
   sources: () => home.connected && ({ title: SETP.sources, groups: [], tail: () => { PLUG.load(); return made(PLUG.section()); } }),
   taste: () => rec.enabled && ({ title: REC.profile, groups: [{ id: 'profile', rows: profileRows }, { id: 'where', rows: whereRows }, { id: 'noticed', title: REC.noticed, rows: noticedRows }] }),
-  devices: () => ({ title: SETP.devices, trusted: true, groups: [{ id: 'home', rows: homeRows }] }),
+  devices: () => { learnPaired(); return { title: SETP.devices, trusted: true, groups: [{ id: 'home', rows: homeRows }, { id: 'icons', title: ICON_W.title, rows: iconRows }] }; },
   appearance: () => ({ title: LIGHT.title, groups: [{ id: 'light', rows: lightRows }, { id: 'art', title: ARTW.title, rows: artRows }] }),
   layout: () => {
     const desk = !phone();
@@ -4983,8 +4987,9 @@ async function syncHome() {
     // Shuffle memory (app/shuffle.js): what played, rounds begun, goosebumps moments.
     const sentMem = { played: { ...MEM_OUT.played }, rounds: { ...MEM_OUT.rounds }, hits: { ...MEM_OUT.hits } };
     const memNews = Object.values(sentMem).some((m) => Object.keys(m).length);
-    if (keeps || memNews || lists.length || dead.length || heard.length || edits.length || sounds.length || Object.keys(sentLikes).length || Object.keys(sentArchive).length) {
-      const said = still(await home.call('/api/changes', { method: 'POST', body: { playlists: [...lists, ...dead], likes: sentLikes, archived: sentArchive, tracks: [...heard, ...edits, ...sounds], ...sentMem, ...(keeps ? { keeps } : {}) } }));
+    const sentIcons = { ...ICONS_OUT }, iconNews = Object.keys(sentIcons).length > 0;
+    if (keeps || memNews || iconNews || lists.length || dead.length || heard.length || edits.length || sounds.length || Object.keys(sentLikes).length || Object.keys(sentArchive).length) {
+      const said = still(await home.call('/api/changes', { method: 'POST', body: { playlists: [...lists, ...dead], likes: sentLikes, archived: sentArchive, tracks: [...heard, ...edits, ...sounds], ...sentMem, ...(iconNews ? { icons: sentIcons } : {}), ...(keeps ? { keeps } : {}) } }));
       SS.sent(sounds, said);
       if (keeps) { const now = SP.keepsTold(told, said?.keeps, keepIds); store.set('keeps-told', now ? { base: home.conf.base, ids: now } : null); }
       // Shuffle memory is settled below, once home's library shows it keeps it.
@@ -5075,6 +5080,7 @@ async function syncHome() {
     // Shuffle memory: what went is settled only if home keeps it (an older home drops it and sends none).
     if (memNews && settleMemory(MEM_OUT, sentMem, lib)) memSave(true);
     if (mergeMemory(MEM, { played: lib.played, rounds: lib.rounds, hits: lib.hits })) { memSave(); paintHit(); }
+    takeIcons(lib.icons, sentIcons);
     // Likes: home's word, except where this device changed its mind since.
     const likes = new Set(S.likes);
     // Liked on another device since the last word (new, or taken back and given again there):
@@ -5324,7 +5330,7 @@ function songsOf(key) {
 const keepAsk = () => ({ all: keepAll(), ids: store.get('keep-ids', []), lists: store.get('keep-lists', []), not: store.get('keep-not', []) });
 const keepWanted = () => SP.wanted(S.every, keepAsk(), songsOf);
 const keepNow = () => SP.progress(S.every, keepWanted(), store.get('keep-ids', []));
-const awayMark = (say = KEEP.streams(homeName())) => { const w = esc(say); return `<span class="away" role="img" title="${w}" aria-label="${w}">${icon('home')}</span>`; };
+const awayMark = (say = KEEP.streams(homeName())) => { const w = esc(say); return `<span class="away" role="img" title="${w}" aria-label="${w}">${icon(homeIcon())}</span>`; };
 
 /* A song streaming from home needs the line more than copying does: while the playing one has
    less than 12 s loaded ahead (30 s to go on again), copying waits and its download stops,
@@ -5621,11 +5627,11 @@ const when = (ms) => {
 };
 function placesHtml(t, report) {
   const rows = SP.placesOf(t, { home: home.connected || t.home ? homeName() : null, report: report?.devices ? report : null });
-  const kindIcon = (k) => ({ home: 'home', this: 'laptop', phone: 'phone', tablet: 'tablet', watch: 'watch' })[k] || 'computer';
+  const kindIcon = (r) => (r.kind === 'home' ? homeIcon() : iconFor(r.kind === 'this' ? C.name : r.name) || ({ this: 'laptop', phone: 'phone', tablet: 'tablet', watch: 'watch' })[r.kind] || 'computer');
   const li = rows.map((r) => {
     const name = r.kind === 'this' ? KEEP.thisComputer : r.name;
     const sub = r.kind === 'home' ? KEEP.yourHome : r.kind === 'this' ? (r.own ? KEEP.ownFile : KEEP.copy) : r.seen ? KEEP.seen(when(r.seen)) : '';
-    return `<li>${icon(kindIcon(r.kind))}<span class="pl-t"><b>${esc(name)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span></li>`;
+    return `<li>${icon(kindIcon(r))}<span class="pl-t"><b>${esc(name)}</b>${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</span></li>`;
   }).join('');
   const note = !t.home ? KEEP.onlyHere
     : !home.connected ? KEEP.away(homeName())
@@ -5695,6 +5701,9 @@ async function leaveHome() {
   HS.send = HS.unsent = null; // songs still going there stop (sendHome)
   store.set('keeps-told', null);
   store.set('home-places', '');
+  was.icons = [{ ...ICONS_NOW }, { ...ICONS_OUT }];
+  setIcons({}, {});
+  [paired, pairedAt] = [[], 0];
   for (const t of S.every) {
     if (t.remote) {
       was.gone.push(t);
@@ -5730,6 +5739,7 @@ async function backHome(was) {
   store.set('home-left', false);
   store.set('keeps-told', was.told);
   store.set('home-places', was.places);
+  setIcons(...was.icons);
   await putAll('tracks', [...was.gone, ...S.every.filter((t) => was.marks.has(t.id)).map((t) => Object.assign(t, was.marks.get(t.id)))]);
   await putAll('playlists', S.playlists.filter((p) => was.pushed.has(p.id)).map((p) => Object.assign(p, { pushed: was.pushed.get(p.id) })));
   was.learn?.();
@@ -5779,6 +5789,70 @@ function homeRows() {
 const JOIN_W = words('join', { hereOnNote: ['state'], needsAs: ['login'], said: ['t'], joined: ['d'] });
 const JOIN = createJoin({ NATIVE: DESK, home, W: JOIN_W, connect: connectHome, paint: paintHome,
   ui: { ask: (o) => window.StillUI.ask(o), esc, toast: (...a) => toast(...a), icon } });
+/* An icon of your own for each device (device-icons.js). */
+const ICON_W = words('icons', { pick: ['n'] });
+let paired = [], pairedAt = 0;
+function setIcons(now, out) {
+  for (const [to, from] of [[ICONS_NOW, now], [ICONS_OUT, out]]) { for (const k of Object.keys(to)) delete to[k]; Object.assign(to, from); }
+  store.set('device-icons', ICONS_NOW);
+  store.set('device-icons-out', ICONS_OUT);
+}
+/** The home's icons after a sync. An older home has none to say: what was picked waits for one that does. */
+function takeIcons(theirs, sent = {}) {
+  if (!theirs) return;
+  const out = Object.fromEntries(Object.entries(ICONS_OUT).filter(([k, v]) => sent[k]?.at !== v.at));
+  const next = { ...theirs, ...out }, look = JSON.stringify(ICONS_NOW);
+  setIcons(next, out);
+  if (JSON.stringify(ICONS_NOW) !== look) paintIcons();
+}
+/** Every place that shows a device: the bar, the marks in the lists, the settings. */
+function paintIcons() {
+  paintConnect();
+  for (const use of $$('.away use')) use.setAttribute('href', `#i-${homeIcon()}`);
+  paintHome();
+}
+function pickIcon(key, id) {
+  const v = { icon: id, at: Date.now() };
+  setIcons({ ...ICONS_NOW, [key]: v }, { ...ICONS_OUT, [key]: v });
+  paintIcons();
+  syncHome(); // The other devices show it a moment later.
+}
+/** Who is connected here: asked as the page opens, not at every change on it. */
+async function learnPaired() {
+  if (!home.connected || Date.now() - pairedAt < 15000) return;
+  pairedAt = Date.now();
+  const got = await home.call('/api/devices', { timeout: 8000 }).catch(() => null);
+  if (!got?.devices || JSON.stringify(got.devices) === JSON.stringify(paired)) return;
+  paired = got.devices;
+  paintHome();
+}
+const plainIcon = (d) => (d.what === 'home' ? 'home' : ownGlyph(d.device));
+function iconRows() {
+  if (!home.connected || !C.name) return [];
+  const whats = { home: KEEP.yourHome, this: KEEP.thisComputer };
+  return iconDevices({ home: homeName(), me: meNow(), paired, open: C.devices }).map((d) => setAction(`icon:${d.key}`, d.name,
+    whats[d.what] || ICON_W[d.device.kind ? ownGlyph({ ...d.device, out: null }) : 'other'],
+    () => openIcons(d), { icon: icon(pickedIcon(ICONS_NOW, d.key, hasIcon) || plainIcon(d)) }));
+}
+/** The icons to pick from, in a menu at the end of the device's row. */
+function openIcons(d) {
+  const row = $(`.set-host [data-row="${CSS.escape(`icon:${d.key}`)}"]`), r = row?.getBoundingClientRect();
+  if (!r) return;
+  const now = pickedIcon(ICONS_NOW, d.key, hasIcon);
+  menuReturn = document.activeElement;
+  menu.items = [];
+  const cell = (id) => `<button role="menuitemradio" aria-checked="${id === now}" data-icon="${id}" title="${esc(ICON_W[id])}" aria-label="${esc(ICON_W[id])}">${icon(id)}</button>`;
+  menu.innerHTML = `<div class="icon-pick" role="group" tabindex="-1" aria-label="${esc(ICON_W.pick(d.name))}"><div class="icon-grid">${ICONS.filter(hasIcon).map(cell).join('')}</div><button class="icon-auto" role="menuitemradio" aria-checked="${!now}" data-icon="">${icon(plainIcon(d))}<span>${esc(ICON_W.auto)}</span>${now ? '' : icon('check')}</button></div>`;
+  placeMenu(r.right - 262, r.bottom + 4);
+  const box = menu.querySelector('.icon-pick');
+  (keysLast ? box.querySelector('[aria-checked="true"]') : box).focus({ preventScroll: true });
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-icon]');
+    if (!b) return;
+    closeMenu();
+    if (b.dataset.icon !== now) pickIcon(d.key, b.dataset.icon);
+  });
+}
 /** The home's address, typed. */
 function homeAt() {
   const form = made(`<form class="st-settings-row st-info home-at"><input name="at" placeholder="${esc(SET.homeAtHint)}" aria-label="${esc(SET.homeAtHint)}" autocomplete="off" spellcheck="false"><button class="st-chip" type="submit">${esc(SET.homeAtGo)}</button></form>`);
@@ -6450,9 +6524,8 @@ function artistShelf(rows) {
 const playKey = (play) => (play?.start != null || play?.ids?.length === 1 ? `data-one="${esc(play.ids[play.start || 0])}"` : play?.ctx?.key ? `data-key="${esc(play.ctx.key)}"` : '');
 // Always a real true or false: classList.toggle(name, undefined) flips the class.
 const playsThis = (el) => !!current() && ((!!el.dataset.key && playingFrom() === el.dataset.key) || (!!el.dataset.one && current().id === el.dataset.one));
-// `bare`: the cover says it all (a mix has its name on it), so no words under it. `listed`: its shelf holds
-// the songs once (data-ids), so a page of thousands of songs does not carry the whole list in every tile.
-function tile({ href, play, cov, t, a, round, bare, preview, listed }) {
+// `listed`: its shelf holds the songs once (data-ids), so a page of thousands of songs does not carry the whole list in every tile.
+function tile({ href, play, cov, t, a, round, preview, listed }) {
   const song = (preview || !href) && (play?.start != null || play?.ids?.length === 1) ? play.ids[play.start || 0] : null;
   // A song opens where it comes from, like a row's album link; its button plays. A preview too:
   // a song's tile is never one big play button (December 2026).
@@ -6467,9 +6540,8 @@ function tile({ href, play, cov, t, a, round, bare, preview, listed }) {
     : !href ? `<span class="pb fab" ${playKey(play)} aria-hidden="true">${PP}</span>` : '';
   const tagged = song && isNew(song) ? tag.replace('class="tile', `data-arrive="${esc(song)}" class="tile arrive`) : tag;
   // A song's artists each lead to their page, its title to where it comes from (the tile's own link).
-  const words = bare ? '' : `<span class="t">${esc(t)}</span><span class="a">${song && href ? tileArtists(a) : esc(a)}</span>`;
-  const named = bare ? tagged.replace(/^(a|button) /, `$1 aria-label="${esc(t)}" `) : tagged;
-  return `<${named}><span class="tile-cov">${cov}${song ? likeBtn(song, 'tlike', 'span') : ''}${fab}</span>${words}</${href ? 'a' : 'button'}>`;
+  const words = `<span class="t">${esc(t)}</span><span class="a">${song && href ? tileArtists(a) : esc(a)}</span>`;
+  return `<${tagged}><span class="tile-cov">${cov}${song ? likeBtn(song, 'tlike', 'span') : ''}${fab}</span>${words}</${href ? 'a' : 'button'}>`;
 }
 /** artistLinks for inside a tile: the tile is a link already and links cannot nest, so each
     name is a span that goes to its artist (the click listener under [data-artist-link]; the kit's own
@@ -6568,7 +6640,7 @@ function tilesFound(q, room) {
 const tileRoom = (page) => Math.floor((page - 12 + 4) / (168 + 4));
 /** The page got wider or narrower (the panel opened, the window's edge): search's row is drawn for its new room. */
 const refitTiles = () => { if (!phone() && $('#view .search-tiles') && tileRoom($('#view').clientWidth) !== SEARCH.room) render(); };
-const mixTile = (m) => tile({ href: '#/mix/' + m.id, play: mixPlay(m), cov: mixCover(m, 'md'), t: titleCase(m.name), bare: true });
+const mixTile = (m) => tile({ href: '#/mix/' + m.id, play: mixPlay(m), cov: mixCover(m, 'md'), t: titleCase(m.name), a: T.songsCount(m.tracks.length) });
 /** One of Home's rows. In Base its name leads to all of it (`key`: its page, home/<key>), where it is the whole page. */
 function homeShelf(title, tiles, row, key, under = '', ids = null) {
   if (!tiles.length) return '';
@@ -8315,7 +8387,16 @@ function stopClock() { CLOCK.gen++; clearInterval(CLOCK.timer); }
 const ME_IS = { kind: null, out: null };
 const myKind = () => ME_IS.kind || (/iPad|Tablet/i.test(navigator.userAgent) ? 'tablet' : /Mobi|Android/i.test(navigator.userAgent) ? 'phone' : 'computer');
 /** A device's glyph that is in this app's icons (the shared set may not have them all yet). */
-const glyphOf = (d) => deviceIcon(d, (id) => !!document.getElementById('i-' + id));
+const hasIcon = (id) => !!document.getElementById('i-' + id);
+const ownGlyph = (d) => deviceIcon(d, hasIcon);
+/* The icon picked for a device (device-icons.js; Settings, Your devices) wins over the one it would get. ICONS_NOW
+   is the home's word, ICONS_OUT what was picked here and the home has not shown yet. */
+const ICONS_NOW = store.get('device-icons', {});
+const ICONS_OUT = store.get('device-icons-out', {});
+const iconFor = (name) => pickedIcon(ICONS_NOW, iconKey(name), hasIcon);
+const homeIcon = () => pickedIcon(ICONS_NOW, HOME_KEY, hasIcon) || 'home';
+const glyphOf = (d) => iconFor(d.id === ME ? C.name : d.name) || ownGlyph(d);
+const meNow = () => ({ id: ME, name: C.name, kind: myKind(), out: ME_IS.out });
 async function learnDevice() {
   const info = await DESK?.deviceInfo?.().catch(() => null);
   if (!info) return;
@@ -8986,7 +9067,7 @@ function deviceMenu(btn) {
   };
   openMenu(r.right - 240, r.top - 8, [
     { head: T.playOn },
-    { label: T.thisComputer, icon: glyphOf({ id: ME, kind: myKind(), out: ME_IS.out }), on: on === ME, run: pick({ id: ME }) },
+    { label: T.thisComputer, icon: glyphOf(meNow()), on: on === ME, run: pick({ id: ME }) },
     ...others.map((d) => ({ label: d.name, icon: glyphOf(d), on: on === d.id, run: pick(d) })),
     ...(others.length ? [] : [{ note: T.onlyHere }]),
   ], { up: true });
@@ -9012,7 +9093,7 @@ function openLive() {
     takeSession(r.session, patch);
     if (r.refetch) refetchSession();
   });
-  es.addEventListener('devices', (e) => { C.devices = data(e).devices; follow(); });
+  es.addEventListener('devices', (e) => { C.devices = data(e).devices; follow(); paintHome(); });
   // The library changed on another device (a like, a playlist): fetch it now instead of at the next check.
   es.addEventListener('library', (e) => newerAtHome(data(e).rev));
   // Another device learned something (a play, a skip, an artist looked at): one profile, fetched now.
@@ -9293,6 +9374,13 @@ menu.addEventListener('keydown', (e) => {
   if (menu.querySelector('form')) { if (e.key === 'Escape') { e.preventDefault(); closeMenu(); } return; }
   if (menu.querySelector('.places') && e.key === 'Escape') { e.preventDefault(); closeMenu(); return; }
   const bs = $$('button', menu);
+  // The icons to pick from stand in rows of six: up and down go a row on, left and right one icon.
+  const cell = menu.querySelector('.icon-grid') && /^Arrow/.test(e.key) && bs.indexOf(document.activeElement);
+  if (cell !== null && cell !== false) {
+    e.preventDefault();
+    const last = bs.length - 1, to = cell < 0 ? 0 : cell + { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cell === last ? 1 : 6, ArrowUp: -6 }[e.key];
+    return bs[to > last ? (cell === last ? 0 : last) : to < 0 ? last : to].focus();
+  }
   if (!bs.length) { if (e.key === 'Tab') { e.preventDefault(); closeMenu(); } return; }
   const i = bs.indexOf(document.activeElement);
   const go = (k) => { e.preventDefault(); bs[(k + bs.length) % bs.length].focus(); };

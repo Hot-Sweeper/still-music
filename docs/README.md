@@ -14,3 +14,4 @@
 - Why it picks that way: [what a listen can tell](listening-signals.md), [the psychology of it](listening-psychology.md), [how to check it](listening-evaluation.md)
 - Still Connect: [the clock](connect-clock.md), [moving music](connect-handoff.md), [choosing where it plays](connect-routing.md), [a new selection](connect-load.md), [the queue](connect-queue.md), [volume](connect-volume.md), [Android's output switcher](android-output.md)
 - [Where each song is](song-places.md)
+- [Icons of your own for devices](device-icons.md)

@@ -1,0 +1,36 @@
+{
+  "version": "0.9.30",
+  "date": "2026-12-26",
+  "en": {
+    "summary": "Give your home and every device an icon of its own.",
+    "new": [
+      {
+        "title": "Icons for your devices",
+        "line": "Settings, Your devices: pick one for your home, your phone or your computer. It shows everywhere that device does, and on all your devices."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Mixes show their songs",
+        "line": "Your sound mixes on the computer wear the covers of four of their songs, with the name underneath."
+      }
+    ],
+    "removed": []
+  },
+  "de": {
+    "summary": "Gib deinem Zuhause und jedem Gerät ein eigenes Symbol.",
+    "new": [
+      {
+        "title": "Symbole für deine Geräte",
+        "line": "Einstellungen, Deine Geräte: such eins für dein Zuhause, dein Handy oder deinen Computer aus. Es steht überall, wo das Gerät steht, und auf allen deinen Geräten."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Mixe zeigen ihre Songs",
+        "line": "Deine Sound-Mixe am Computer tragen die Cover von vier ihrer Songs, der Name steht darunter."
+      }
+    ],
+    "removed": []
+  }
+}

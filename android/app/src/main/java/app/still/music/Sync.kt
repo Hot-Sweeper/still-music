@@ -58,6 +58,7 @@ object Sync {
         name = p.getString("home-name", "") ?: ""
         token = HomeToken.read(p, "home-token")
         syncedAt = p.getLong("home-at", 0)
+        DeviceIcons.init(context)
         // 0.2 kept its home in the page; the mirror kept a copy of it: carry it over, no new pairing.
         if (token == null && !p.getBoolean("home-left", false)) {
             val m = context.getSharedPreferences("mirror", Context.MODE_PRIVATE)
@@ -282,6 +283,7 @@ object Sync {
         if (was != null) StillMusicApp.io { runCatching { Home.request(was.first, "/api/pair", was.second, "DELETE", timeout = 5000, read = 5000, quiet = true) } }
         prefs?.edit()?.also { HomeToken.write(it, "home-token", null) }?.remove("home-base")?.putLong("home-rev", 0)?.putBoolean("home-left", true)?.apply()
         SharedProfile.clear(withdraw = false)
+        DeviceIcons.clear()
         token = null; base = null; problem = null
         Connect.homeChanged()
         Mirror.configure(on = false)
@@ -317,8 +319,9 @@ object Sync {
         val edits = lib.detailLog()
         // Shuffle memory (ShuffleMemory.kt): what played, rounds begun, goosebumps moments, only what home has not had.
         val memory = ShuffleMemory.outgoing()
+        val icons = DeviceIcons.outgoing()
         StillMusicApp.io {
-            val result = runCatching { exchange(b, t, likeLog, archiveLog, adjustLog, edits, lists, dead, deadSongs, memory) }
+            val result = runCatching { exchange(b, t, likeLog, archiveLog, adjustLog, edits, lists, dead, deadSongs, memory, icons) }
             main.post {
                 exchanging = false
                 if (b == base && t == token) {
@@ -333,10 +336,10 @@ object Sync {
                          val sentLists: Map<String, Long> = emptyMap(), val sentDead: Map<String, Long> = emptyMap(),
                          val goneSongs: Set<String> = emptySet(), val waiting: Boolean = false,
                          val sentAdjust: JSONObject = JSONObject(), val adjustKept: Boolean = false, val edits: JSONObject = JSONObject(),
-                         val sentMemory: ShuffleMem? = null)
+                         val sentMemory: ShuffleMem? = null, val sentIcons: JSONObject? = null)
 
     /** The network half, off the main thread. */
-    private fun exchange(b: String, t: String, likeLog: JSONObject, archiveLog: JSONObject, adjustLog: JSONObject, edits: JSONObject, lists: List<Playlist>, dead: JSONObject, deadSongs: JSONObject, memory: ShuffleMem? = null): Pulled {
+    private fun exchange(b: String, t: String, likeLog: JSONObject, archiveLog: JSONObject, adjustLog: JSONObject, edits: JSONObject, lists: List<Playlist>, dead: JSONObject, deadSongs: JSONObject, memory: ShuffleMem? = null, icons: JSONObject? = null): Pulled {
         val body = JSONObject()
         val pl = JSONArray()
         for (p in lists) pl.put(forHome(p))
@@ -353,7 +356,8 @@ object Sync {
         for (id in edits.keys()) tracks.put(JSONObject(edits.getJSONObject(id).toString()).put("id", id))
         body.put("playlists", pl).put("likes", likeLog).put("archived", archiveLog).put("tracks", tracks)
         if (memory != null) changes(body, memory)
-        val said = if (memory != null || pl.length() > 0 || likeLog.length() > 0 || archiveLog.length() > 0 || tracks.length() > 0) Home.request(b, "/api/changes", t, "POST", body) else null
+        if (icons != null) body.put("icons", icons)
+        val said = if (memory != null || icons != null || pl.length() > 0 || likeLog.length() > 0 || archiveLog.length() > 0 || tracks.length() > 0) Home.request(b, "/api/changes", t, "POST", body) else null
 
         // Songs deleted here go at home once the undo has had its time.
         val gone = mutableSetOf<String>()
@@ -364,7 +368,7 @@ object Sync {
         }
         val lib = Home.request(b, "/api/library?since=${rev()}", t) as JSONObject
         return Pulled(lib, likeLog, archiveLog, lists.associate { it.id to it.version }, sentDead, gone, waiting, adjustLog, SongSound.kept(said), edits,
-            memory.takeIf { said != null })
+            memory.takeIf { said != null }, icons)
     }
 
     /** The shuffle memory's part of POST /api/changes: `played` and `rounds` (id or list to ms), `hits` (moment to { on, at }). */
@@ -461,6 +465,7 @@ object Sync {
         // Older homes accept the POST but ignore the memory. Keep those changes for the upgrade.
         if (j.has("played") && j.has("rounds") && j.has("hits")) p.sentMemory?.let(ShuffleMemory::sent)
         ShuffleMemory.merge(j)
+        DeviceIcons.take(j.optJSONObject("icons"), p.sentIcons)
         val removed = j.optJSONArray("removed")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }.orEmpty()
         val tracks = LinkedHashMap<String, Track>()
         for (t in lib.now.tracks) if (t.id !in removed) tracks[t.id] = t

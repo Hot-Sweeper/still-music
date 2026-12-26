@@ -1,7 +1,7 @@
 {
  "id": "still-music",
  "name": "Still Music",
- "version": "0.9.29",
+ "version": "0.9.30",
  "forms": [
   "desktop",
   "phone"
@@ -21,6 +21,34 @@
   "android": {
    "prefix": "android.",
    "shared": [
+    "icons.title",
+    "icons.pick",
+    "icons.auto",
+    "icons.other",
+    "icons.home",
+    "icons.house",
+    "icons.village",
+    "icons.castle",
+    "icons.storage",
+    "icons.computer",
+    "icons.desktop",
+    "icons.laptop",
+    "icons.tablet",
+    "icons.phone",
+    "icons.watch",
+    "icons.tv",
+    "icons.speaker",
+    "icons.speaker-bluetooth",
+    "icons.headphones",
+    "icons.radio",
+    "icons.car",
+    "icons.bike",
+    "icons.train",
+    "icons.cafe",
+    "icons.mountain",
+    "icons.star",
+    "icons.heart",
+    "icons.gem",
     "light.minimal",
     "page.arrange",
     "page.fixed",
@@ -185,6 +213,9 @@
     "t.about"
    ],
    "same": [
+    "Computer",
+    "Laptop",
+    "Tablet",
     "Position",
     "Mix",
     "Autoplay",

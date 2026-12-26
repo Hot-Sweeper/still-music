@@ -23,13 +23,14 @@ test('only a song that streams from home is marked; kept, missing and previews a
 test('50 rows of which most stream: one mark each, nothing on the kept ones', () => {
   const rows = [...Array.from({ length: 45 }, (_, i) => away(i)), ...Array.from({ length: 5 }, (_, i) => ({ ...copy, id: `copy-${i}aaaa` }))];
   assert.equal(rows.filter(SP.streams).length, 45);
-  // The mark is the faint, small home glyph from the kit; app.css keeps it 13 px in the faint text tone.
+  // The mark is the home's own icon (device-icons.js), else the kit's home glyph, faint and small; app.css keeps it 13 px in the faint text tone.
   const css = fs.readFileSync(new URL('../../app/app.css', import.meta.url), 'utf8');
   assert.match(css, /\.tr \.away, \.p-meta \.away \{[^}]*color: var\(--faint\)/);
   assert.match(css, /\.tr \.away \.ic, \.p-meta \.away \.ic \{ width: 13px; height: 13px;/);
   const app = fs.readFileSync(new URL('../../app/app.js', import.meta.url), 'utf8');
   assert.match(app, /const away = t && SP\.streams\(t\) \? awayMark\(\) : '';/);
-  assert.match(app, /role="img" title="\$\{w\}" aria-label="\$\{w\}">\$\{icon\('home'\)\}/);
+  assert.match(app, /role="img" title="\$\{w\}" aria-label="\$\{w\}">\$\{icon\(homeIcon\(\)\)\}/);
+  assert.match(app, /const homeIcon = \(\) => pickedIcon\(ICONS_NOW, HOME_KEY, hasIcon\) \|\| 'home';/);
 });
 
 test('the menus: Keep while it streams, Remove for copies made here, never for his own files', () => {

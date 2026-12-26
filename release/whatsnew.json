@@ -1,81 +1,33 @@
 {
-  "version": "0.9.29",
+  "version": "0.9.30",
   "date": "2026-12-26",
-  "summary": "Switching from Spotify takes one link, connecting your phone one code.",
+  "summary": "Give your home and every device an icon of its own.",
   "de": {
-    "summary": "Der Wechsel von Spotify braucht einen Link, dein Handy zu verbinden einen Code.",
+    "summary": "Gib deinem Zuhause und jedem Gerät ein eigenes Symbol.",
     "new": [
       {
-        "title": "Hol deine Musik rüber",
-        "line": "Füg deinen Spotify-Profillink ein, sieh alle deine Playlists mit ihren Covern und such dir aus, welche du willst. Ohne Anmeldung."
-      },
-      {
-        "title": "Auch deine Lieblingssongs",
-        "line": "Markier und kopier sie in Spotify am Computer und füg sie hier ein. Mit jeder privaten Playlist geht das genauso."
-      },
-      {
-        "title": "Dein Handy, mit der Kamera",
-        "line": "Einstellungen, Handy verbinden zeigt einen Code. Scannen, und die App ist da und verbunden."
-      },
-      {
-        "title": "Dieser Computer als Zuhause",
-        "line": "Kein anderes Gerät nötig: ein Schalter, und dein Handy bekommt Songs, Likes und Playlists von diesem Computer."
-      },
-      {
-        "title": "Ein Zuhause, das immer an ist",
-        "line": "Ein Befehl richtet es auf einem Rechner mit Debian, Ubuntu oder Proxmox ein."
+        "title": "Symbole für deine Geräte",
+        "line": "Einstellungen, Deine Geräte: such eins für dein Zuhause, dein Handy oder deinen Computer aus. Es steht überall, wo das Gerät steht, und auf allen deinen Geräten."
       }
     ],
     "changed": [
       {
-        "title": "Geht auch ohne Zuhause",
-        "line": "Playlists von einem Link kommen jetzt auch auf ein Gerät, das allein läuft, samt Cover."
-      },
-      {
-        "title": "Zuhause auf Windows",
-        "line": "Gleiche Lautstärke und Überblenden gehen ohne Zusatzprogramme, ganze Ordner lassen sich reinziehen, und iTunes-Songs behalten Namen und Cover."
-      },
-      {
-        "title": "Die Ecke gehört dir",
-        "line": "Die Fensterknöpfe bleiben, auch wenn der Zeiger ganz in der Ecke ist."
+        "title": "Mixe zeigen ihre Songs",
+        "line": "Deine Sound-Mixe am Computer tragen die Cover von vier ihrer Songs, der Name steht darunter."
       }
     ],
     "removed": []
   },
   "new": [
     {
-      "title": "Bring your music over",
-      "line": "Paste your Spotify profile link, see all your playlists with their covers, and pick the ones you want. No sign-in."
-    },
-    {
-      "title": "Your liked songs too",
-      "line": "Select and copy them in Spotify on a computer, then paste them here. Any private playlist works the same way."
-    },
-    {
-      "title": "Your phone, by its camera",
-      "line": "Settings, Connect your phone shows a code. Scan it and the app is there and connected."
-    },
-    {
-      "title": "This computer as your home",
-      "line": "No other machine needed: one switch, and your phone gets the songs, likes and playlists from this computer."
-    },
-    {
-      "title": "A home that is always on",
-      "line": "One command sets it up on a Debian, Ubuntu or Proxmox machine."
+      "title": "Icons for your devices",
+      "line": "Settings, Your devices: pick one for your home, your phone or your computer. It shows everywhere that device does, and on all your devices."
     }
   ],
   "changed": [
     {
-      "title": "Works without a home",
-      "line": "Playlists from a link now come over on a device of its own as well, covers included."
-    },
-    {
-      "title": "At home on Windows",
-      "line": "Even loudness and crossfades work without extra programs, whole folders can be dropped in, and iTunes songs keep their names and covers."
-    },
-    {
-      "title": "The corner stays yours",
-      "line": "The window buttons stay when the pointer is in the very corner."
+      "title": "Mixes show their songs",
+      "line": "Your sound mixes on the computer wear the covers of four of their songs, with the name underneath."
     }
   ],
   "removed": []

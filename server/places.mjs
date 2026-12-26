@@ -45,9 +45,17 @@ export function placesOf(devices, token, asked) {
   for (const [tok, d] of Object.entries(devices || {})) {
     if (!d || !Array.isArray(d.keeps)) continue;
     const set = new Set(d.keeps);
-    out.push({ name: d.device || 'device', kind: d.kind || null, me: tok === token, seen: d.seen || d.keepsAt || d.at || null, told: d.keepsAt || null, keeps: want.filter((id) => set.has(id)) });
+    out.push({ name: d.name || d.device || 'device', kind: d.kind || null, me: tok === token, seen: d.seen || d.keepsAt || d.at || null, told: d.keepsAt || null, keeps: want.filter((id) => set.has(id)) });
   }
   return out.sort((a, b) => (b.seen || 0) - (a.seen || 0));
+}
+
+/** What a device calls itself and is, as its live line says it. True when that is news. */
+export function nameNow(dev, name, kind) {
+  const n = String(name || '').trim().slice(0, 60), was = [dev.name, dev.kind].join('|');
+  if (n) dev.name = n;
+  if (KINDS.has(kind)) dev.kind = kind;
+  return [dev.name, dev.kind].join('|') !== was;
 }
 
 /** When a device was last heard from: kept in memory at once, written at most once an hour. */

@@ -122,6 +122,7 @@ fun SettingsScreen(page: SettingsPage? = null) {
                     // Music's own home (the library) first, then the kit's devices (packs and settings), as on the
                     // computer. The kit's Home row stays out: one thing is called Home here (DESIGN.md, Words).
                     item(key = "home") { HomeGroup() }
+                    if (Sync.connected) item(key = "icons") { DeviceIconsGroup() }
                     item(key = "devices") {
                         DevicesGroup(app.still.music.LocalPhoneSync.current, app.still.music.Toasts.queue, LocalPacks.current,
                             home = false, title = stringResource(R.string.your_devices))

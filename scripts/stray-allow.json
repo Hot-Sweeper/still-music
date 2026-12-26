@@ -1,7 +1,7 @@
 {
   "$comment": "Colours and curves typed before the kit had a token for them. app/art draws the generated covers from palettes, so its colours are computed, not chosen. These counts may only go down (scripts/still/check.mjs, Stray values).",
   "files": {
-    "app/app.css": 95,
+    "app/app.css": 92,
     "app/app.js": 6,
     "app/art/index.js": 5,
     "app/art/kit.js": 8,
