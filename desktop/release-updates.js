@@ -17,7 +17,7 @@ const NOTES = 3;
 
 /** What's new as at most three short plain lines, from a release's text (Markdown or GitHub's HTML). */
 function linesOf(text) {
-  return String(text || '').replace(/<[^>]+>/g, '\n').split('\n')
+  return String(text || '').replace(/<\/?(?:strong|b|em|i|code|a|span)\b[^>]*>/gi, '').replace(/<[^>]+>/g, '\n').split('\n')
     .map((l) => l.replace(/\*\*|`/g, '').replace(/^[\s#>*-]+/, '').trim()).filter(Boolean)
     .slice(0, NOTES)
     .map((l) => (l.length > 120 ? `${l.slice(0, 119).trimEnd()}…` : l));

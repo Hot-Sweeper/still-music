@@ -74,4 +74,6 @@ test('by itself it looks every six hours, and never while switched off', async (
 
 test("notes are plain short lines", () => {
   assert.deepEqual(linesOf('## New\n- **One** thing\n\n* Two'), ['New', 'One thing', 'Two']);
+  // GitHub's HTML: a bold title stays with its words.
+  assert.deepEqual(linesOf('<ul>\n<li><strong>One</strong>: thing</li>\n<li>Two</li>\n</ul>'), ['One: thing', 'Two']);
 });
