@@ -10,6 +10,7 @@
 //   GET  /api/hello                 name, song count (no token)
 //   POST /api/pair                  a token for this device
 //   DELETE /api/pair                forget this device's token (Disconnect)
+//   GET  /api/devices               the devices connected here, by name (the computer watches it while its code is scanned)
 //   GET  /api/library?since=rev     what changed since rev
 //   POST /api/discover             find releases and suggestions through enabled sources
 //   POST /api/recommend            rank library embeddings with a paired device’s temporary votes
@@ -27,6 +28,8 @@
 //   GET  /api/models/<repo>/<file>  a listening model file for phones that hear songs themselves, with Range
 //   POST /api/scan                 look for new files in the music folder
 //   POST /api/import { url }        import a public Spotify or Apple Music playlist, album or song
+//                                   (also { songs, name, like }: copied Spotify songs; get: false leaves them missing)
+//   POST /api/import/look { text }  what a pasted text offers: a profile's playlists, links, copied songs
 //   GET  /api/import                every import and how far it is (saved, skipped songs)
 //   POST /api/import/:id/retry      try its skipped and failed songs again
 //   POST /api/import/:id/first      get this import's songs (or a playlist's, by its id) before all others
@@ -76,6 +79,7 @@ import { cleanAdjust, newerAdjust } from '../app/adjust.js';
 import { mergeMemory } from '../app/shuffle.js';
 import { oldFolder, ownFolder } from '../desktop/listening-files.js';
 import { createImports } from './imports.mjs';
+import { lookAt } from './links.mjs';
 import { createPlugins } from './plugins.mjs';
 import { supportsAccount } from '../app/plugin-capabilities.js';
 import { createSources } from './sources.mjs';
@@ -104,6 +108,8 @@ if (process.env.STILL_MUSIC_HOSTS) conf.hosts = process.env.STILL_MUSIC_HOSTS.sp
 // The listening files where the desktop keeps them (desktop/listening-files.js), when it runs on this machine
 // too. The home only reads them, it never downloads any.
 conf.models = process.env.STILL_MUSIC_MODELS || conf.models || (fs.existsSync(oldFolder()) ? oldFolder() : ownFolder());
+// Started by the desktop app, as this computer's own home: it ends with the app.
+const HOSTED = process.env.STILL_MUSIC_HOSTED === '1' && !!process.send;
 const UPLOADS = 'Still Music';
 const TRASH = '.Still Music trash'; // deleted songs; a dot folder, so scans skip it
 const AUDIO = /\.(mp3|flac|wav|m4a|aac|alac|ogg|oga|opus|aiff?|wma)$/i;
@@ -221,6 +227,8 @@ async function ownerLogin() {
   return conf.owner;
 }
 await ownerLogin();
+let ownerAsked = 0;
+const lateOwner = async () => { if (Date.now() - ownerAsked > 5000) { ownerAsked = Date.now(); await ownerLogin(); } };
 
 const loopback = (a = '') => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
 /**
@@ -460,6 +468,8 @@ async function downloadPage(req, res) {
   const html = (await fsp.readFile(path.join(HERE, 'download.html'), 'utf8'))
     .replaceAll('{{NAME}}', esc(conf.name))
     .replaceAll('{{HOST}}', esc((req.headers.host || conf.name).replace(/:\d+$/, '')))
+    // Opens the app on this phone and names this home; the app asks before it connects.
+    .replaceAll('{{JOIN}}', esc(`stillmusic://join?home=${encodeURIComponent(`https://${req.headers.host || ''}`)}`))
     .replaceAll('{{VERSION}}', note ? esc(`Version ${note.versionName} · ${(note.size / 1048576).toFixed(1)} MB`) : 'The newest release, from GitHub')
     // What's new, when the build's note has it (three lines at most, release.mjs).
     .replaceAll('{{NOTES}}', releaseNotes(note).map((l) => `<li>${esc(l)}</li>`).join(''));
@@ -563,9 +573,11 @@ async function fetchPlaylistCover(url, id) {
 async function handle(req, res) {
   const url = new URL(req.url, 'http://home');
   const p = url.pathname;
+  // Signed in to Tailscale only after the home began (a computer that has just started): the owner is known from now on.
+  if (!conf.owner && req.headers['tailscale-user-login']) await lateOwner();
   const me = who(req);
   // Token-gated answers can be read by the app from anywhere (file://, capacitor).
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-still-meta', 'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-still-meta, x-still-twin', 'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS' };
   if (!hostOk(req.headers.host)) return send(res, 403, 'This library belongs to someone else.');
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   if (!me) return send(res, 403, 'This library belongs to someone else.');
@@ -620,6 +632,8 @@ async function handle(req, res) {
     console.log(`unpaired ${dev.device} (${me.login})`);
     return send(res, 200, { ok: true }, cors);
   }
+
+  if (p === '/api/devices') return send(res, 200, { devices: Object.entries(devices).map(([k, d]) => ({ device: d.device, at: d.at, you: k === token })) }, cors);
 
   if (p === '/api/discover' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
@@ -783,14 +797,24 @@ async function handle(req, res) {
         && /^[\w.~-]{1,80}$/.test(String(meta[meta.prefix] || '')) ? meta.prefix : null;
       const had = prefix && findKept({ prefix, id: String(meta[prefix]) });
       if (had) { req.resume(); return send(res, 200, { id: had.id, have: true }, cors); }
+      // The same file is here already under another id (scanned from the music folder): an app that says so takes that one.
+      const about = { size: +req.headers['content-length'], title: meta.title, artist: meta.artist, file: String(meta.file || '') };
+      const twin = req.headers['x-still-twin'] && Object.values(lib.tracks).find((x) => sameSong(x, about));
+      if (twin && !(await missing(abs(twin)))) { req.resume(); return send(res, 200, { id: twin.id, have: true }, cors); }
       const name = safe(meta.file || `${meta.title || id}.${(meta.format || 'mp3').toLowerCase()}`);
       const dir = path.join(conf.music, UPLOADS, safe(meta.artist || 'Unknown artist'));
       await fsp.mkdir(dir, { recursive: true });
       const file = await takeName(dir, name);
       try {
         const tmp = `${file}.part`;
-        const w = fs.createWriteStream(tmp);
-        try {
+        // The app on this same computer (desktop/home-host.js) names its file: a second name for it takes no
+        // room, and neither place loses the song when the other lets go of it. Another drive: it comes as bytes.
+        const here = HOSTED && me.local && Buffer.from(String(req.headers['x-still-file'] || ''), 'base64').toString();
+        const linked = !!here && path.isAbsolute(here) && AUDIO.test(here)
+          && await fsp.link(here, file).then(() => true, () => false);
+        if (linked) req.resume();
+        const w = linked ? null : fs.createWriteStream(tmp);
+        if (w) try {
           await new Promise((ok, fail) => {
             req.pipe(w);
             w.on('close', ok);
@@ -921,10 +945,19 @@ async function handle(req, res) {
   }
 
   // Import from a link: the playlist is there at once, its songs arrive in the background.
-  if (p === '/api/import' && req.method === 'POST') {
-    const { url: link } = JSON.parse((await readBody(req, 16 * 1024)).toString() || '{}');
+  // What a pasted text offers (a profile's playlists, links, a pile of copied songs), before anything is brought over.
+  if (p === '/api/import/look' && req.method === 'POST') {
     try {
-      const job = await imports.start(String(link || ''));
+      const { text } = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString() || '{}');
+      return send(res, 200, await lookAt(text), cors);
+    } catch (err) {
+      return send(res, err.code ? 422 : 502, { error: err.message, code: err.code || 'away' }, cors);
+    }
+  }
+  if (p === '/api/import' && req.method === 'POST') {
+    const { url: link, songs, name, like, get } = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString() || '{}');
+    try {
+      const job = await imports.start(String(link || ''), { songs: Array.isArray(songs) ? songs.map(String) : undefined, name, like: !!like, get: get !== false });
       const pl = job.playlistId && lib.playlists[job.playlistId];
       return send(res, 202, { job: imports.summary(job), playlist: pl ? (({ rev, ...x }) => x)(pl) : null, rev: lib.rev }, cors);
     } catch (err) {
@@ -968,8 +1001,13 @@ const server = http.createServer({ maxHeaderSize: 64 * 1024 }, (req, res) => han
 // (a song received in the last 400 ms was otherwise found again by the next scan, without its details).
 const flushDevices = () => { if (devTimer) { clearTimeout(devTimer); return writeDevices().catch(() => {}); } };
 const flushLibrary = () => { if (saveTimer) return saveNow(); };
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { Promise.all([plugins.close(), flushDevices(), flushLibrary(), imports.flush(), connect.flush()]).then(allWritten).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); });
+const leave = () => { Promise.all([plugins.close(), flushDevices(), flushLibrary(), imports.flush(), connect.flush()]).then(allWritten).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); };
+// SIGHUP: its window was closed (Windows says it that way too), SIGBREAK: Ctrl+Break there.
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', ...(process.platform === 'win32' ? ['SIGBREAK'] : [])]) process.on(sig, leave);
+if (HOSTED) { process.on('message', (m) => { if (m === 'leave') leave(); }); process.on('disconnect', leave); }
+server.on('error', (err) => { console.error(`The home does not start: ${err.code === 'EADDRINUSE' ? `port ${conf.port} is taken` : err.message}`); process.exit(1); });
 server.listen(conf.port, '127.0.0.1', () => {
+  if (HOSTED) process.send({ up: conf.port });
   console.log(`Still Music home "${conf.name}" on 127.0.0.1:${conf.port}`);
   console.log(`  music: ${conf.music}`);
   console.log(`  owner: ${conf.owner || '(no Tailscale: this machine only)'}`);

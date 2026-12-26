@@ -100,6 +100,8 @@ sealed class Route(val key: String) {
     data object Artists : Route("artists")
     data object Wanted : Route("wanted")
     data object Archived : Route("archived")
+    /** Bring your music over (BringPage.kt): lists from a link, to pick from. */
+    data object Bring : Route("bring")
     data class Playlist(val id: String) : Route("playlist:$id")
     data class Album(val albumKey: String, val seed: Track? = null, val web: app.still.music.WebSong? = null,
                      val release: Release? = null) : Route((release?.id ?: web?.releaseId)?.let { "release:$it" } ?: "album:$albumKey")
@@ -195,8 +197,10 @@ class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val li
     /** Play on: the sheet that moves the music between devices (Still Connect). */
     var devices by mutableStateOf(false)
     internal val imports = LinkImports(this)
+    internal val join = Join(this)
+    internal val bring = Bring(this)
     var creatingPlaylist by mutableStateOf(false)
-    /** The Library's + : new playlist, import from a link, or songs from this phone. */
+    /** The Library's + : new playlist, music from elsewhere, or songs from this phone. */
     var adding by mutableStateOf(false)
     /** Opens the system's file picker for songs (PhoneSongsHost); null until it is there. */
     internal var pickSongs: (() -> Unit)? = null
@@ -387,7 +391,6 @@ class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val li
         glideSearch(0f, velocity) {
             if (s.lastOrNull() == Route.Find) s.removeAt(s.lastIndex)
             query = ""
-            imports.asking = false
         }
     }
 
@@ -453,7 +456,6 @@ class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val li
             stacks.values.forEach { s -> val at = s.indexOf(Route.Find); if (at >= 0) while (s.size > at) s.removeAt(s.lastIndex) }
             scope.launch { searchK.snapTo(0f) }
             query = ""
-            imports.asking = false
         } else if (i < 0) {
             stacks.values.forEach { s -> val at = s.indexOf(Route.Find); if (at >= 0) while (s.size > at) s.removeAt(s.lastIndex) }
             query = ""
@@ -621,6 +623,7 @@ private fun Root(ui: Ui) {
                     CompositionLocalProvider(app.still.kit.LocalSheetLayer provides null) {
                         SongMenuHost(ui)
                         LinkSheet(ui.imports)
+                        JoinSheet(ui.join)
                     }
                 }
             }
@@ -764,6 +767,7 @@ private fun Screen(r: Route) = androidx.compose.runtime.CompositionLocalProvider
         Route.Artists -> ArtistsScreen()
         Route.Wanted -> WantedScreen()
         Route.Archived -> ArchivedScreen()
+        Route.Bring -> BringScreen()
         is Route.Playlist -> PlaylistScreen(r.id)
         is Route.Album -> AlbumScreen(r.albumKey, r.seed, r.web, r.release)
         is Route.Artist -> ArtistScreen(r.name, r.sourceId)

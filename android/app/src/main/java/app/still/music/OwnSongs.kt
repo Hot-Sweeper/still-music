@@ -295,6 +295,7 @@ object OwnSongs {
             c.doOutput = true
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("X-Still-Meta", Base64.encodeToString(meta.toString().toByteArray(), Base64.NO_WRAP))
+            c.setRequestProperty("X-Still-Twin", "1") // the same file there under another id: that id comes back (merged)
             c.setRequestProperty("Content-Type", "application/octet-stream")
             c.setFixedLengthStreamingMode(f.length())
             f.inputStream().use { i -> c.outputStream.use { o -> i.copyTo(o, 128 * 1024) } }

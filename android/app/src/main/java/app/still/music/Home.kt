@@ -78,6 +78,26 @@ object Home {
         }
     }.getOrNull()
 
+    private val JOIN = Regex("""https://((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+ts\.net)(?::([1-9][0-9]{0,4}))?""")
+
+    /**
+     * The address in a code the computer shows (stillmusic://join?home=), or null. Any page can open such a link, so
+     * only a Tailscale name over https counts, bare: no user, no path, nothing after it.
+     */
+    fun joinAddress(home: String?): String? {
+        val m = JOIN.matchEntire(home?.takeIf { it.length < 300 }?.lowercase(java.util.Locale.ROOT) ?: return null) ?: return null
+        val port = m.groupValues[2].ifEmpty { "443" }.toInt()
+        if (port > 65535) return null
+        return "https://${m.groupValues[1]}" + if (port == 443) "" else ":$port"
+    }
+
+    /** Who answers at [base]: like [hello], but a no says why (HomeError: 403 another login, 0 out of reach). */
+    fun knock(base: String): HomeFound {
+        val j = request(base, "/api/hello", null, timeout = 8000, read = 8000, quiet = true) as? JSONObject
+        if (j?.optString("app") != "still-music-home") throw HomeError(0, "no home there")
+        return HomeFound(base, j.optString("name"), j.optInt("songs"))
+    }
+
     /** An address as typed: "ares", "ares.tail….ts.net", with or without port (app/home.js bases). */
     fun bases(text: String): List<String> {
         val t = text.trim().trimEnd('/')

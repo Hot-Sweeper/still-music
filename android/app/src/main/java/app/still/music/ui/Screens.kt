@@ -379,18 +379,28 @@ private fun Card(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ConnectCard() {
+private fun ConnectCard() = Column {
     val th = LocalStill.current
     val ui = LocalUi.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Card {
+        BasicText(stringResource(R.string.bring_title), style = ThemeType.heading.copy(color = th.c.text, fontSize = 20.sp, lineHeight = 25.sp))
+        Spacer(Modifier.height(8.dp))
+        BasicText(stringResource(R.string.bring_or), style = ThemeType.body.copy(color = th.c.muted, fontSize = 14.5.sp))
+        Spacer(Modifier.height(16.dp))
+        ActionPill(stringResource(R.string.bring_start), { ui.imports.ask(context) }, filled = true, glyph = StillGlyph.Import, wraps = true)
+    }
     Card {
         BasicText(stringResource(R.string.connect_title), style = ThemeType.heading.copy(color = th.c.text, fontSize = 20.sp, lineHeight = 25.sp))
         Spacer(Modifier.height(8.dp))
         BasicText(stringResource(R.string.connect_text), style = ThemeType.body.copy(color = th.c.muted, fontSize = 14.5.sp))
+        Spacer(Modifier.height(8.dp))
+        BasicText(stringResource(R.string.pair_how), style = ThemeType.body.copy(color = th.c.muted, fontSize = 14.5.sp))
         Spacer(Modifier.height(16.dp))
         if (Sync.finding) Row(verticalAlignment = Alignment.CenterVertically) {
             Spinner(th.c.muted, 18.dp); Spacer(Modifier.width(10.dp)); BasicText(stringResource(R.string.connecting), style = ThemeType.small.copy(color = th.c.muted, fontSize = 14.sp))
         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionPill(stringResource(R.string.open_settings), { ui.openSettings() }, filled = true)
+            ActionPill(stringResource(R.string.open_settings), { ui.openSettings() })
             // Without a home the phone is enough on its own: the first songs come from here.
             ActionPill(stringResource(R.string.add_from_phone), { ui.pickSongs?.invoke() })
         }
@@ -463,7 +473,7 @@ fun LibraryScreen() {
             PageTitle(stringResource(R.string.tab_library)) {
                 if (arranging) ActionPill(stringResource(R.string.done), { Arrange.on = false }, height = 40.dp)
                 else {
-                    // One + for everything that adds a playlist: new, or imported from a link.
+                    // One + for everything that adds a playlist: new, or brought over from elsewhere.
                     IconButton(stringResource(R.string.add_playlist), { ui.adding = true }, size = 48.dp) {
                         GlyphIcon(StillGlyph.Plus, th.c.text, 24.dp)
                     }

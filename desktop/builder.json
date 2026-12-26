@@ -9,6 +9,7 @@
   },
   "files": [
     "**/*",
+    "!desktop/installer.nsh",
     "!node_modules/onnxruntime-web/dist/**/*.map",
     "!node_modules/onnxruntime-node/bin/**/*{cuda,tensorrt}*"
   ],
@@ -43,7 +44,8 @@
   },
   "nsis": {
     "oneClick": true,
-    "perMachine": false
+    "perMachine": false,
+    "include": "desktop/installer.nsh"
   },
   "appImage": {
     "executableArgs": []

@@ -248,12 +248,14 @@ object Sync {
         }
     }
 
-    fun connect(h: HomeFound) {
-        problem = null
+    /** Another home connected until now is left only once the new one said yes. [done] hears how it went. */
+    fun connect(h: HomeFound, done: (SyncProblem?) -> Unit = {}) {
+        if (!connected) problem = null
         StillMusicApp.io {
             val r = runCatching { Home.pair(h) }
             main.post {
                 r.onSuccess { t ->
+                    if (connected && base != h.base) leave()
                     keep(h.base, h.name, t, 0)
                     prefs?.edit()?.putBoolean("home-left", false)
                         ?.putString("home-last", JSONArray((listOf(h.base) + remembered().filter { it != h.base }).take(4)).toString())?.apply()
@@ -262,7 +264,12 @@ object Sync {
                     Toasts.show(StillMusicApp.text(R.string.home_joined, h.name))
                     now()
                     StillMusicApp.instance.checkUpdate()
-                }.onFailure { e -> problem = if ((e as? HomeError)?.status == 403) SyncProblem.NotYours else SyncProblem.Away }
+                    done(null)
+                }.onFailure { e ->
+                    val why = if ((e as? HomeError)?.status == 403) SyncProblem.NotYours else SyncProblem.Away
+                    if (!connected) problem = why
+                    done(why)
+                }
             }
         }
     }

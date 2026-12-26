@@ -22,8 +22,8 @@ const run = (cmd, args, cwd, env = {}) => execFileSync(cmd, args, { cwd, stdio: 
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
 // What runs, nothing else: no tests, no packing, no packages of the checkout.
-const skip = /^(app[\\/]dev-media|desktop[\\/](node_modules|test|kde|pack\.mjs|builder\.json|package(-lock)?\.json|still-music\.sh))([\\/]|$)/;
-for (const f of ['app', 'desktop', 'release', 'whatsnew', 'server/safe-file.cjs', 'still-app.json', 'LICENSE', 'LICENSES', 'THIRD-PARTY.md']) {
+const skip = /^(app[\\/]dev-media|server[\\/](test|data|home\.config\.json)|desktop[\\/](node_modules|test|kde|pack\.mjs|builder\.json|package(-lock)?\.json|still-music\.sh))([\\/]|$)/;
+for (const f of ['app', 'desktop', 'release', 'whatsnew', 'server', 'still-app.json', 'LICENSE', 'LICENSES', 'THIRD-PARTY.md']) {
   fs.cpSync(path.join(ROOT, f), path.join(stage, f), { recursive: true, filter: (src) => !skip.test(path.relative(ROOT, src)) });
 }
 const { name, description, author, homepage, license, dependencies } = pkg;

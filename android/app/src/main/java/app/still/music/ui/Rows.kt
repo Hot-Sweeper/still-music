@@ -410,12 +410,14 @@ private fun Modifier.combinedClickableCompat(source: MutableInteractionSource, o
 
 /** A round pill button with a glyph and a word: Play, Shuffle, Get songs. [playing]: a big Play's glyph folds into pause. */
 @Composable
-fun ActionPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false, glyph: StillGlyph? = null, playGlyph: Boolean = false, busy: Boolean = false, height: Dp = 48.dp, big: Boolean = false, playing: Boolean = false, compact: Boolean = false) {
+fun ActionPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false, glyph: StillGlyph? = null, playGlyph: Boolean = false, busy: Boolean = false, height: Dp = 48.dp, big: Boolean = false, playing: Boolean = false, compact: Boolean = false,
+    /** Long words at a large font take a second line instead of running out of the pill. */
+    wraps: Boolean = false) {
     val th = LocalStill.current
     val source = remember { MutableInteractionSource() }
     val fg = if (filled) th.canvas else th.c.text
     Row(
-        modifier.height(height).pressable(source, if (reducedMotion()) 1f else StillTokens.pressScale).clip(pillShape())
+        modifier.then(if (wraps) Modifier.heightIn(min = height) else Modifier.height(height)).pressable(source, if (reducedMotion()) 1f else StillTokens.pressScale).clip(pillShape())
             .background(if (filled) th.c.text else th.c.text.copy(alpha = 0.09f))
             .clickable(source, StillRipple, enabled = !busy, role = Role.Button, onClick = onClick).padding(horizontal = if (compact) 12.dp else 20.dp),
         horizontalArrangement = Arrangement.Center,
@@ -427,7 +429,8 @@ fun ActionPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             glyph != null -> GlyphIcon(glyph, fg, 18.dp)
         }
         if (busy || playGlyph || glyph != null) Spacer(Modifier.width(if (big) 10.dp else 8.dp))
-        BasicText(text, maxLines = 1, style = ThemeType.label.copy(color = fg, fontSize = if (big) 18.sp else if (compact) 14.sp else 15.sp))
+        BasicText(text, if (wraps) Modifier.padding(vertical = 6.dp) else Modifier, maxLines = if (wraps) 3 else 1,
+            style = ThemeType.label.copy(color = fg, fontSize = if (big) 18.sp else if (compact) 14.sp else 15.sp, textAlign = if (wraps) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified))
     }
 }
 

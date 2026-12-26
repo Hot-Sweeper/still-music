@@ -30,7 +30,6 @@ import app.still.music.ImportHome
 import app.still.music.ImportJob
 import app.still.music.MusicLink
 import app.still.music.MusicLink.Kind
-import app.still.music.NavLayout
 import app.still.music.Playlist
 import app.still.music.R
 import app.still.music.StillMusicApp.Companion.text
@@ -49,7 +48,6 @@ internal fun linkHint(input: String) =
 
 internal class LinkImports(private val ui: Ui) {
     var shared by mutableStateOf<MusicLink?>(null)
-    var asking by mutableStateOf(false)
     var busy by mutableStateOf(false)
         private set
     /** The playlist menu must not offer to get the same songs a second time. */
@@ -62,43 +60,58 @@ internal class LinkImports(private val ui: Ui) {
     fun receive(intent: Intent) {
         if (intent.action != Intent.ACTION_SEND || intent.type != "text/plain") return
         val content = intent.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: intent.clipData?.getItemAt(0)?.text
+        if (MusicLink.needsPage(content, Sync.connected)) {
+            uncover()
+            shared = null
+            ui.bring.open(content)
+            return
+        }
         val link = MusicLink.shared(content)
         if (link == null) {
             shared = null
             Toasts.show(text(linkHint(content?.toString().orEmpty())))
             return
         }
-        // A share may arrive while a different sheet or the player is still open.
+        uncover()
+        shared = link
+    }
+
+    /** A share may arrive while a different sheet or the player is still open. */
+    fun uncover() {
         ui.menu = null
         ui.playlistMenu = null
         ui.creatingPlaylist = false
         ui.devices = false
         if (ui.viewer.isOpen) ui.viewer.close()
         if (!ui.playerClosed) ui.closePlayer()
-        shared = link
     }
 
-    /** Only the explicit Library action reads the clipboard. An unrelated clip stays private. */
-    fun ask(context: Context) {
-        val clip = runCatching {
-            context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.text
-        }.getOrNull()
-        ui.query = MusicLink.shared(clip)?.url.orEmpty()
-        asking = true
-        ui.searchFromPill = false
-        ui.searchLift = 0f
-        ui.searchPulled = false
-        if (ui.layout == NavLayout.ThreeTabs) {
-            val stack = ui.stack(Page.Search)
-            while (stack.size > 1) stack.removeAt(stack.lastIndex)
-        }
-        ui.openSearch()
+    /** The first start's card and the + sheet: the page for it, with what the clipboard holds. */
+    fun ask(context: Context) = ui.bring.open(clip(context))
+
+    /** Only an explicit action reads the clipboard. An unrelated clip stays private: only a link is looked at. */
+    fun clip(context: Context): CharSequence? = runCatching {
+        context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.text
+    }.getOrNull()?.takeIf(MusicLink::holdsLink)
+
+    /** Whether [now] is a paste into search that belongs on the page for bringing music over; it is open then. */
+    fun tookPaste(before: String, now: String): Boolean {
+        if (now.length < before.length + 8 || !MusicLink.needsPage(now, Sync.connected)) return false
+        toPage(now)
+        return true
+    }
+
+    fun toPage(text: String) {
+        shared = null
+        ui.query = ""
+        ui.bring.open(text)
     }
 
     fun submit() {
         val link = MusicLink.parse(ui.query)
-        if (link != null) start(link)
-        else if (asking || MusicLink.looksLikeLink(ui.query)) Toasts.show(text(linkHint(ui.query)))
+        if (MusicLink.needsPage(ui.query, Sync.connected)) toPage(ui.query)
+        else if (link != null) start(link)
+        else if (MusicLink.looksLikeLink(ui.query)) Toasts.show(text(linkHint(ui.query)))
     }
 
     fun start(link: MusicLink) {
@@ -124,7 +137,6 @@ internal class LinkImports(private val ui: Ui) {
                     val page = ui.stack().last()
                     if (ui.query.trim() != link.url || (page != Route.Search && page != Route.Find)) return@launch
                     ui.query = ""
-                    asking = false
                     if (playlist == null && ui.searching) ui.closeSearch()
                 }
                 if (playlist == null) Toasts.show(text(R.string.link_song_getting, job.name))
@@ -158,19 +170,23 @@ internal fun ImportCard(imports: LinkImports, link: MusicLink) {
         Kind.Playlist -> R.string.link_playlist to R.string.import_playlist
         Kind.Album -> R.string.link_album to R.string.import_album
         Kind.Song -> R.string.link_song to R.string.import_song
+        Kind.Profile -> R.string.link_profile to R.string.bring_look
     }
+    // Typed rather than pasted (Ui.imports.tookPaste): the button opens the page it belongs on.
+    val page = link.kind == Kind.Profile || (!Sync.connected && link.kind != Kind.Song)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
         BasicText(stringResource(title, link.source), Modifier.semantics { heading() }, style = ThemeType.heading.copy(color = th.c.text))
         Spacer(Modifier.height(8.dp))
         val note = when {
+            page -> R.string.link_page_note
             !Sync.connected -> R.string.link_connect
             link.kind == Kind.Song -> R.string.link_song_note
             else -> R.string.link_note
         }
         BasicText(stringResource(note), style = ThemeType.body.copy(color = th.c.muted))
-        if (Sync.connected) {
+        if (Sync.connected || page) {
             Spacer(Modifier.height(20.dp))
-            ActionPill(stringResource(action), { imports.start(link) }, Modifier.fillMaxWidth(),
+            ActionPill(stringResource(if (page) R.string.bring_look else action), { if (page) imports.toPage(link.url) else imports.start(link) }, Modifier.fillMaxWidth(),
                 filled = true, glyph = StillGlyph.Get, busy = imports.busy)
         }
     }

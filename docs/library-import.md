@@ -1,5 +1,15 @@
 # Bringing the Spotify and Apple Music library over
 
+## Bring your music over (the page for it)
+
+The first start shows it; later it is in the + menu and in Settings, Library. One field takes everything:
+
+- **A Spotify profile link** (profile, ⋯, Copy link to profile) shows every playlist on that profile with its cover and song count. You pick; your own are picked already, ones by other people are not.
+- **Copied songs.** Spotify shows Liked songs and private playlists to nobody but their owner. In Spotify on a computer: open the list, Ctrl+A, Ctrl+C, paste. They become the playlist "Liked on Spotify", and at a home with a music source each one is also liked in Still Music when it arrives.
+- **Playlist, album and song links** from Spotify and Apple Music, one or many.
+
+Nothing is signed in to: Spotify's pages are read as any visitor sees them (`server/links.mjs`: `lookAt`, `readProfile`, `readSongs`, `readLink`). A home does the reading and makes the playlists (`POST /api/import/look`, `POST /api/import`); without a home the desktop app and the phone read by themselves and keep the playlists there. **Get the songs too** is offered when a music source that can save is on; switched off, only the lists come over. Without such a source the songs show under Missing songs until you add the files.
+
 ## Spotify
 
 **Quickest, no developer account:** spotify.com, Account, Privacy settings, "Download your data", tick *Account data*. The mail with the zip arrives within a few days. Inside, `Playlist1.json` (sometimes `Playlist2.json`...) holds every playlist you own or saved, and `YourLibrary.json` holds liked songs and saved albums.

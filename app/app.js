@@ -45,6 +45,8 @@ import { endWith, touched, seekKind, takeBack, logged, trustOf, hitRate, opening
 import { session, searchRun, SESSION_GAP } from './mood.js';
 import { smartShuffle, hitAfter, hitKey, hitOf, mergeMemory, settleMemory } from './shuffle.js';
 import { startPacks, appContract, PACKED, mutedFromPack, rowFromPack } from './packs.js';
+import { createJoin } from './join.js';
+import { createBring, canBring } from './bring.js';
 import { createSlots, songFor, nextFor, coverText } from './slots.js';
 import { actionOf, places, inOrder, HOME, BUTTONS } from './arrange.js';
 import { LANG, langChoice, saveLang, w, words } from './words.js';
@@ -1031,9 +1033,17 @@ function groupCover(tracks, cls, name) {
   if (some.length) return artCover(lookKey(`group:${name}|${some.length}`), () => blendFeatures(`group:${name}`, some, name), cls);
   return `<span class="cover ${cls}">${letter(name)}</span>`;
 }
-// An imported playlist keeps the cover it had at its source (kept at home).
+// An imported playlist keeps the cover it had at its source (kept at home; without a home, with the playlist here).
+const likedThere = (pl) => pl.imports?.some((i) => i.ref.startsWith('Spotify:songs:')) && !resolve(pl).some((r) => r.track);
+const listArt = new Map();
+function listArtUrl(pl) {
+  if (!listArt.has(pl.id)) listArt.set(pl.id, URL.createObjectURL(pl.art));
+  return listArt.get(pl.id);
+}
 const listCover = (pl, cls) => (pl.hasCover && home.connected
   ? `<span class="cover ${cls}"><img src="${esc(home.playlistCoverUrl(pl.id))}" alt="" loading="lazy"></span>`
+  : pl.art ? `<span class="cover ${cls}"><img src="${esc(listArtUrl(pl))}" alt="" loading="lazy"></span>`
+  : likedThere(pl) ? iconCover('gem-filled', cls, 'liked')
   : groupCover(resolve(pl).map((r) => r.track), cls, pl.name));
 const iconCover = (ic, cls, kind = '') => `<span class="cover icon ${kind} ${cls}">${icon(ic)}</span>`;
 // A mix is drawn from its own sound: the picture of all its songs as one.
@@ -1124,6 +1134,10 @@ const ADD_BATCH = 25;
  */
 async function addFiles(files, { first = null } = {}) {
   files = [...files].map((f) => (DESK && f instanceof File && DESK.pathFor(f) ? { path: DESK.pathFor(f), name: f.name, size: f.size } : f));
+  // A folder dropped among them: the songs in it. One without songs stays, and is named below.
+  const maybe = DESK?.filesIn ? files.filter((f) => f.path && !AUDIO.test(f.name) && !EXPORT.test(f.name)).map((f) => f.path) : [];
+  const inside = maybe.length ? await DESK.filesIn(maybe).catch(() => ({})) : {};
+  files = files.flatMap((f) => (inside[f.path]?.length ? inside[f.path] : [f]));
   const audioFiles = files.filter((f) => AUDIO.test(f.name) || f.type?.startsWith('audio/'));
   const exports = files.filter((f) => !audioFiles.includes(f) && EXPORT.test(f.name));
   const other = files.filter((f) => !audioFiles.includes(f) && !exports.includes(f));
@@ -1354,7 +1368,7 @@ async function analyze() {
   await refreshSound();
 }
 /** Whether a failure came from somewhere other than the song's file (the models). */
-const modelTrouble = (why) => !!DESK.listenSong && !/\bunreadable:/.test(why);
+const modelTrouble = (why) => !!(DESK.listenSong || DESK.embedAudio) && !/\bunreadable:|decode audio/i.test(why);
 
 /** The mood words as vectors: worked out once, then kept, so a normal start
     never wakes the models (they take a few seconds and 1.6 GB of memory). */
@@ -1766,10 +1780,11 @@ function cue(deck, song, fx = SPEED.fxOf(song.id)) {
   if (deckUrls.has(deck)) URL.revokeObjectURL(deckUrls.get(deck));
   deckUrls.delete(deck);
   // Songs from home stream with CORS, or the sound chain would hear silence.
-  deck.crossOrigin = t.path || t.blob ? null : 'anonymous';
+  const own = t.path ? DESK.fileUrl(t.path) : '';
+  deck.crossOrigin = (own && !own.startsWith('still-file:')) || t.blob ? null : 'anonymous';
   // What it really plays from (the player's source line, the keep pass waiting for the line): what is loaded, not what the library says now.
   deck.dataset.from = '';
-  if (t.path) deck.src = DESK.fileUrl(t.path);
+  if (own) deck.src = own;
   else if (t.blob) { const u = URL.createObjectURL(t.blob); deckUrls.set(deck, u); deck.src = u; }
   else if (t.web && home.connected) deck.src = home.previewUrl(sidOf(t));
   else if (home.connected) deck.src = home.songUrl(t.id);
@@ -4584,7 +4599,7 @@ function mainSettings() {
       { id: 'library', title: SETP.library, rows: () => [
         setAction('add', SET.add, SET.addNote, () => act('add')),
         setAction('import', SET.import, SET.importNote, () => act('import')),
-        setAction('link', SET.link, SET.linkNote, () => act('link')),
+        setAction('link', SET.link, SET.linkNote, () => act('bring')),
         DESK && newDownloads().length && setAction('downloads', SET.downloads(newDownloads().length), SET.downloadsNote, () => act('downloads')),
         setAction('listening', LISTEN.title, listenNow(), () => openSettings('library')),
         // Plugins live at the home, so without one there is no page for them.
@@ -4873,6 +4888,13 @@ function measureTrack(t) {
 const wantsMeasure = () => store.get('level', true) || store.get('xfade', true);
 async function levelPass() {
   if (LV.running) return;
+  // Up to 0.9.28 a computer without ffmpeg (Windows) noted every song as one that cannot be measured: they get another go.
+  if (DESK && !DESK.measureSong && !store.get('level-again', false)) {
+    store.set('level-again', true);
+    const again = S.every.filter((t) => t.loudFailed);
+    for (const t of again) t.loudFailed = undefined;
+    if (again.length) await putAll('tracks', again);
+  }
   prepareFeel(S.every);
   const todo = S.every.filter(t => backgroundMeasure(t, home.connected, measured(t), needsPeak(t)));
   if (!todo.length) return;
@@ -4934,6 +4956,9 @@ async function syncHome() {
   HS.busy = true;
   HS.error = '';
   paintHome();
+  // Left while an answer was on its way: that answer belongs to no home any more and changes nothing here.
+  const conf = home.conf, left = () => home.conf !== conf;
+  const still = (v) => { if (left()) throw new Error('left'); return v; };
   let changed = false;
   const flips = []; // likes given or taken on another device
   try {
@@ -4941,7 +4966,7 @@ async function syncHome() {
     const first = !home.conf.rev;
     if (first) for (const id of S.likes) likeLog[id] ||= { on: true, at: Date.now() };
     if (first) for (const id of S.archived) archiveLog[id] ||= { on: true, at: Date.now() };
-    const lists = S.playlists.filter((pl) => (pl.updated || pl.created || 0) > (pl.pushed || 0)).map((pl) => { const { pushed, ...rest } = pl; return { ...rest, updated: pl.updated || pl.created }; });
+    const lists = S.playlists.filter((pl) => (pl.updated || pl.created || 0) > (pl.pushed || 0)).map((pl) => { const { pushed, art, ...rest } = pl; return { ...rest, updated: pl.updated || pl.created }; });
     const dead = Object.entries(deadLists).map(([id, at]) => ({ id, deleted: true, updated: at }));
     const heard = S.every.filter((t) => t.home && fieldsOf(t).some((k) => !(t.homeKeys || []).includes(k)))
       .map((t) => packTrack({ id: t.id, ...Object.fromEntries(fieldsOf(t).filter((k) => !(t.homeKeys || []).includes(k)).map((k) => [k, t[k]])) }));
@@ -4959,7 +4984,7 @@ async function syncHome() {
     const sentMem = { played: { ...MEM_OUT.played }, rounds: { ...MEM_OUT.rounds }, hits: { ...MEM_OUT.hits } };
     const memNews = Object.values(sentMem).some((m) => Object.keys(m).length);
     if (keeps || memNews || lists.length || dead.length || heard.length || edits.length || sounds.length || Object.keys(sentLikes).length || Object.keys(sentArchive).length) {
-      const said = await home.call('/api/changes', { method: 'POST', body: { playlists: [...lists, ...dead], likes: sentLikes, archived: sentArchive, tracks: [...heard, ...edits, ...sounds], ...sentMem, ...(keeps ? { keeps } : {}) } });
+      const said = still(await home.call('/api/changes', { method: 'POST', body: { playlists: [...lists, ...dead], likes: sentLikes, archived: sentArchive, tracks: [...heard, ...edits, ...sounds], ...sentMem, ...(keeps ? { keeps } : {}) } }));
       SS.sent(sounds, said);
       if (keeps) { const now = SP.keepsTold(told, said?.keeps, keepIds); store.set('keeps-told', now ? { base: home.conf.base, ids: now } : null); }
       // Shuffle memory is settled below, once home's library shows it keeps it.
@@ -5000,7 +5025,7 @@ async function syncHome() {
     // Up to 0.9.25 sending songs home skipped what other devices had changed meanwhile: one whole pull per
     // home gets that again. It is no first sync, so no like or archive of this device is given anew by it.
     const whole = first || store.get('home-whole', '') !== home.conf.base;
-    const lib = await home.call(`/api/library?since=${whole ? 0 : home.conf.rev}`);
+    const lib = still(await home.call(`/api/library?since=${whole ? 0 : home.conf.rev}`));
     // Deleted on some device: gone here too (your own files stay on disk, copies go).
     for (const id of lib.removed || []) { const t = S.byId.get(id); if (t) { await forgetTrack(t); changed = true; } }
     const put = [];
@@ -5028,6 +5053,7 @@ async function syncHome() {
         put.push({ ...rest, file, remote: true, home: true, homeKeys: keys });
       }
     }
+    still();
     if (put.length) { await putAll('tracks', put); changed = true; }
     // Songs home no longer has (only on a full pull) leave the devices that only streamed them.
     if (lib.ids) {
@@ -5044,7 +5070,7 @@ async function syncHome() {
     for (const pl of lib.playlists) {
       const mine = S.playlists.find((p) => p.id === pl.id);
       if (pl.deleted) { if (mine) { await remove('playlists', pl.id); changed = true; } continue; }
-      if (!mine || (pl.updated || 0) > (mine.updated || mine.created || 0)) { await putAll('playlists', [{ ...pl, pushed: pl.updated }]); changed = true; }
+      if (!mine || (pl.updated || 0) > (mine.updated || mine.created || 0)) { await putAll('playlists', [{ ...pl, ...(mine?.art ? { art: mine.art } : {}), pushed: pl.updated }]); changed = true; }
     }
     // Shuffle memory: what went is settled only if home keeps it (an older home drops it and sends none).
     if (memNews && settleMemory(MEM_OUT, sentMem, lib)) memSave(true);
@@ -5078,6 +5104,7 @@ async function syncHome() {
       changed = true;
     }
     store.set('archived', [...S.archived]);
+    still();
     home.setRev(lib.rev);
     if (whole) store.set('home-whole', home.conf.base);
     // A home that knows which device keeps which song says so; an older one is never told.
@@ -5093,6 +5120,7 @@ async function syncHome() {
     // Covers this computer draws for every device (in the background, after all else).
     drawnPass();
   } catch (err) {
+    if (left()) { HS.busy = HS.again = false; if (home.connected) setTimeout(syncHome, 0); return paintHome(); }
     console.warn('sync failed', err);
     HS.error = err.status === 401 ? SET.homeLost : SET.homeAway;
   }
@@ -5183,6 +5211,36 @@ async function deleteSong(t) {
     },
   });
 }
+/** The home had this file already under an id of its own: this song is that one from now on, with its likes and
+    places here. One that plays now keeps its id until it is sent again. */
+async function takeTwin(id, there) {
+  if (current()?.id === id && isPlaying()) return;
+  const mine = S.byId.get(id), theirs = S.byId.get(there) || { id: there, homeKeys: [] };
+  const { remote, ...rest } = theirs;
+  const one = { ...mine, ...rest, ...(theirs.path || theirs.blob ? {} : { path: mine.path, blob: mine.blob, type: mine.type }), file: mine.file, home: true };
+  for (const k of ['path', 'blob', 'type']) if (one[k] === undefined) delete one[k];
+  const at = Date.now(), swap = (x) => (x === id ? there : x), swapAll = (list) => [...new Set(list.map(swap))];
+  if (isLiked(id)) { likeLog[there] ||= { on: true, at }; likeLog[id] = { on: false, at }; }
+  if (S.archived.has(id)) { archiveLog[there] ||= { on: true, at }; archiveLog[id] = { on: false, at }; }
+  if (editLog[id]) { editLog[there] ||= editLog[id]; delete editLog[id]; }
+  for (const m of [MEM, MEM_OUT]) if (m.played[id]) { m.played[there] = Math.max(m.played[id], m.played[there] || 0); delete m.played[id]; }
+  S.likes = swapAll(S.likes);
+  S.history = swapAll(S.history);
+  S.archived = new Set(swapAll([...S.archived]));
+  S.queue = S.queue.map(swap);
+  if (S.order) S.order = S.order.map(swap);
+  store.set('likes', S.likes); store.set('history', S.history); store.set('archived', [...S.archived]);
+  store.set('like-log', likeLog); store.set('archive-log', archiveLog); store.set('edit-log', editLog);
+  memSave();
+  for (const deck of decks) if (deck.dataset.id === id) deck.dataset.id = there;
+  const lists = S.playlists.filter((pl) => pl.items.some((x) => x.trackId === id))
+    .map((pl) => ({ ...pl, updated: at, items: pl.items.map((x) => (x.trackId === id ? { ...x, trackId: there } : x)) }));
+  if (lists.length) await putAll('playlists', lists);
+  await putAll('tracks', [one]);
+  await remove('tracks', id);
+  await load();
+  redrawSynced();
+}
 /** Songs only on this device, sent home one after the other beside the sync. A sync reads the library again
     meanwhile, so each song is looked up anew before and after its upload. HS.send is this run: one at a time,
     and leaving the home ends it (leaveHome). */
@@ -5198,10 +5256,11 @@ async function sendHome() {
     if (t && !t.home) {
       const was = { ...t }; // what goes, as it is now
       try {
-        await home.upload(t, fileOf);
+        const there = await home.upload(t, fileOf);
         if (HS.send !== run) return;
         const now = S.byId.get(id);
-        if (now) { now.home = true; now.homeKeys = knownFields(now, was, fieldsOf(was)); await putAll('tracks', [now]); }
+        if (now && there !== id) await takeTwin(id, there);
+        else if (now) { now.home = true; now.homeKeys = knownFields(now, was, fieldsOf(was)); await putAll('tracks', [now]); }
         // Deleted here while it went: it goes at home too, once the undo has had its time.
         else { deadSongs[id] = Date.now(); store.set('dead-songs', deadSongs); }
         sent++;
@@ -5628,6 +5687,7 @@ async function connectHome(h) {
     learned) goes only when the toast has gone (leftForGood), or at the next start if the app was closed meanwhile. */
 async function leaveHome() {
   await leftForGood();
+  const own = JOIN.isHere();
   const { name } = home.conf, copies = [];
   const was = { conf: home.conf, told: store.get('keeps-told', null), places: store.get('home-places', ''), learn: null, gone: [], marks: new Map(), pushed: new Map() };
   // Chosen: the next start does not connect by itself.
@@ -5644,7 +5704,7 @@ async function leaveHome() {
     } else if (t.home) { was.marks.set(t.id, { home: t.home, homeKeys: t.homeKeys }); delete t.home; delete t.homeKeys; await putAll('tracks', [t]); }
   }
   for (const pl of S.playlists) if (pl.pushed) { was.pushed.set(pl.id, pl.pushed); delete pl.pushed; await putAll('playlists', [pl]); }
-  store.set('left', { copies, forget: rec.remote || rec.explore });
+  store.set('left', { copies, forget: rec.remote || rec.explore, here: JOIN.isHere() });
   if (rec.remote || rec.explore) was.learn = rec.configure('enabled', false);
   extras.sync([]);
   // What home said about the profile belongs to that home; an answer on its way is dropped.
@@ -5653,13 +5713,14 @@ async function leaveHome() {
   closeLive();
   await load();
   paintHome();
-  toast(SET.homeLeft(name), { label: T.undo, run: () => backHome(was) }, { gone: leftForGood });
+  toast(own ? JOIN_W.hereOff : SET.homeLeft(name), { label: T.undo, run: () => backHome(was) }, { gone: leftForGood });
 }
 async function leftForGood() {
   const left = store.get('left', null);
   if (!left) return;
   store.set('left', null);
   if (left.forget) sigForget();
+  if (left.here) await JOIN.stop(); // this computer was the home itself (join.js)
   for (const [dir, path] of left.copies) await DESK?.mirrorDrop?.(dir, path).catch(() => {});
 }
 /** Undo: the same home with the same songs, copies and learning, as if nothing had happened. */
@@ -5691,8 +5752,14 @@ function homeNote() {
 /** Settings, Music at home: find a home and use it, then what goes to and from it. */
 function homeRows() {
   const turns = icon('sync');
+  if (JOIN.isHere()) {
+    return [{ key: 'home-here', kind: 'switch', title: JOIN_W.hereOn, note: HS.error || HS.send ? homeNote() : JOIN_W.hereOnNote(homeNote()), on: true, set: (on) => { if (!on) leaveHome(); } },
+      JOIN.phoneRow(),
+      setAction('home-sync', SET.homeSync, SET.homeSyncNote, syncHome, { icon: turns, busy: HS.busy })];
+  }
   if (home.connected) {
     return [setInfo('home', SET.homeOn(home.conf.name), homeNote()),
+      ...(DESK ? [JOIN.phoneRow()] : []),
       setAction('home-sync', SET.homeSync, SET.homeSyncNote, syncHome, { icon: turns, busy: HS.busy }),
       setSwitch('home-send', true, SET.homeSend, SET.homeSendNote(home.conf.name), (on) => { if (on) syncHome(); }),
       ...mirrorRows(),
@@ -5704,9 +5771,14 @@ function homeRows() {
   else if (HS.error) note = HS.error;
   else if (f && !f.homes.length) note = f.tailscale === false ? SET.homeNoTailscale : SET.homeNone;
   return [setAction('home-find', SET.homeFind, note, findHomes, { icon: turns, busy: HS.finding }),
+    ...(JOIN.canHost ? [JOIN.hostRow()] : []),
     ...(f?.homes || []).map((h) => setAction(`home:${h.base}`, SET.homeUse(h.name), SET.homeSongs(h.songs), () => connectHome({ base: h.base, name: h.name }))),
     f && !f.homes.length && { key: 'home-at', kind: 'own', make: homeAt }];
 }
+/** Phone and computer together (join.js). */
+const JOIN_W = words('join', { hereOnNote: ['state'], needsAs: ['login'], said: ['t'], joined: ['d'] });
+const JOIN = createJoin({ NATIVE: DESK, home, W: JOIN_W, connect: connectHome, paint: paintHome,
+  ui: { ask: (o) => window.StillUI.ask(o), esc, toast: (...a) => toast(...a), icon } });
 /** The home's address, typed. */
 function homeAt() {
   const form = made(`<form class="st-settings-row st-info home-at"><input name="at" placeholder="${esc(SET.homeAtHint)}" aria-label="${esc(SET.homeAtHint)}" autocomplete="off" spellcheck="false"><button class="st-chip" type="submit">${esc(SET.homeAtGo)}</button></form>`);
@@ -5902,9 +5974,10 @@ function artists() {
 function emptyState() {
   return `<div class="empty-state">
     <svg class="mark" viewBox="0 0 30 22" aria-hidden="true"><rect x="0" y="7" width="4" height="8" rx="2"/><rect x="6.5" y="3" width="4" height="16" rx="2"/><rect x="13" y="0" width="4" height="22" rx="2"/><rect x="19.5" y="3" width="4" height="16" rx="2"/><rect x="26" y="7" width="4" height="8" rx="2"/></svg>
-    <h1>${esc(T.emptyTitle)}</h1>
-    <p class="sub">${esc(T.emptyText)}</p>
-    <div class="btns">${newDownloads().length ? `<button class="btn primary" data-act="downloads">${icon('note')}${esc(T.fromDownloads(newDownloads().length))}</button>` : ''}<button class="btn ${newDownloads().length ? '' : 'primary'}" data-act="add">${icon('plus')}${esc(T.addMusic)}</button><button class="btn" data-act="import">${icon('import')}${esc(T.importLists)}</button></div>
+    <h1>${esc(BRING.B.title)}</h1>
+    <p class="sub">${esc(BRING.B.or)}</p>
+    ${BRING.field()}
+    <div class="btns">${newDownloads().length ? `<button class="btn primary" data-act="downloads">${icon('note')}${esc(T.fromDownloads(newDownloads().length))}</button>` : ''}<button class="btn" data-act="add">${icon('plus')}${esc(T.addMusic)}</button><button class="btn" data-act="import">${icon('import')}${esc(T.importLists)}</button></div>
     <p class="hint">${esc(T.dropHint)}</p>
   </div>`;
 }
@@ -6652,6 +6725,7 @@ const VIEWS = {
     return hero({ cov: mixCover(m, 'lg'), title: titleCase(m.name), sub: esc(`${mood}${T.songsCount(ids.length)}, ${total(m.tracks)}`), ids, ctx })
       + trackRows(asRows(m.tracks), { ctx });
   },
+  bring: () => BRING.view(),
   wanted() {
     const miss = missingAll();
     queueMicrotask(() => lookAheadWanted(miss.map((m) => m.item)));
@@ -7486,25 +7560,13 @@ function linkOf(text) {
 }
 function linkHits(q) {
   const l = linkOf(q);
-  const body = home.connected
+  const body = BRING.able()
     ? `<p class="sub">${esc(T.linkNote(l.kind))}</p><div class="btns"><button class="btn primary" data-import-link="${esc(q)}" ${IMP.busy ? 'aria-busy="true" disabled' : ''}>${icon(IMP.busy ? 'loading' : 'get')}${esc(T.linkGo(l.kind))}</button></div>`
     : `<p class="sub">${esc(T.linkConnect)}</p>`;
   return `<h2 class="sec first">${esc(T.linkWhat(l.source, l.kind))}</h2>${body}`;
 }
-/** Import from a link: a link already copied goes straight into search; otherwise search asks for one. */
-async function askLink() {
-  let text = '';
-  try { text = (await navigator.clipboard?.readText?.()) || ''; } catch { /* no clipboard access: paste by hand */ }
-  const link = linkOf(text) ? text.trim() : '';
-  history.pushState(null, '', '#/search/' + encodeURIComponent(link));
-  render();
-  const f = phone() ? search : searchField();
-  f.value = link;
-  f.placeholder = T.pasteLink;
-  f.focus();
-}
 async function importLink(url) {
-  if (!home.connected) return toast(T.linkConnect);
+  if (!home.connected) return BRING.look(url);
   if (IMP.busy) return;
   IMP.busy = true;
   if (location.hash.startsWith('#/search')) render();
@@ -7778,16 +7840,37 @@ function command(cmd, el) {
         { label: T.newPlaylist, icon: 'playlist', run: () => newPlaylist() },
         { label: T.addMusic, icon: 'plus', run: () => act('add') },
         { label: T.importLists, icon: 'import', run: () => act('import') },
-        { label: T.importLink, icon: 'get', run: () => act('link') },
+        { label: T.importLink, icon: 'get', run: () => act('bring') },
         ...(newDownloads().length ? [{ label: T.fromDownloads(newDownloads().length), icon: 'note', run: () => act('downloads') }] : []),
       ]);
     }
   }
 }
+/** Bring your music over (bring.js): from a Spotify profile, links or copied songs to playlists here. */
+const BRING = createBring({ S, T, esc, icon, iconCover, home, DESK, render: () => render(), putAll, load, uid, matchKey, canSave: () => canSave(),
+  songOf: (it) => resolve({ items: [it] })[0]?.track || null,
+  like: (ids) => { for (const id of ids.reverse()) if (!isLiked(id)) toggleLike(id, null, true); },
+  sync: () => soonSync(), jobs: () => pollImports() });
+// Pasted into search: a whole profile or many links (and without a home any link) belong on that page.
+document.addEventListener('paste', (e) => {
+  if (!['search', 'searchPage', 'homeSearch'].includes(e.target.id)) return;
+  const text = e.clipboardData?.getData('text') || '';
+  if (!canBring(text) || (home.connected && linkOf(text) && !/\buser[/:]/i.test(text))) return;
+  e.preventDefault();
+  void BRING.look(text);
+});
+/** Opened by hand: a link that was just copied is looked at at once. */
+async function openBring() {
+  location.hash = '#/bring';
+  let text = '';
+  try { text = (await navigator.clipboard?.readText?.()) || ''; } catch { /* no clipboard access: paste by hand */ }
+  if (canBring(text)) return BRING.look(text);
+  document.getElementById('bringField')?.focus();
+}
 function act(a) {
   if (a === 'add') return DESK ? DESK.pickMusic({ title: FILES.music, files: FILES.musicFiles }).then(addFiles) : $('#pickMusic').click();
   if (a === 'import') return DESK ? DESK.pickExports({ title: FILES.lists, files: FILES.listsFiles }).then(addFiles) : $('#pickExport').click();
-  if (a === 'link') return askLink();
+  if (a === 'bring') return openBring();
   if (a === 'downloads') return addFiles(newDownloads());
   if (a === 'newpl') return newPlaylist();
 }
@@ -7814,6 +7897,7 @@ document.addEventListener('click', (e) => {
   if (many) { e.preventDefault(); return getAll(JSON.parse(many.dataset.getAll), many); }
   const byIds = e.target.closest('[data-get-ids]');
   if (byIds) { e.preventDefault(); return getIds(byIds.dataset.getIds.split(','), byIds); }
+  if (BRING.click(e)) return e.preventDefault();
   const fromLink = e.target.closest('[data-import-link]');
   if (fromLink) { e.preventDefault(); return importLink(fromLink.dataset.importLink); }
   const found = e.target.closest('.tr[data-web]');
@@ -7966,12 +8050,18 @@ document.addEventListener('pointermove', (e) => {
   if (BAR.over) barShow(e.clientX);
   else if (open) barSoon();
 }, { passive: true });
-// Out through the top right corner (towards the system's own bar): the controls come; out anywhere else, they go.
+// Out through the top right corner (towards the system's own bar, or onto the window's resize edge, which the
+// system keeps for itself): the controls come or stay. Beside them over the right edge they wait a little
+// longer; out anywhere else, they go.
 document.documentElement.addEventListener('mouseleave', (e) => {
   if (!barWide()) return;
-  BAR.over = e.clientY <= 2 && inCorner(e.clientX, 0, false);
-  if (BAR.over) barShow(e.clientX); else barSoon();
+  const near = inCorner(e.clientX, e.clientY, $('#app').classList.contains('bar-open'));
+  // Left of the controls the top edge moves the window (.win-grab): sliding away along it is leaving too.
+  BAR.over = near && e.clientY <= 16 && e.clientX >= $('.win-grab').getBoundingClientRect().right;
+  if (BAR.over) barShow(e.clientX); else barSoon(near ? 1200 : 300);
 });
+// Another window is in use now: nothing left standing here.
+window.addEventListener('blur', () => { BAR.over = false; barSoon(1200); });
 
 /* Search on the computer: its own page, headed by Home's search pill moved
    up to the top (glidePill). Typing a letter anywhere, /, Ctrl+K or Ctrl+F opens it with
@@ -8168,7 +8258,6 @@ $$('[data-label]').forEach((b) => {
   b.setAttribute('aria-label', k === 'play' ? T.play : T[k] || k);
   if (b.matches('.p-right .ib, .hist .ib, .top-r .ib, .top-home')) b.title = T[k] || k;
 });
-matchMedia('(max-width: 760px)').addEventListener('change', renderSide);
 
 /* --------------------------------------------------------- still connect */
 
@@ -10059,6 +10148,7 @@ await load();
 render();
 // Only now: before the first drawing not everything it needs is there (the waits above), and it reads the address itself.
 window.addEventListener('hashchange', render);
+matchMedia('(max-width: 760px)').addEventListener('change', renderSide);
 backToLanguage();
 analyze();
 if (wantsMeasure()) levelPass();

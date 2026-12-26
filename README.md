@@ -40,7 +40,7 @@ Install [ffmpeg](https://ffmpeg.org) on the computer too, so that it is on `PATH
 - **Still Connect.** Start a song on the computer and move it to the phone, or the other way round, without a gap (needs a home).
 - **Covers for songs without one,** drawn from how the song sounds.
 - **Looks.** OLED black, dark and light, seven looks to pick from, or mix your own.
-- **Bring your playlists.** Import them from a Spotify or Apple Music export or a public link. Songs you do not own yet land in Missing songs, with places to buy them.
+- **Easy to switch from Spotify.** Paste your profile link, see all your playlists with their covers and pick the ones you want, no sign-in. Copied Liked songs, Apple Music links and library files work too. Songs you do not own yet land in Missing songs, with places to buy them.
 - **Plugins.** Still Music ships with no music sources. You can [write or add your own](docs/plugins.md).
 - English and German.
 

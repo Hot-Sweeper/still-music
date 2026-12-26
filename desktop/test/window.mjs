@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.join(HERE, '..');
-export const electron = [process.env.STILL_ELECTRON, path.join(DESKTOP, 'node_modules', 'electron', 'dist', 'electron')].find((f) => f && fs.existsSync(f)) || null;
+export const electron = [process.env.STILL_ELECTRON, path.join(DESKTOP, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron')].find((f) => f && fs.existsSync(f)) || null;
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Asks `ask` until it says something true. */
@@ -34,7 +34,7 @@ export async function place(t) {
 
 /** Starts the app there. `args`: files to open; `homes`: the test home's address; `page`: this address in a plain
     window instead, as in a browser. */
-export function start(dir, { args = [], homes = 'http://127.0.0.1:9', page } = {}) {
+export function start(dir, { args = [], homes = 'http://127.0.0.1:9', page, env: more = {} } = {}) {
   let what = DESKTOP;
   if (page) {
     what = path.join(dir, 'browser');
@@ -52,7 +52,7 @@ app.whenReady().then(() => { win = new BrowserWindow({ show: false, frame: false
     XDG_STATE_HOME: path.join(dir, 'state'), XDG_RUNTIME_DIR: path.join(dir, 'run'),
     DBUS_SESSION_BUS_ADDRESS: 'unix:path=/nonexistent', PULSE_SERVER: 'unix:/nonexistent', PIPEWIRE_REMOTE: '/nonexistent',
     STILL_MUSIC_PROFILE: path.join(dir, 'profile'), STILL_PACKS_DIR: path.join(dir, 'packs'), STILL_NO_SYNC: '1', STILL_MUSIC_HOMES: homes,
-    GIT_OPTIONAL_LOCKS: '0',
+    GIT_OPTIONAL_LOCKS: '0', ...more,
   };
   const p = spawn(electron, ['--ozone-platform=headless', '--disable-gpu', '--disable-audio-output', '--remote-debugging-port=0', '--lang=en-US', what, ...args], { env, cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
   const app = { p, out: '', blocked: [], errors: [] };

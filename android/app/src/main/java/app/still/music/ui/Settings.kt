@@ -245,6 +245,8 @@ private fun HomeGroup() {
         } else {
             LaunchedEffect(Unit) { if (Sync.found == null && !Sync.finding) Sync.findHomes() }
             val found = Sync.found
+            BasicText(stringResource(R.string.pair_how), Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = ThemeType.small.copy(color = th.c.muted, fontSize = 13.5.sp))
+            Hairline()
             when {
                 Sync.finding -> Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spinner(th.c.muted, 18.dp); Spacer(Modifier.width(12.dp))

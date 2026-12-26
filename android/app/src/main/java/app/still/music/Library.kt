@@ -95,6 +95,11 @@ class Playlist(val raw: JSONObject) {
     val hasCover: Boolean = raw.optBoolean("hasCover")
     val items: List<PlaylistItem> = raw.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(PlaylistItem::from) } }.orEmpty()
 
+    /** The links this list came from, as `imports` keeps them ("Spotify:<id>"). */
+    val importedFrom: Set<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        raw.optJSONArray("imports")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("ref")?.ifBlank { null } }.toSet() }.orEmpty()
+    }
+
     /** A shallow copy for changing metadata or replacing the items array. The items stay read-only. */
     internal fun copyFields() = JSONObject().also { copy -> raw.keys().forEach { copy.put(it, raw.get(it)) } }
 }
@@ -376,6 +381,18 @@ class Library(private val dir: File, private val prefs: SharedPreferences?) {
         Sync.now()
     }
 
+    /** Liked elsewhere before, the newest first: liked here too, under every tap made here. A like taken back here stays so. */
+    internal fun likeBrought(ids: List<String>) {
+        val log = likeLog()
+        val fresh = ids.distinct().filter { it !in now.liked && log.optJSONObject(it)?.optBoolean("on", true) != false }
+        if (fresh.isEmpty()) return
+        val at = System.currentTimeMillis() - 1000
+        fresh.forEachIndexed { i, id -> log.put(id, JSONObject().put("on", true).put("at", at - i)) }
+        setLikeLog(log)
+        edit { it.copy(likes = fresh + it.likes) }
+        Sync.soon()
+    }
+
     fun likeLog(): JSONObject = runCatching { JSONObject(prefs?.getString("like-log", "{}") ?: "{}") }.getOrDefault(JSONObject())
     fun setLikeLog(o: JSONObject) { prefs?.edit()?.putString("like-log", o.toString())?.apply() }
 
@@ -499,6 +516,24 @@ class Library(private val dir: File, private val prefs: SharedPreferences?) {
     private fun emptyPlaylist(name: String) = JSONObject()
         .put("id", java.util.UUID.randomUUID().toString()).put("name", name).put("source", "Still Music")
         .put("items", JSONArray()).put("created", System.currentTimeMillis())
+
+    /** The playlist a link was brought over into before, if it is still here. */
+    internal fun broughtFrom(ref: String): Playlist? = now.playlists.firstOrNull { ref in it.importedFrom }
+
+    /**
+     * A list read on this phone (LinkReader), kept as home would keep it: into [old], the playlist the same link made
+     * before, or a new one, no song twice. Only works it out, off the main thread; [savePlaylist] keeps it.
+     */
+    internal fun brought(old: Playlist?, ref: String, source: String, url: String, name: String, songs: List<JSONObject>): JSONObject {
+        val raw = old?.copyFields() ?: emptyPlaylist(name).put("source", source)
+            .put("imports", JSONArray().put(JSONObject().put("ref", ref).put("source", source).put("url", url).put("name", name).put("at", System.currentTimeMillis())))
+        val items = JSONArray()
+        val have = HashSet<String>()
+        old?.raw?.optJSONArray("items")?.let { a -> for (i in 0 until a.length()) items.put(a.get(i)) }
+        old?.items?.forEach { have += SongMatch.songKey(it.title, it.artist) }
+        for (s in songs) if (have.add(SongMatch.songKey(s.optString("title"), s.optString("artist")))) items.put(s)
+        return raw.put("items", items)
+    }
 
     fun newPlaylist(name: String): String = savePlaylist(emptyPlaylist(name)).id
 

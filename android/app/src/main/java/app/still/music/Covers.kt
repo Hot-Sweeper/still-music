@@ -3,6 +3,8 @@ package app.still.music
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -278,7 +280,30 @@ object PlaylistArt {
         if (pl.hasCover && !base.isNullOrBlank() && !token.isNullOrBlank()) "$base/api/playlists/${Home.enc(pl.id)}/cover?u=${pl.updated}&t=${Home.enc(token)}" else null
 
     // As with drawn covers, ~ marks a new version of the same picture. Keep the old one until it arrives.
-    fun key(pl: Playlist) = "plcover:${pl.id}~${pl.updated}"
+    fun key(pl: Playlist) = "plcover:${pl.id}~" + if (source(pl)?.startsWith("file:") == true) "here" else "${pl.updated}"
 
-    fun source(pl: Playlist): String? = source(pl, Sync.base, Sync.token)
+    fun source(pl: Playlist): String? = source(pl, Sync.base, Sync.token) ?: if (pl.id in here) "file:" + file(pl.id).path else null
+
+    /*
+     * Pictures of lists this phone brought over by itself. Only the files say they are there: nothing about them
+     * is in the playlist, so a home it syncs to later is never told of a picture it does not have.
+     */
+    private val dir get() = File(StillMusicApp.instance.filesDir, "playlist-covers")
+    private fun file(id: String) = File(dir, id)
+    private var here by androidx.compose.runtime.mutableStateOf(dir.list().orEmpty().toSet())
+
+    /** Keeps [picture] as this list's own, off the main thread. */
+    internal fun keep(id: String, picture: ByteArray) {
+        if (!Regex("[\\w-]+").matches(id)) return
+        dir.mkdirs()
+        val tmp = File(StillMusicApp.instance.cacheDir, "plcover-$id.tmp")
+        try { tmp.writeBytes(picture); if (!tmp.renameTo(file(id))) return } finally { tmp.delete() }
+        synchronized(this) { here = here + id }
+    }
+
+    /** Pictures whose lists are gone go too, once at start (until then a delete can be undone). */
+    internal fun sweep(lists: Set<String>) {
+        val gone = synchronized(this) { (here - lists).also { here = here - it } }
+        gone.forEach { file(it).delete() }
+    }
 }

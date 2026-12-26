@@ -53,6 +53,7 @@ class StillMusicApp : Application() {
             // Albums, artists and what search looks in, ready before anyone opens them.
             Perf.time("library.warm") { library.now.warm() }
             OwnSongs.sweep()
+            PlaylistArt.sweep(library.now.playlists.map { it.id }.toSet())
         }
         Connect.init(this)
         Accounts.init(this)

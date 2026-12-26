@@ -27,6 +27,11 @@ ipcRenderer.on('win:zoom', (_e, step) => {
   for (const cb of sized) cb(Math.round(size * 100));
 });
 
+// Windows opens no file address longer than its old limit of 260 letters: such a song comes through main.js (long-files.js).
+const LONG = 240;
+// A computer without ffmpeg (Windows brings none): the page measures and hears songs itself, as in a browser.
+const FFMPEG = !process.argv.includes('--still-no-ffmpeg');
+
 contextBridge.exposeInMainWorld('stillDesktop', {
   minimize: () => ipcRenderer.send('win:minimize'),
   maximize: () => ipcRenderer.send('win:maximize'),
@@ -50,10 +55,11 @@ contextBridge.exposeInMainWorld('stillDesktop', {
   approvalsWrite: (changes) => ipcRenderer.invoke('approvals:write', changes),
   onApprovalsChanged: (cb) => ipcRenderer.on('approvals:changed', () => cb()),
   /** Devices: a call to the computer's sync service (still-ecosystem ui/sync/service.mjs); rejects with its code. */
-  sync: (name, args) => ipcRenderer.invoke('sync:call', name, args || {}).then((a) => {
+  // Its service is a systemd one: no Devices where there is none.
+  ...(process.platform === 'linux' ? { sync: (name, args) => ipcRenderer.invoke('sync:call', name, args || {}).then((a) => {
     if (a?.ok) return a.result;
     throw Object.assign(new Error(a?.error || 'failed'), { code: a?.error || 'failed' });
-  }),
+  }) } : {}),
   /** The computer's Do Not Disturb and other apps' media, for a pack's sounds (still-quiet.mjs). */
   quietWatch: (tell) => {
     const hear = (_e, quiet) => tell(quiet);
@@ -65,6 +71,9 @@ contextBridge.exposeInMainWorld('stillDesktop', {
   onSize: (cb) => { sized.add(cb); },
   pickMusic: (words) => ipcRenderer.invoke('pick:music', words),
   pickExports: (words) => ipcRenderer.invoke('pick:exports', words),
+  /** Without a home: what a pasted Spotify or Apple Music text offers, and one playlist or a pile of songs read whole. */
+  bringLook: (text) => ipcRenderer.invoke('bring:look', text),
+  bringRead: (want) => ipcRenderer.invoke('bring:read', want),
   scanDownloads: () => ipcRenderer.invoke('scan:downloads'),
   /** What the app was opened with, once ([{ path, name, size }]), and word that more came (a second start). */
   openedFiles: () => ipcRenderer.invoke('files:opened'),
@@ -72,7 +81,9 @@ contextBridge.exposeInMainWorld('stillDesktop', {
   readFile: (p) => ipcRenderer.invoke('file:read', p),
   exists: (p) => ipcRenderer.invoke('file:exists', p),
   showInFolder: (p) => ipcRenderer.send('file:show', p),
-  fileUrl: (p) => fileUrl(p),
+  fileUrl: (p) => (p.length > LONG ? `still-file://song/${encodeURIComponent(p)}` : fileUrl(p)),
+  /** What is in the folders among these paths: { path: songs }. */
+  filesIn: (paths) => ipcRenderer.invoke('files:in', paths),
   /** A file dropped or picked in the page: its path, which the page may read from now on (page-files.js). */
   pathFor: (file) => {
     const p = webUtils.getPathForFile(file);
@@ -90,15 +101,21 @@ contextBridge.exposeInMainWorld('stillDesktop', {
     onState: (cb) => ipcRenderer.on('listening:state', (_e, v) => cb(v)),
   },
   embedAudio: (windows) => ipcRenderer.invoke('embed:audio', windows),
-  measureSong: (src) => ipcRenderer.invoke('song:measure', src),
-  autoSong: (src) => ipcRenderer.invoke('song:auto', src),
-  listenSong: (src) => ipcRenderer.invoke('song:listen', src),
-  impactsOf: (src) => ipcRenderer.invoke('song:impacts', src),
+  ...(FFMPEG ? {
+    measureSong: (src) => ipcRenderer.invoke('song:measure', src),
+    autoSong: (src) => ipcRenderer.invoke('song:auto', src),
+    listenSong: (src) => ipcRenderer.invoke('song:listen', src),
+    impactsOf: (src) => ipcRenderer.invoke('song:impacts', src),
+  } : {}),
   embedClapText: (texts) => ipcRenderer.invoke('embed:clapText', texts),
   embedGemma: (texts, mode) => ipcRenderer.invoke('embed:gemma', texts, mode),
   embedGemmaAudio: (pcm) => ipcRenderer.invoke('embed:gemmaAudio', pcm),
   homeFind: () => ipcRenderer.invoke('home:find'),
   homeHello: (base) => ipcRenderer.invoke('home:hello', base),
+  /** This computer as the home (home-host.js): on(true), off(false), or how it stands; its address for a phone. */
+  homeHere: (on) => ipcRenderer.invoke('home:here', on),
+  homeAddress: () => ipcRenderer.invoke('home:address'),
+  onHomeHere: (cb) => ipcRenderer.on('home:here', (_e, v) => cb(v)),
   homeFetch: (base, route, opts) => ipcRenderer.invoke('home:fetch', base, route, opts),
   homeUpload: (base, token, id, file, meta) => ipcRenderer.invoke('home:upload', base, token, id, file, meta),
   deviceName: () => ipcRenderer.invoke('device:name'),

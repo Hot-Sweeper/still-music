@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -31,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -46,6 +48,8 @@ class LinkImportTest {
     private val url = "https://open.spotify.com/playlist/37i9dQZF1DX4WYpdgoIcn6?si=123"
     private val playlistId = "imported-road"
     private val posted = CopyOnWriteArrayList<String>()
+    private val looked = CopyOnWriteArrayList<String>()
+    private val got = CopyOnWriteArrayList<Boolean>()
     private val retries = AtomicInteger()
     private val polls = AtomicInteger()
     @Volatile private var failure: HomeError? = null
@@ -68,12 +72,19 @@ class LinkImportTest {
             when {
                 path == "/api/import" && method == "POST" -> {
                     val link = (data as JSONObject).getString("url")
+                    got.add(data.optBoolean("get", true))
                     posted.add(link)
                     failure?.let { throw it }
                     if ("?i=" in link) JSONObject().put("job", job().put("name", "Paper Moons").put("playlistId", JSONObject.NULL))
                         .put("playlist", JSONObject.NULL)
                     else JSONObject().put("job", job()).put("rev", 9).put("playlist",
                         Fixtures.playlist().raw.put("id", playlistId).put("name", "Night roads").put("updated", 42))
+                }
+                path == "/api/import/look" -> {
+                    looked.add((data as JSONObject).getString("text"))
+                    JSONObject().put("profile", false).put("name", "").put("songs", JSONArray()).put("lists", JSONArray().put(
+                        JSONObject().put("ref", "Apple Music:424242").put("url", data.getString("text")).put("kind", "album")
+                            .put("source", "Apple Music").put("name", "Afterglow").put("cover", JSONObject.NULL).put("total", 7)))
                 }
                 path == "/api/import" && method == "GET" -> {
                     polls.incrementAndGet()
@@ -91,6 +102,7 @@ class LinkImportTest {
 
     @After fun tearDown() {
         Home.hook = null
+        LinkReader.hook = null
         Web.searchHook = null
         Toasts.dismiss()
     }
@@ -113,7 +125,7 @@ class LinkImportTest {
     }
 
     private fun expect(text: String) {
-        rule.waitUntil(5000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5000) { shadowOf(Looper.getMainLooper()).idle(); rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
         settle(500)
         rule.onNodeWithText(text).assertIsDisplayed()
     }
@@ -222,15 +234,24 @@ class LinkImportTest {
         }
     }
 
-    @Test fun noPairingExplainsHowToConnectWithoutSendingAnything() {
+    @Test fun withoutAHomeAShareIsReadHereAndNothingIsSent() {
+        LinkReader.hook = { address, _ -> if ("/embed/playlist/" in address) embedPage("Night roads", listOf("One" to "Ada", "Two" to "Bo")) else throw ReadError(ReadError.Why.Away, "busy", 400) }
         show()
         rule.runOnIdle {
             Sync.leave()
             ui.imports.receive(share())
         }
-        expect(context.getString(R.string.link_connect))
+        expect("Night roads")
         rule.onNodeWithText("Import playlist").assertDoesNotExist()
+        assertEquals(Route.Bring, ui.stack().last())
+        rule.onNodeWithText("Bring 1 playlist over").performClick()
+        expect("1 playlist is here")
+        rule.runOnIdle {
+            val made = ui.library.now.playlists.single { "Spotify:37i9dQZF1DX4WYpdgoIcn6" in it.importedFrom }
+            assertEquals(listOf("One", "Two"), made.items.map { it.title })
+        }
         assertTrue(posted.isEmpty())
+        assertTrue(looked.isEmpty())
     }
 
     @Test fun unsupportedShareDoesNotStartAnImport() {
@@ -240,7 +261,7 @@ class LinkImportTest {
         assertTrue(posted.isEmpty())
     }
 
-    @Test fun libraryReadsOnlyAMusicLinkAndOpensTheSearchTab() {
+    @Test fun libraryReadsOnlyAMusicLinkAndOffersItsList() {
         Nav.use(NavLayout.ThreeTabs)
         val album = "https://music.apple.com/de/album/afterglow/424242"
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("album", album))
@@ -250,41 +271,47 @@ class LinkImportTest {
             ui.select(Page.Library)
         }
         settle()
-        // The Library has one +: it offers a new playlist or an import from a link.
+        // The Library has one +: it offers a new playlist or music from elsewhere.
         rule.onNodeWithContentDescription("Add playlists or songs").performClick()
         settle()
         rule.onNodeWithText("New playlist").assertIsDisplayed()
-        rule.onNodeWithText("Import from a link").performClick()
-        expect("Apple Music album")
-        assertEquals(album, ui.query)
-        assertEquals(Page.Search, ui.page)
-        rule.onNodeWithText("Import album").performClick()
-        expect("Getting 5 of 7 songs")
-        assertEquals(Route.Playlist(playlistId), ui.stack().last())
+        rule.onNodeWithText("Bring your music over").performClick()
+        expect("Afterglow")
+        assertEquals("", ui.query)
+        assertEquals(Page.Library, ui.page)
+        assertEquals(Route.Bring, ui.stack().last())
+        assertEquals(listOf(album), looked)
+        rule.onNodeWithText("Bring 1 playlist over").performClick()
+        expect("1 playlist is here")
         assertEquals(listOf(album), posted)
+        assertEquals(listOf(true), got)
+        rule.runOnIdle { assertTrue(ui.library.now.playlists.any { it.id == playlistId }) }
     }
 
-    @Test fun unrelatedClipLeavesTheFieldEmptyAndTheKeyboardCanImportOneSong() {
+    @Test fun unrelatedClipLeavesTheFieldEmptyAndAPasteCanImportOneSong() {
         val song = "https://music.apple.com/us/album/paper-moons/1234?i=5678"
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("note", "keep this private"))
         show()
         rule.runOnIdle { ui.select(Page.Library) }
         settle()
-        // The Library has one +: it offers a new playlist or an import from a link.
+        // The Library has one +: it offers a new playlist or music from elsewhere.
         rule.onNodeWithContentDescription("Add playlists or songs").performClick()
         settle()
         rule.onNodeWithText("New playlist").assertIsDisplayed()
-        rule.onNodeWithText("Import from a link").performClick()
+        rule.onNodeWithText("Bring your music over").performClick()
         settle()
-        assertEquals("", ui.query)
-        rule.onNodeWithText("Paste a Spotify or Apple Music link").assertIsDisplayed()
+        assertEquals("", ui.bring.field)
+        assertTrue(looked.isEmpty())
+        rule.onNodeWithText("Paste your Spotify profile link").assertIsDisplayed()
         rule.onNode(hasSetTextAction()).performTextInput(song)
         expect("Apple Music song")
         rule.onNodeWithText("Get song").assertIsDisplayed()
-        rule.onNode(hasSetTextAction()).performImeAction()
+        assertEquals("", ui.bring.field)
+        rule.onNodeWithText("Get song").performClick()
         expect("Getting “Paper Moons”.")
         assertEquals(listOf(song), posted)
-        assertEquals(Route.Library, ui.stack().last())
+        assertTrue(looked.isEmpty())
+        assertEquals(Route.Bring, ui.stack().last())
     }
 
     @Test fun ordinarySearchRecognizesALinkWithoutCallingSongSearch() {
@@ -299,5 +326,16 @@ class LinkImportTest {
         expect("Getting 5 of 7 songs")
         assertEquals(listOf(url), posted)
         assertTrue(found.isEmpty())
+    }
+
+    @Test fun theKeyboardImportsALinkTypedIntoSearch() {
+        show()
+        rule.runOnIdle { ui.openSearch() }
+        settle()
+        rule.onNode(hasSetTextAction()).performTextInput(url)
+        expect("Spotify playlist")
+        rule.onNode(hasSetTextAction()).performImeAction()
+        expect("Getting 5 of 7 songs")
+        assertEquals(listOf(url), posted)
     }
 }

@@ -15,7 +15,7 @@
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { parseLink, readLink, songKey } from './links.mjs';
+import { parseLink, readLink, readSongs, songKey } from './links.mjs';
 import { readSafe, writeSafe } from './safe-file.cjs';
 
 const WORKERS = 2;
@@ -34,7 +34,7 @@ const words = (s) => String(s || '').normalize('NFKD').replace(/\p{M}+/gu, '').t
 // Match the playlist clients even when a source id or a saved job points at a clip.
 const fitsLength = (item, track) => !!track && (!(item.seconds > 0 && track.duration > 0) || Math.abs(item.seconds - track.duration) <= 12);
 
-export async function createImports({ lib, save, bump, data, music, keepSong, sources, findKept, fetchCover }) {
+export async function createImports({ lib, save, bump, data, music, keepSong, sources, findKept, fetchCover, read = readLink, readIds = readSongs }) {
   const FILE = path.join(data, 'imports.json');
   const state = { jobs: [], ...await readSafe(FILE) };
   let timer = 0;
@@ -107,6 +107,7 @@ export async function createImports({ lib, save, bump, data, music, keepSong, so
   }
   /** Links the playlist's places to the saved songs, and drops a place that turned out to be a song it already has. */
   function link(job) {
+    likeArrived(job);
     const pl = job.playlistId && lib.playlists[job.playlistId];
     if (!pl || pl.deleted) return false;
     const byKey = new Map(job.items.filter((it) => it.trackId && fitsLength(it, lib.tracks[it.trackId])).map((it) => [it.key, it.trackId]));
@@ -132,19 +133,46 @@ export async function createImports({ lib, save, bump, data, music, keepSong, so
     return changed;
   }
 
+  /** Songs of a list of liked ones are liked here once they are here. A like given or taken back here wins. */
+  function likeArrived(job) {
+    if (!job.like) return;
+    lib.likes ||= {};
+    let any = false;
+    job.items.forEach((it, i) => {
+      if (it.liked || !it.trackId || !lib.tracks[it.trackId]) return;
+      it.liked = true;
+      // Older than any tap here, and in the order they had there.
+      if (!lib.likes[it.trackId]) { lib.likes[it.trackId] = { on: true, at: job.created - 1000 - i }; any = true; }
+    });
+    if (any) { bump(); save(); }
+  }
+
   /* --------------------------------------------------------------- jobs */
 
-  /** Reads a link, puts its playlist in place at once and queues the songs. */
-  async function start(url) {
+  /**
+   * Reads a link, puts its playlist in place at once and queues the songs. Instead of a link: `songs`, Spotify
+   * song ids, become the playlist `name` (Liked songs, copied in Spotify); `like` likes them here too as they
+   * arrive, the first of the list on top. `get: false` leaves the songs where they are: the playlist shows them
+   * as missing, to be got one by one or all at once from its page.
+   */
+  async function start(url, { songs, name, like = false, get = true } = {}) {
+    if (songs?.length) {
+      const got = await readIds(songs);
+      const title = String(name || '').trim().slice(0, 200) || 'Liked on Spotify';
+      return enter({ source: 'Spotify', kind: 'playlist', id: `songs:${words(title)}`, url: '', name: title, cover: null, ...got }, { like, get });
+    }
     const parsed = parseLink(url);
-    if (!parsed) throw Object.assign(new Error('Paste a public Spotify or Apple Music link to a playlist, album or song.'), { status: 400 });
+    if (!parsed || parsed.kind === 'profile') throw Object.assign(new Error('Paste a public Spotify or Apple Music link to a playlist, album or song.'), { status: 400 });
     const running = state.jobs.find((j) => j.ref === `${parsed.source}:${parsed.id}` && j.state === 'getting');
     if (running) return running;
-    const got = await readLink(url);
+    return enter(await read(url), { get });
+  }
+  async function enter(got, { like = false, get = true }) {
     const idx = index();
     const job = {
       id: crypto.randomUUID(), url: got.url, source: got.source, kind: got.kind, ref: `${got.source}:${got.id}`,
       name: got.name, partial: !!got.partial, created: Date.now(), state: 'getting', playlistId: null,
+      ...(like ? { like: true } : {}), ...(get ? {} : { left: true }),
       items: got.items.map((x) => ({ title: x.title, artist: x.artist, album: x.album, seconds: x.seconds, isrc: x.isrc, more: x.more, key: songKey(x.title, x.artist), state: 'waiting' })),
     };
     // The same song twice in one list counts once.
@@ -153,6 +181,7 @@ export async function createImports({ lib, save, bump, data, music, keepSong, so
     for (const it of job.items) {
       const t = inLibrary(it, idx);
       if (t) Object.assign(it, { state: 'have', trackId: t.id });
+      else if (!get) it.state = 'wanted';
     }
     if (got.kind !== 'song') {
       const pl = placeFor(got);
@@ -220,6 +249,7 @@ export async function createImports({ lib, save, bump, data, music, keepSong, so
     if (!sources.has('save')) { if (!busy) parkWanted(); return; }
     let any = false;
     for (const job of state.jobs) {
+      if (job.left) continue; // left missing by choice
       const wanted = job.items.filter((it) => it.state === 'wanted');
       if (!wanted.length) continue;
       for (const it of wanted) it.state = 'waiting';
@@ -311,7 +341,7 @@ export async function createImports({ lib, save, bump, data, music, keepSong, so
   function summary(job) {
     const by = (s) => job.items.filter((it) => it.state === s);
     return {
-      id: job.id, url: job.url, source: job.source, kind: job.kind, name: job.name,
+      id: job.id, ref: job.ref, url: job.url, source: job.source, kind: job.kind, name: job.name,
       playlistId: job.playlistId, playlistName: job.playlistName, merged: !!job.merged, partial: job.partial, first: !!job.first,
       state: job.state !== 'getting' ? job.state : lowDisk ? 'waiting for space' : Date.now() < pausedUntil ? 'waiting for the source' : job.state,
       ...(job.state === 'getting' && Date.now() < pausedUntil ? { resumes: pausedUntil, ...(limitedBy ? { limitedBy } : {}) } : {}),

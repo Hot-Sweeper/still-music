@@ -155,6 +155,8 @@ fun ChromeScrim(ui: Ui, modifier: Modifier) {
         )
         val area = Size(size.width, size.height + fade)
         onDrawBehind {
+            // A page with its own bar down here has its own fade under it (BringPage.kt).
+            if (ui.bring.foot) return@onDrawBehind
             // Follow the same top edge as PlayerLayer. The gradient clamps to solid canvas
             // below it, across the full width including the side gaps and rounded corners.
             val top = lerp(size.height - room.toPx(), 0f, ui.expand.value)

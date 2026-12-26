@@ -528,7 +528,7 @@ private fun SortSheetHost(ui: Ui) {
     }
 }
 
-/** The Library's + : a new playlist (named in the same sheet), one imported from a link, or songs from this phone. */
+/** The Library's + : a new playlist (named in the same sheet), music from elsewhere, or songs from this phone. */
 @Composable
 private fun AddChoices(ui: Ui) {
     val th = LocalStill.current
@@ -537,7 +537,7 @@ private fun AddChoices(ui: Ui) {
         ui.creatingPlaylist = true
         ui.adding = false
     }
-    MenuItem({ StillIcon(StillGlyph.Link, th.c.text) }, stringResource(R.string.import_link)) {
+    MenuItem({ StillIcon(StillGlyph.Import, th.c.text) }, stringResource(R.string.bring_title)) {
         ui.adding = false
         ui.imports.ask(context)
     }

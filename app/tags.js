@@ -1,6 +1,6 @@
 // Reads title, artist, album, explicit advisory, cover and quality straight from the file bytes.
 // MP3 (ID3v2.3/2.4), FLAC (STREAMINFO, Vorbis comments, PICTURE), Ogg Opus and
-// Vorbis (comments, METADATA_BLOCK_PICTURE) MP4 (advisory only) and WAV (fmt).
+// Vorbis (comments, METADATA_BLOCK_PICTURE) MP4 (its iTunes list) and WAV (fmt).
 // Anything else falls back to "Artist - Title" from the file name.
 
 export async function readTags(file) {
@@ -13,7 +13,7 @@ export async function readTags(file) {
     else if (magic.startsWith('ID3')) tags = await readId3(file);
     else if (magic === 'RIFF') tags = await readWav(file);
     else if (magic === 'OggS') tags = await readOgg(file);
-    else if (['m4a','mp4','alac','m4b','aac'].includes(ext)) tags.explicit = await mp4Advisory(file);
+    else if (['m4a','mp4','alac','m4b','aac'].includes(ext)) tags = { ...await readMp4(file), explicit: await mp4Advisory(file) };
   } catch (err) {
     console.warn('Tags unreadable in', file.name, err);
   }
@@ -39,6 +39,48 @@ function parseFileName(name) {
 // 1 is explicit, 4 is used by older encoders. 2 means clean.
 function advisory(value) {
   return /^(1|4|explicit)$/i.test(String(value ?? '').trim());
+}
+
+/** Title, artist, album and cover from the iTunes list (moov, udta, meta, ilst): each value sits in a data atom. */
+async function readMp4(file) {
+  let budget = 4096;
+  /** The atoms between two places: [name, where its body starts, where it ends]. */
+  async function* atoms(start, end) {
+    for (let p = start; p + 8 <= end && budget-- > 0;) {
+      const h = new Uint8Array(await file.slice(p, p + 16).arrayBuffer());
+      let size = u32(h, 0), body = p + 8;
+      if (size === 1) {
+        if (h.length < 16) return;
+        size = u32(h, 8) * 2 ** 32 + u32(h, 12);
+        body += 8;
+      } else if (size === 0) size = end - p;
+      const next = p + size;
+      if (next < body || next > end) return;
+      yield [latin1(h.subarray(4, 8)), body, next];
+      p = next;
+    }
+  }
+  let at = [0, file.size];
+  for (const name of ['moov', 'udta', 'meta', 'ilst']) {
+    let found = null;
+    for await (const [type, body, next] of atoms(...at)) if (type === name) { found = [body + (name === 'meta' ? 4 : 0), next]; break; }
+    if (!found) return {};
+    at = found;
+  }
+  const TEXT = { '©nam': 'title', '©ART': 'artist', aART: 'band', '©alb': 'album' };
+  const got = {};
+  for await (const [type, body, next] of atoms(...at)) {
+    if (!TEXT[type] && type !== 'covr') continue;
+    for await (const [inner, start, end] of atoms(body, next)) {
+      // Four bytes of type and four of locale come before the value.
+      if (inner !== 'data' || end - start <= 8 || end - start > 24 * 2 ** 20) continue;
+      const bytes = new Uint8Array(await file.slice(start + 8, end).arrayBuffer());
+      if (TEXT[type]) got[TEXT[type]] = new TextDecoder().decode(bytes).trim();
+      else got.cover = new Blob([bytes], { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' });
+      break;
+    }
+  }
+  return { title: got.title, artist: got.artist || got.band, album: got.album, cover: got.cover };
 }
 
 // Walk only the iTunes metadata path, skipping the media and artwork by size.

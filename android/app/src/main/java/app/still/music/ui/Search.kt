@@ -129,7 +129,6 @@ fun SearchScreen() {
         // screen first composes on (mid way to Search) must not take the focus picking Search gave.
         snapshotFlow { ui.tabs.settledPage }.drop(1).collect {
             if (ui.pages.getOrNull(it) != Page.Search) {
-                ui.imports.asking = false
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
@@ -382,6 +381,7 @@ fun SearchPill(
     flat: Boolean = false,
     /** How much of the flat pill's accent ring shows (search's open field has it whole). */
     ring: () -> Float = { 0f },
+    glyph: StillGlyph = StillGlyph.Search,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val th = LocalStill.current
@@ -414,8 +414,8 @@ fun SearchPill(
     ) {
         val glass = if (flat) HOME_GLASS else 22.dp
         Box(Modifier.size(if (flat) HOME_GLASS else SEARCH_GLASS_SLOT), contentAlignment = Alignment.Center) {
-            GlyphIcon(StillGlyph.Search, th.c.muted, glass)
-            GlyphIcon(StillGlyph.Search, th.c.text, glass, Modifier.graphicsLayer { alpha = lit() })
+            GlyphIcon(glyph, th.c.muted, glass)
+            GlyphIcon(glyph, th.c.text, glass, Modifier.graphicsLayer { alpha = lit() })
         }
         Spacer(Modifier.width(if (flat) HOME_TEXT_START - HOME_GLASS_START - HOME_GLASS else SEARCH_TEXT_START - SEARCH_GLASS_START - SEARCH_GLASS_SLOT))
         if (flat) androidx.compose.runtime.CompositionLocalProvider(LocalFlatPill provides homePillFill(th, 0f)) { content() } else content()
@@ -488,7 +488,7 @@ fun SearchFieldText(ui: Ui, modifier: Modifier = Modifier, close: (() -> Unit)? 
         Box(Modifier.weight(1f).onSizeChanged { boxW = it.width }, contentAlignment = Alignment.CenterStart) {
             // The hint: there while empty (coming in as a clear's words go), and over a page always, coming in as closing takes the words.
             if (q.isEmpty() || k != null) BasicText(
-                stringResource(if (ui.imports.asking) R.string.paste_link else R.string.search_hint),
+                stringResource(R.string.search_hint),
                 Modifier.graphicsLayer {
                     val a = if (ui.query.isEmpty()) ((0.45f - ghostK.value) / 0.45f).coerceIn(0f, 1f) else k?.let { hintAlpha(it()) } ?: 0f
                     alpha = a; SearchFieldSeen.hint = a
@@ -508,6 +508,8 @@ fun SearchFieldText(ui: Ui, modifier: Modifier = Modifier, close: (() -> Unit)? 
             BasicTextField(
                 q,
                 {
+                    // Pasted in one go: a profile, a pile of links, or without a home any list, has its own page.
+                    if (ui.imports.tookPaste(ui.query, it)) return@BasicTextField
                     if (it != ui.query) app.still.music.Perf.start("search")
                     // Typing on while a clear's words still fade: they go at once.
                     if (ghost.isNotEmpty() && it.isNotEmpty()) { ghost = ""; scope.launch { ghostK.snapTo(0f) } }
@@ -580,14 +582,14 @@ fun SearchResults(ui: Ui, list: androidx.compose.foundation.lazy.LazyListState, 
     val q = ui.query
 
     // Keep music links out of ordinary search, including searches through third party plugins.
-    if (MusicLink.looksLikeLink(q) || (ui.imports.asking && q.isBlank())) {
+    if (MusicLink.looksLikeLink(q)) {
         val link = remember(q) { MusicLink.parse(q) }
         val side = LocalFrame.current.side
         LazyColumn(modifier, list, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = side, end = side, top = top)) {
             item(key = "import") {
                 if (link != null) ImportCard(ui.imports, link)
                 else {
-                    SectionHeader(stringResource(R.string.import_link))
+                    SectionHeader(stringResource(R.string.bring_title))
                     Note(stringResource(linkHint(q)))
                 }
             }

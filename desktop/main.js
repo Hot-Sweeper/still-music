@@ -1,7 +1,8 @@
 // Still Music on the computer: a frameless Electron window around ../app.
 // The library on this machine is a list of file paths. Songs that live only
 // at home are copied into the keep folder (Music/Still Music, or the one picked in Settings).
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, nativeImage, powerMonitor, utilityProcess } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, nativeImage, powerMonitor, protocol, utilityProcess } = require('electron');
+const { existsSync } = require('node:fs');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -40,6 +41,12 @@ const { createUpdates, mayApply } = require('./updates.js');
 const { musicDialog, exportsDialog, folderDialog } = require('./file-dialogs.js');
 const { openedPaths, againArgs } = require('./opened-files.js');
 const pageFiles = require('./page-files.js').createPageFiles();
+const longFiles = require('./long-files.js');
+longFiles.register(protocol);
+app.whenReady().then(() => longFiles.serve(protocol, pageFiles.isSong));
+// Looked for once: installed later, it is used from the next start.
+const hasProgram = (name) => (process.env.PATH || '').split(path.delimiter).some((dir) => dir && existsSync(path.join(dir, process.platform === 'win32' ? `${name}.exe` : name)));
+const FFMPEG = hasProgram('ffmpeg');
 let updates = null;
 let appDir = path.join(__dirname, '..', 'app');
 // Started again by Update by itself while the window was put away: it comes back put away.
@@ -60,6 +67,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       sandbox: true,
+      additionalArguments: FFMPEG ? [] : ['--still-no-ffmpeg'],
       // A music player keeps its timing when hidden or minimized: crossfades
       // are timed to the beat, and throttled timers would fire a second late.
       backgroundThrottling: false,
@@ -159,12 +167,12 @@ ipcMain.handle('pick:exports', async (e, words) => {
   return Promise.all(r.filePaths.map(describe));
 });
 
-// Folders are walked for audio files, two levels deep at most per pick, in the order of their names.
+// Folders are walked for audio files, in the order of their names; the limit ends a link that leads back into itself.
 const byName = new Intl.Collator(undefined, { numeric: true }).compare;
 async function walk(p, depth = 0) {
   const st = await fs.stat(p);
   if (st.isFile()) return AUDIO.test(p) ? [await describe(p)] : [];
-  if (!st.isDirectory() || depth > 3) return [];
+  if (!st.isDirectory() || depth > 8) return [];
   const out = [];
   for (const name of (await fs.readdir(p)).sort(byName)) {
     if (name.startsWith('.')) continue;
@@ -196,12 +204,34 @@ ipcMain.handle('scan:downloads', async () => {
   } catch { return []; }
 });
 
+/** Folders dropped on the window: the songs in each, by its path. What is no folder is left out. */
+ipcMain.handle('files:in', async (_e, paths) => {
+  const out = {};
+  for (const p of (Array.isArray(paths) ? paths : []).filter((p) => pageFiles.mayRead(p))) {
+    try { if ((await fs.stat(p)).isDirectory()) out[p] = await walk(p); } catch {} // gone meanwhile
+  }
+  return out;
+});
 ipcMain.on('file:given', (_e, p) => pageFiles.give(p));
 ipcMain.handle('file:read', async (_e, p) => {
   if (!pageFiles.mayRead(p)) throw new Error('not a song, nor a file you gave');
   const buf = await fs.readFile(p);
   return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
 });
+/* Bringing playlists over without a home: the home's own reader (server/links.mjs), run here. Only names, lengths and covers. */
+const links = () => import(pathToFileURL(path.join(__dirname, '..', 'server', 'links.mjs')).href);
+const COVERS = /^https:\/\/([\w-]+\.)*(scdn\.co|spotifycdn\.com|mzstatic\.com)\//;
+const said = (job) => job.catch((err) => { console.warn('bring over', err.message); return { error: err.message, code: err.code || 'away' }; });
+ipcMain.handle('bring:look', (_e, text) => said(links().then((l) => l.lookAt(String(text || '').slice(0, 4e6)))));
+ipcMain.handle('bring:read', (_e, { url, songs, name } = {}) => said(links().then(async (l) => {
+  if (Array.isArray(songs)) return { name: String(name || ''), ...(await l.readSongs(songs.map(String))) };
+  const got = await l.readLink(String(url || ''));
+  let cover = null;
+  if (COVERS.test(got.cover || '')) {
+    try { const r = await fetch(got.cover, { signal: AbortSignal.timeout(15000) }); if (r.ok) cover = { type: 'image/jpeg', bytes: new Uint8Array(await r.arrayBuffer()) }; } catch { /* drawn from its songs then */ }
+  }
+  return { name: got.name, items: got.items, partial: !!got.partial, cover };
+})));
 ipcMain.handle('file:exists', async (_e, p) => fs.access(p).then(() => true, () => false));
 ipcMain.handle('file:url', (_e, p) => pathToFileURL(p).href);
 ipcMain.on('file:show', (_e, p) => shell.showItemInFolder(p));
@@ -212,7 +242,7 @@ ipcMain.on('file:show', (_e, p) => shell.showItemInFolder(p));
 const { execFile } = require('node:child_process');
 const { createReadStream } = require('node:fs');
 const HOME_PORT = 4747;
-const tsStatus = () => new Promise((res) => execFile(process.platform === 'win32' ? 'C:\\Program Files\\Tailscale\\tailscale.exe' : 'tailscale', ['status', '--json'], { timeout: 6000 }, (err, out) => {
+const tsStatus = () => new Promise((res) => execFile(process.platform === 'win32' ? 'C:\\Program Files\\Tailscale\\tailscale.exe' : 'tailscale', ['status', '--json'], { timeout: 6000, windowsHide: true }, (err, out) => {
   try { res(err ? null : JSON.parse(out)); } catch { res(null); }
 }));
 async function hello(base) {
@@ -245,7 +275,18 @@ ipcMain.handle('home:find', async () => {
   return { tailscale: !!st, homes: [...byName.values()] };
 });
 ipcMain.handle('home:hello', (_e, base) => hello(base));
+/* This computer as the home (home-host.js). */
+const homeHost = require('./home-host.js').createHomeHost({
+  server: path.join(__dirname, '..', 'server'), profile: app.getPath('userData'), name: os.hostname(),
+  musicDir: process.env.STILL_MUSIC_PROFILE ? path.join(process.env.STILL_MUSIC_PROFILE, 'Music') : app.getPath('music'),
+  port: +process.env.STILL_MUSIC_PORT || HOME_PORT,
+  say: (v) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('home:here', v); },
+});
+app.on('will-quit', () => homeHost.close());
+ipcMain.handle('home:here', (_e, on) => (on === true ? homeHost.on() : on === false ? homeHost.off() : homeHost.state()));
+ipcMain.handle('home:address', () => homeHost.address());
 ipcMain.handle('home:fetch', async (_e, base, route, { method = 'GET', token, body, timeout } = {}) => {
+  if (base === homeHost.base) await homeHost.ready();
   const r = await fetch(`${base}${route}`, {
     method,
     headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -263,12 +304,13 @@ ipcMain.handle('home:upload', async (_e, base, token, id, file, meta) => {
   const st = await fs.stat(file);
   const r = await fetch(`${base}/api/songs/${id}`, {
     method: 'PUT',
-    headers: { authorization: `Bearer ${token}`, 'content-length': String(st.size), 'x-still-meta': Buffer.from(JSON.stringify(meta)).toString('base64') },
+    headers: { authorization: `Bearer ${token}`, 'content-length': String(st.size), ...(base === homeHost.base ? { 'x-still-file': Buffer.from(file).toString('base64') } : {}), 'x-still-meta': Buffer.from(JSON.stringify(meta)).toString('base64'), 'x-still-twin': '1' },
     body: createReadStream(file),
     duplex: 'half',
     signal: AbortSignal.timeout(30 * 60000),
   });
-  return { status: r.status };
+  // The home may know this song already, under an id of its own (home.js).
+  return { status: r.status, id: r.ok ? (await r.json().catch(() => null))?.id : null };
 });
 ipcMain.handle('device:name', () => os.hostname());
 // What this computer is (laptop, desktop) and what it plays through now (desktop/audio-out.js),
@@ -508,6 +550,7 @@ else {
   Shell.windowMenu();
   Shell.serveEdit();
   app.whenReady().then(() => quietReady).then(startUpdates).then(createWindow);
+  app.whenReady().then(() => homeHost.resume());
   // Tests and screenshots never touch the computer's service: STILL_NO_SYNC.
   if (!process.env.STILL_NO_SYNC) app.whenReady().then(() => new Promise((r) => setTimeout(r, 3000))).then(syncHostNow).then((h) => h.repair()).catch(() => {});
 }

@@ -26,7 +26,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        ui?.imports?.receive(intent)
+        ui?.let { take(it, intent) }
+    }
+
+    /** What another app or the camera handed over, once: not again after a rotation, nor when opened from the recents. */
+    private fun take(ui: Ui, intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        ui.imports.receive(intent)
+        ui.join.receive(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,7 +43,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             StillMusicUi(Playback, StillMusicApp.instance.library, Sound.theme) {
                 ui = it
-                if (savedInstanceState == null) it.imports.receive(intent)
+                // After this first composition, not within it: what it opens starts reading at once.
+                if (savedInstanceState == null) window.decorView.post { take(it, intent) }
             }
         }
         // Whatever moves moves at the display's full rate (120 Hz on the Pixel): this panel's "normal" content category

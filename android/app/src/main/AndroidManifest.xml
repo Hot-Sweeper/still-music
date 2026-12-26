@@ -19,6 +19,8 @@
         <intent>
             <action android:name="app.still.plugin.MUSIC_SOURCE" />
         </intent>
+        <!-- Offered to open when a home is out of reach. -->
+        <package android:name="com.tailscale.ipn" />
     </queries>
 
     <application
@@ -51,6 +53,13 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- The code a computer shows, scanned with the phone's camera (ui/JoinHome.kt). It only ever opens a question. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stillmusic" android:host="join" />
             </intent-filter>
         </activity>
         <!-- The player: a Media3 session, so the lock screen, headphones, cars and watches can drive it. -->

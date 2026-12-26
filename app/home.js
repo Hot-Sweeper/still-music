@@ -36,7 +36,7 @@ export function createHome({ NATIVE, store }) {
   async function request(base, route, { method = 'GET', token, body, timeout } = {}) {
     if (NATIVE?.homeFetch) {
       const r = await NATIVE.homeFetch(base, route, { method, token, body, timeout });
-      if (r.status >= 400) throw Object.assign(new Error(r.json?.error || r.text || `home said ${r.status}`), { status: r.status });
+      if (r.status >= 400) throw Object.assign(new Error(r.json?.error || r.text || `home said ${r.status}`), { status: r.status, code: r.json?.code });
       return r.json;
     }
     const r = await fetch(`${base}${route}`, {
@@ -45,7 +45,12 @@ export function createHome({ NATIVE, store }) {
       body: body ? JSON.stringify(body) : undefined,
       ...(timeout ? { signal: AbortSignal.timeout(timeout) } : {}),
     });
-    if (!r.ok) throw Object.assign(new Error(await r.text()), { status: r.status });
+    if (!r.ok) {
+      const text = await r.text();
+      let said = null;
+      try { said = JSON.parse(text); } catch {}
+      throw Object.assign(new Error(said?.error || text), { status: r.status, code: said?.code });
+    }
     return r.json();
   }
   async function hello(base) {
@@ -105,14 +110,15 @@ export function createHome({ NATIVE, store }) {
       if (t.path && NATIVE?.homeUpload) {
         const r = await NATIVE.homeUpload(conf.base, conf.token, t.id, t.path, meta);
         if (r.status >= 400) throw new Error(`home said ${r.status}`);
-        return;
+        return r.id || t.id;
       }
       const file = await getFile(t);
       const bytes = new TextEncoder().encode(JSON.stringify(meta));
       let s = '';
       for (const b of bytes) s += String.fromCharCode(b);
-      const r = await fetch(`${conf.base}/api/songs/${t.id}`, { method: 'PUT', headers: { authorization: `Bearer ${conf.token}`, 'x-still-meta': btoa(s) }, body: file });
+      const r = await fetch(`${conf.base}/api/songs/${t.id}`, { method: 'PUT', headers: { authorization: `Bearer ${conf.token}`, 'x-still-meta': btoa(s), 'x-still-twin': '1' }, body: file });
       if (!r.ok) throw new Error(`home said ${r.status}`);
+      return (await r.json().catch(() => null))?.id || t.id;
     },
   };
 }

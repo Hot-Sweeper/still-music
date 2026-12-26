@@ -974,6 +974,118 @@ p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-
 
 
 /* Empty state: what to do next, nothing else. */
+/* Bring your music over (bring.js): the kit's pill for the link, then the shelves' tiles to pick from.
+   A picked cover stands forward with a check on it, the others step back. */
+.bring { padding-bottom: 28px; }
+/* Connect your phone (join.js): a small card, the code flush in its corner. One centre for every curve there:
+   everything is counted in dots of the code: a corner mark is round by 3, the light tile by 6, the card by 8.
+   The code is dark on a light tile, or in the light theme on the card itself: a camera has to read it. */
+.st-review.join-sheet {
+  --tile: calc(var(--across, 35) * var(--dot, 4.3px)); --gap: calc(2 * var(--dot, 4.3px)); --tile-r: calc(6 * var(--dot, 4.3px));
+  width: min(400px, calc(100% - 24px)); padding: 18px;
+  border-radius: calc((var(--tile-r) + var(--gap)) * var(--still-radius, 1));
+}
+.st-review.join-sheet.is-card { padding: var(--gap); }
+.st-review.join-sheet > .st-review-body.st-review-body.st-review-body { margin: 0; padding: 0; overflow: visible; }
+.join-sheet.is-card > .st-review-body { display: grid; grid-template-columns: var(--tile) minmax(0, 1fr); gap: 18px; align-items: center; }
+.join-sheet h2 { font-size: calc(16px * var(--st-type)); line-height: 1.25; text-wrap: balance; }
+.join-words p { margin: 6px 0 0; color: var(--muted); font-size: calc(12.5px * var(--st-type)); line-height: 1.4; overflow-wrap: anywhere; }
+.is-card .join-words { padding: 4px 12px 4px 0; }
+/* Its centre is the card's own corner's. */
+.is-card > .st-review-foot { position: absolute; top: 0; right: 0; margin: 0; }
+.is-card .join-close { width: 28px; height: 28px; margin: calc(var(--tile-r) + var(--gap) - 14px) calc(var(--tile-r) + var(--gap) - 14px) 0 0; }
+.is-card .join-close .ic { width: 14px; height: 14px; }
+.is-card .join-words h2 { padding-right: 24px; }
+.join-pic { width: var(--tile); height: var(--tile); border-radius: calc(var(--tile-r) * var(--still-radius, 1)); }
+.join-pic.is-waiting { background: var(--fill-hover); }
+.join-pic > span { display: block; }
+.join-pic svg { display: block; width: var(--tile); height: var(--tile); overflow: visible; color: var(--bg); fill: currentColor; }
+:root[data-theme="light"] .join-pic svg { color: var(--text); }
+.code-tile { fill: var(--text); rx: calc(6px * var(--still-radius, 1)); }
+:root[data-theme="light"] .code-tile { fill: none; }
+.join-pic .ring { fill: none; stroke: currentColor; rx: calc(2.5px * var(--still-radius, 1)); }
+.code-eye .core { rx: calc(1px * var(--still-radius, 1)); }
+.code-dots { stroke: currentColor; stroke-width: .86; stroke-linecap: round; animation: code-dot 320ms calc(120ms + var(--i) * 26ms) var(--ease-overshoot) backwards; }
+.code-eye, .code-eye .core { transform-box: fill-box; transform-origin: center; animation: code-eye 380ms calc(var(--i) * 45ms) var(--ease-overshoot) backwards; }
+.code-eye .core { animation-delay: calc(90ms + var(--i) * 45ms); }
+.code-tile { transition: fill 200ms 60ms var(--ease-out); }
+.is-going .code-tile { fill: var(--still-switch-on); }
+.join-pic svg > g { transform-box: view-box; transform-origin: center; }
+.is-going svg > g { opacity: 0; transform: translate(3px, 3px) scale(.12) rotate(24deg); transition: transform 240ms var(--ease-in-out), opacity 60ms 180ms; }
+/* Joined: the tile is a small round tick, and the card a pill around it. */
+.join-sheet.is-done { --tile: 44px; --tile-r: 22px; width: max-content; max-width: calc(100% - 24px); }
+.is-done > .st-review-body { gap: 13px; }
+.is-done .join-words { padding: 0 48px 0 0; white-space: nowrap; }
+/* The words are wiped in by a gleam of the tick's green, the second line a moment after the first. */
+.is-done .join-words :is(h2, p) {
+  --ink: var(--text); padding: 0; overflow: hidden; text-overflow: ellipsis;
+  background: linear-gradient(100deg, var(--ink) 40%, var(--still-switch-on) 47%, color-mix(in srgb, var(--still-switch-on), var(--text) 75%) 51%, transparent 59%) 0 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: join-gleam 820ms 170ms var(--ease-out) backwards;
+}
+.is-moving .join-words :is(h2, p) { overflow: visible; }
+.is-done .join-words h2 { font-size: calc(14px * var(--st-type)); }
+.is-done .join-words p { --ink: var(--muted); margin-top: 1px; animation-delay: 260ms; }
+.join-pic.is-in { display: grid; place-items: center; background: var(--still-switch-on); }
+.join-pic.is-in svg { width: 60%; height: 60%; }
+.code-tick { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: code-tick 340ms 140ms var(--ease-out) backwards; }
+@keyframes join-gleam { from { background-position: 100% 0; } }
+.join-rows { margin-top: 14px; border-radius: calc((var(--tile-r) + var(--gap) - 18px) * var(--still-radius, 1)); background: var(--st-tint); }
+.join-rows .join-row { grid-template-columns: auto minmax(0, 1fr); }
+.join-rows .join-row + .join-row { box-shadow: inset 0 1px 0 var(--st-hairline); }
+.join-row > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.join-row small { color: var(--muted); font-size: calc(12.5px * var(--st-type)); }
+.join-row .join-ic { display: grid; place-items: center; width: 24px; color: var(--muted); }
+.join-run { display: block; margin-top: 14px; padding: 11px 14px; border-radius: calc((var(--tile-r) + var(--gap) - 18px) * var(--still-radius, 1)); background: var(--st-tint); font-size: calc(12.5px * var(--st-type)); user-select: all; overflow-wrap: anywhere; }
+.join-sheet:not(.is-card) > .st-review-foot { margin-top: 14px; }
+@keyframes code-dot { from { stroke-width: 0; } }
+@keyframes code-eye { from { transform: scale(0); } }
+@keyframes code-tick { from { stroke-dashoffset: 1; } }
+@media (prefers-reduced-motion: reduce) { .code-dots, .code-eye, .code-eye .core, .code-tick, .is-done .join-words :is(h2, p) { animation: none; } }
+
+.bring-head { max-width: 600px; margin: 0 auto; padding: clamp(28px, 7vh, 84px) 0 22px; text-align: center; transition: padding var(--still-dur-slide, 240ms) var(--ease); }
+.has-lists .bring-head { padding-top: 22px; }
+.bring-head h1 { margin: 0 0 8px; font-size: calc(32px * var(--st-type)); text-wrap: balance; }
+.bring-head .sub { text-wrap: balance; }
+.bring-field { margin: 0 auto; }
+.empty-state .bring-field { margin: 26px auto 0; }
+.bring-says { min-height: 1.4em; margin: 10px 0 0; text-align: center; color: var(--muted); font-size: calc(13px * var(--st-type)); }
+.bring-none { max-width: 520px; margin: 14px auto 0; text-align: center; text-wrap: balance; }
+.bring-help { display: grid; gap: 4px; max-width: 600px; margin: 22px auto 0; }
+.bring-how { display: flex; align-items: flex-start; gap: 14px; padding: 12px 14px; border-radius: var(--r); text-align: left; }
+.bring-how > .ic { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--muted); }
+.bring-how b { display: block; font-weight: 600; }
+.bring-how small { display: block; margin-top: 2px; color: var(--muted); font-size: calc(13px * var(--st-type)); line-height: 1.45; }
+button.bring-how { transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
+button.bring-how:hover { background: var(--fill-hover); }
+button.bring-how:active { background: var(--fill-press); scale: .98; transition-duration: var(--still-dur-press-in); }
+.bring-tile .cover { transition: opacity 240ms var(--ease-out); }
+.bring-tile:is([aria-pressed="false"], .is-waiting) .cover { opacity: .38; }
+.bring-tile[aria-pressed="false"]:hover .cover { opacity: .62; }
+.bring-tile[disabled] { opacity: 1; cursor: default; }
+.bring-mark {
+  position: absolute; right: 10px; bottom: 10px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--text); color: var(--bg); opacity: 0; scale: .8;
+  transition: opacity var(--hover) var(--ease-out), scale 240ms var(--still-ease-overshoot, var(--ease));
+}
+.bring-mark .ic { width: 18px; height: 18px; }
+.bring-tile:is([aria-pressed="true"], .is-coming, .is-here) .bring-mark { opacity: 1; scale: 1; }
+.bring-tile:is(.is-waiting, .is-failed) .bring-mark { opacity: 0; }
+.bring-tile.is-failed .a { color: var(--still-danger, var(--muted)); }
+/* What happens with the picked ones, always in reach. */
+.bring-bar {
+  position: sticky; bottom: 60px; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  max-width: 600px; margin: 26px auto 0; padding: 10px 10px 10px 20px; border-radius: max(calc(29px * var(--st-r)), var(--st-round));
+  background: var(--bg); box-shadow: inset 0 0 0 1px var(--edge);
+}
+.bring-bar .btn { flex: none; }
+.bring-line { display: grid; min-width: 0; text-align: left; }
+.bring-line b { font-weight: 600; }
+.bring-line small { color: var(--muted); font-size: calc(13px * var(--st-type)); }
+.bring-get { display: flex; align-items: center; gap: 16px; min-width: 0; text-align: left; }
+.bring-get .st-switch { flex: none; order: -1; }
+@media (prefers-reduced-motion: reduce) { .bring-head, .bring-tile .cover, .bring-mark { transition: none; } .bring-mark { scale: 1; } }
+
 .empty-state { max-width: 680px; margin: 12vh auto 0; text-align: center; }
 .empty-state .mark { width: 54px; height: 40px; fill: var(--faint); margin-bottom: 18px; }
 .empty-state .btns { justify-content: center; }
@@ -1771,7 +1883,9 @@ img, a { -webkit-user-drag: none; }
 .desk .top :is(a, button, label, input) { -webkit-app-region: no-drag; }
 @media (max-width: 760px) { .desk .top { -webkit-app-region: drag; } }
 @media (min-width: 761px) {
-  .desk .win-grab { display: block; position: fixed; inset: 0 0 auto 0; height: 18px; z-index: 34; -webkit-app-region: drag; }
+  /* Not over the corner the controls live in: the system takes the pointer in a drag region, the page would
+     think it left, and the controls would go just as the pointer reaches the window's very corner. */
+  .desk .win-grab { display: block; position: fixed; inset: 0 264px auto 0; height: 18px; z-index: 34; -webkit-app-region: drag; }
 }
 /* -------------------------------------------- Still's top controls
    Ported as is from still-browser/firefox/chrome/content/still-window.css
@@ -2284,6 +2398,9 @@ h1.rename:focus { background: var(--fill-press); box-shadow: inset 0 0 0 1px var
   .quick .t { font-size: calc(13px * var(--st-type)); }
   .quick .fab { display: none; }
   .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bring-bar { border-radius: calc(var(--r) + 10px * var(--still-radius, 1)); flex-direction: column; align-items: stretch; padding: 14px; bottom: calc(var(--tab-h) + 8px + var(--safe-bottom, env(safe-area-inset-bottom))); }
+  .bring-field input:placeholder-shown ~ .st-search-action { display: none; }
+  .bring-bar .btn { justify-content: center; }
   .fab { display: none; }
   .thead { display: none; }
   .thead, .tr, .tracks.noalbum .tr { grid-template-columns: 26px minmax(0, 1fr) 36px 44px; gap: 10px; padding-left: 4px; padding-right: 6px; }
