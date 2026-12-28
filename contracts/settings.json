@@ -140,7 +140,7 @@
     {
       "key": "player.goosebumps",
       "type": "switch",
-      "default": false,
+      "default": true,
       "title": "set.hits",
       "line": "set.hitsNote"
     },

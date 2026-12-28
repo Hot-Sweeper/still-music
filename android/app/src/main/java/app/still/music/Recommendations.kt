@@ -122,14 +122,14 @@ object Recommendations {
      * profile learned on top, within ±4. [fresh]: never liked, played, skipped or otherwise noticed here.
      */
     class Vote(val id: String, val weight: Double, val fresh: Boolean, val last: Long, val artist: String,
-               val local: Contribution, val total: Contribution)
+               val local: Contribution, val total: Contribution, val title: String = "")
 
     /** The votes of every song shown, as both rankers and home's discovery get them. */
     class Votes(val list: List<Vote>, val model: ListeningProfile.Model) {
         val byId = list.associateBy { it.id }
         /** The song rows for /api/recommend and /api/discover: [id, weight, fresh]. */
         fun signals(): JSONArray = JSONArray().apply { for (v in list) put(JSONArray().put(v.id).put(v.weight).put(v.fresh)) }
-        fun rows() = list.map { ListeningProfile.Row(it.id, it.artist, it.fresh, it.weight, it.last) }
+        fun rows() = list.map { ListeningProfile.Row(it.id, it.artist, it.fresh, it.weight, it.last, it.title) }
     }
 
     /** A song's sound tag for the profile: the id of the sound mix it is in (nothing shown, nothing sent). */
@@ -156,7 +156,7 @@ object Recommendations {
             val total = local.combine(others[t.id])
             val weight = total.weight(taste.liked)
             Vote(t.id, weight, !taste.liked && !total.noticed && weight == 0.0, taste.last,
-                t.artist.trim().lowercase(), local, total)
+                t.artist.trim().lowercase(), local, total, t.title)
         }, model)
     }
 
@@ -185,7 +185,7 @@ object Recommendations {
             }
             if (candidates.isEmpty()) return Preference.rankBy(songs, interest = r.interest, signal = ::signal)
             // Never mutate the vectors that are playing. Compare a bounded preview batch in a private copy.
-            val batch = songs.map { SoundSpace.Song(it.id, it.clap, it.eg, null, it.artist) }.toMutableList()
+            val batch = songs.map { SoundSpace.Song(it.id, it.clap, it.eg, null, it.artist, it.title) }.toMutableList()
             for ((i, x) in candidates.withIndex()) {
                 val clap = Listening.unpack(x.raw.opt("clap")) ?: continue
                 val eg = Listening.unpack(x.raw.opt("eg")) ?: continue
@@ -269,7 +269,9 @@ object Recommendations {
                 if (fit.scores.isEmpty()) null else fit.picks.mapNotNull { it.removePrefix("preview:").toIntOrNull() }.toSet()
             }
             ensureActive()
-            val next = Discover.Cache(now, now, cache.turn + 1, if (haul.homeLacks) now + Discover.NO_HOME_MS else cache.noHomeUntil, haul.releases, haul.suggestions)
+            // Earlier finds still valid stay behind the new ones: a run that finds little leaves the rows full.
+            val (news, finds) = Discover.merged(haul.releases, haul.suggestions, cache, seeds.kept, now)
+            val next = Discover.Cache(now, now, cache.turn + 1, if (haul.homeLacks) now + Discover.NO_HOME_MS else cache.noHomeUntil, news, finds)
             Discover.save(cacheFile, next)
             val (r, s) = Discover.shown(next, seeds.kept, now)
             val me = coroutineContext[Job]

@@ -39,9 +39,9 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Pause */
     Pause("pause", "M6.6 5.4h3.6v13.2H6.6Z M13.8 5.4h3.6v13.2h-3.6Z", fill = true, stroke = 1.6f),
     /** Next song */
-    SkipNext("skip-next", "M3 6.5 12 12 3 17.5Z M11.5 6.5 20.5 12 11.5 17.5Z", fill = true, stroke = 2.2f),
+    SkipNext("skip-next", "M3.25 6.5 12.25 12 3.25 17.5Z M11.75 6.5 20.75 12 11.75 17.5Z", fill = true, stroke = 2.2f),
     /** Previous song */
-    SkipPrevious("skip-previous", "M21 6.5 12 12 21 17.5Z M12.5 6.5 3.5 12 12.5 17.5Z", fill = true, stroke = 2.2f),
+    SkipPrevious("skip-previous", "M20.75 6.5 11.75 12 20.75 17.5Z M12.25 6.5 3.25 12 12.25 17.5Z", fill = true, stroke = 2.2f),
     /** Shuffle */
     Shuffle("shuffle", "M4 7.5h3c4.2 0 5.8 9 10 9h3 M4 16.5h3c1.5 0 2.6-1.1 3.5-2.6 M20 7.5h-3c-1.5 0-2.6 1.1-3.5 2.6 M17.5 5 20 7.5 17.5 10 M17.5 14 20 16.5 17.5 19"),
     /** Repeat the list */
@@ -49,7 +49,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Repeat one song */
     RepeatOne("repeat-one", "M5 11.5V10a2.5 2.5 0 0 1 2.5-2.5H19 M16.5 5 19 7.5 16.5 10 M19 12.5V14a2.5 2.5 0 0 1-2.5 2.5H5 M7.5 19 5 16.5 7.5 14 M11.3 10.8l1.2-.8v4"),
     /** The queue */
-    Queue("queue", "M4 6.5h16 M4 11.5h16 M4 16.5h8.5 M16 14v5l4-2.5Z"),
+    Queue("queue", "M 4 5.75 h 16 M 4 10.75 h 16 M 4 15.75 h 8.5 M 16 13.25 v 5 l 4 -2.5 Z"),
     /** Play next */
     PlayNext("play-next", "M4 6.5h9 M4 11.5h6 M4 16.5h6 M17 19.5V10 M13.6 13.4 17 10l3.4 3.4"),
     /** Add to queue */
@@ -61,9 +61,9 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Liked */
     HeartFilled("heart-filled", "M12 19.6s-7.6-4.5-7.6-10.1A4.3 4.3 0 0 1 12 7.1a4.3 4.3 0 0 1 7.6 2.4c0 5.6-7.6 10.1-7.6 10.1Z", fill = true),
     /** Keep (Still Music’s like: a gem instead of a heart) */
-    Gem("gem", "M7.3 4.8h9.4l3.8 4.9L12 19.4 3.5 9.7Z M3.5 9.7h17 M9.7 4.8 8.5 9.7 M14.3 4.8l1.2 4.9"),
+    Gem("gem", "M 7.3 4.7 h 9.4 l 3.8 4.9 L 12 19.3 3.5 9.6 Z M 3.5 9.6 h 17 M 9.7 4.7 8.5 9.6 M 14.3 4.7 l 1.2 4.9"),
     /** Kept */
-    GemFilled("gem-filled", "M7.3 4.8h9.4l3.8 4.9L12 19.4 3.5 9.7Z", fill = true),
+    GemFilled("gem-filled", "M 7.3 4.7 h 9.4 l 3.8 4.9 L 12 19.3 3.5 9.6 Z", fill = true),
     /** More actions */
     More("more", "M5.5 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z M12 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z M18.5 13.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z", fill = true, stroke = 0f),
     /** Radio, endless similar songs */
@@ -91,9 +91,9 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Album */
     Album("album", "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17Z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"),
     /** Artist, person */
-    Artist("artist", "M12 12a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z M5 20a7 7 0 0 1 14 0"),
+    Artist("artist", "M 12 11.6 a 3.6 3.6 0 1 0 0 -7.2 3.6 3.6 0 0 0 0 7.2 Z M 5 19.6 a 7 7 0 0 1 14 0"),
     /** Playlist */
-    Playlist("playlist", "M4 6.5h11 M4 11.5h11 M4 16.5h6.5 M18.5 16.8V6.3l2.6 1 M18.5 16.8a2.35 2.35 0 1 1-4.7 0 2.35 2.35 0 0 1 4.7 0Z"),
+    Playlist("playlist", "M 3.45 5.775 h 11 M 3.45 10.775 h 11 M 3.45 15.775 h 6.5 M 17.95 16.075 V 5.575 l 2.6 1 M 17.95 16.075 a 2.35 2.35 0 1 1 -4.7 0 2.35 2.35 0 0 1 4.7 0 Z"),
     /** Wanted, songs still missing */
     Wanted("wanted", "M7 3.5h10a1.5 1.5 0 0 1 1.5 1.5v15.5L12 16.5l-6.5 4V5A1.5 1.5 0 0 1 7 3.5Z"),
     /** Recent, time */
@@ -113,7 +113,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Working (spin it) */
     Loading("loading", "M12 3.5a8.5 8.5 0 0 1 8.5 8.5"),
     /** Folder */
-    Folder("folder", "M4 7.5A1.5 1.5 0 0 1 5.5 6h4l2 2h7A1.5 1.5 0 0 1 20 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"),
+    Folder("folder", "M 4 7 A 1.5 1.5 0 0 1 5.5 5.5 h 4 l 2 2 h 7 A 1.5 1.5 0 0 1 20 9 v 8 a 1.5 1.5 0 0 1 -1.5 1.5 h -13 A 1.5 1.5 0 0 1 4 17 Z"),
     /** Edit */
     Edit("edit", "M14.5 5.5l4 4 M4.5 19.5l1-4.5L15.8 4.7a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9 18.5Z"),
     /** Side panel, closed */
@@ -161,7 +161,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** History */
     History("history", "M4.5 5.8v4.4h4.4 M5 10a7.5 7.5 0 1 1 .8 5.2 M12 7.6V12l3.1 1.8"),
     /** Copy */
-    Copy("copy", "M9.5 9h9a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5v-9A1.5 1.5 0 0 1 9.5 9Z M5 15h-.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"),
+    Copy("copy", "M 10 9 h 9 a 1.5 1.5 0 0 1 1.5 1.5 v 9 a 1.5 1.5 0 0 1 -1.5 1.5 h -9 A 1.5 1.5 0 0 1 8.5 19.5 v -9 A 1.5 1.5 0 0 1 10 9 Z M 5.5 15 h -0.5 A 1.5 1.5 0 0 1 3.5 13.5 v -9 A 1.5 1.5 0 0 1 5 3 h 9 A 1.5 1.5 0 0 1 15.5 4.5 V 5"),
     /** Link */
     Link("link", "M10 13.5a4.5 4.5 0 0 0 6.8.5l2.7-2.7a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5 M14 10.5a4.5 4.5 0 0 0-6.8-.5l-2.7 2.7a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"),
     /** Open in its own place */
@@ -205,7 +205,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Ad blocker, blocked */
     Blocker("blocker", "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17Z M6 6l12 12"),
     /** Locked */
-    Lock("lock", "M8.5 11h7a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-7a1.5 1.5 0 0 1-1.5-1.5v-5a1.5 1.5 0 0 1 1.5-1.5Z M9.5 11V8.8a2.5 2.5 0 0 1 5 0V11"),
+    Lock("lock", "M 8.5 10.35 h 7 a 1.5 1.5 0 0 1 1.5 1.5 v 5 a 1.5 1.5 0 0 1 -1.5 1.5 h -7 a 1.5 1.5 0 0 1 -1.5 -1.5 v -5 a 1.5 1.5 0 0 1 1.5 -1.5 Z M 9.5 10.35 V 8.15 a 2.5 2.5 0 0 1 5 0 V 10.35"),
     /** Passwords, passkeys */
     Key("key", "M8.5 15.6a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2Z M12.1 12H20v3 M17 12v2.5"),
     /** Cookies */
@@ -223,7 +223,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Network */
     Wifi("wifi", "M5 12.5a10.5 10.5 0 0 1 14 0 M8.5 16a5.5 5.5 0 0 1 7 0 M12 19.5h.01 M2 9a15 15 0 0 1 20 0"),
     /** Date */
-    Calendar("calendar", "M5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5Z M4 10h16 M8.5 3v4 M15.5 3v4"),
+    Calendar("calendar", "M 5.5 5.5 h 13 A 1.5 1.5 0 0 1 20 7 v 12 a 1.5 1.5 0 0 1 -1.5 1.5 h -13 A 1.5 1.5 0 0 1 4 19 v -12 A 1.5 1.5 0 0 1 5.5 5.5 Z M 4 10.5 h 16 M 8.5 3.5 v 4 M 15.5 3.5 v 4"),
     /** Phone */
     Phone("phone", "M9.75 2.75h4.5a2.75 2.75 0 0 1 2.75 2.75v13a2.75 2.75 0 0 1-2.75 2.75h-4.5a2.75 2.75 0 0 1-2.75-2.75v-13a2.75 2.75 0 0 1 2.75-2.75Z M10.75 18h2.5"),
     /** Watch, wristwatch */
@@ -231,7 +231,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Computer, screen */
     Computer("computer", "M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v6.5a2.5 2.5 0 0 1-2.5 2.5h-12a2.5 2.5 0 0 1-2.5-2.5v-6.5a2.5 2.5 0 0 1 2.5-2.5Z M9 20h6"),
     /** Devices, play on */
-    Devices("devices", "M13 15.5H4.2a1.7 1.7 0 0 1-1.7-1.7V7.2a1.7 1.7 0 0 1 1.7-1.7h11.6a1.7 1.7 0 0 1 1.7 1.7V8.5 M1.5 18.5H13 M16.9 10.5h3.2a1.4 1.4 0 0 1 1.4 1.4v6.7a1.4 1.4 0 0 1-1.4 1.4h-3.2a1.4 1.4 0 0 1-1.4-1.4v-6.7a1.4 1.4 0 0 1 1.4-1.4Z"),
+    Devices("devices", "M 13.5 14.75 H 4.7 a 1.7 1.7 0 0 1 -1.7 -1.7 V 6.45 a 1.7 1.7 0 0 1 1.7 -1.7 h 11.6 a 1.7 1.7 0 0 1 1.7 1.7 V 7.75 M 2 17.75 H 13.5 M 17.4 9.75 h 3.2 a 1.4 1.4 0 0 1 1.4 1.4 v 6.7 a 1.4 1.4 0 0 1 -1.4 1.4 h -3.2 a 1.4 1.4 0 0 1 -1.4 -1.4 v -6.7 a 1.4 1.4 0 0 1 1.4 -1.4 Z"),
     /** Minimize the window */
     WindowMinimize("window-minimize", "M6.5 12h11"),
     /** Maximize the window */
@@ -263,19 +263,19 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Over-ear headphones with a canopy band (AirPods Max style) */
     AirpodsMax("airpods-max", "M5 12.5V11a7 7 0 0 1 14 0v1.5 M8 10.5a4 4 0 0 1 8 0 M6 12a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2Z M18 12a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2Z"),
     /** Earbuds without stems */
-    Earbuds("earbuds", "M7.5 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z M6.3 10.7V8.7a1.2 1.2 0 0 1 2.4 0v2 M16.5 10.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z M15.3 10.7V8.7a1.2 1.2 0 0 1 2.4 0v2"),
+    Earbuds("earbuds", "M 7.5 10 a 3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0 -7 Z M 6.3 10.2 V 8.2 a 1.2 1.2 0 0 1 2.4 0 v 2 M 16.5 10 a 3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0 -7 Z M 15.3 10.2 V 8.2 a 1.2 1.2 0 0 1 2.4 0 v 2"),
     /** Over-ear headphones, wireless */
     Headphones("headphones", "M4 15v-3a8 8 0 0 1 16 0v3 M5.5 13.5h2v7h-2A1.5 1.5 0 0 1 4 19v-4a1.5 1.5 0 0 1 1.5-1.5Z M18.5 13.5h-2v7h2A1.5 1.5 0 0 0 20 19v-4a1.5 1.5 0 0 0-1.5-1.5Z"),
     /** Over-ear headphones with a cable */
-    HeadphonesWired("headphones-wired", "M4 14v-2a8 8 0 0 1 16 0v2 M5.5 12.5h2v6h-2A1.5 1.5 0 0 1 4 17v-3a1.5 1.5 0 0 1 1.5-1.5Z M18.5 12.5h-2v6h2A1.5 1.5 0 0 0 20 17v-3a1.5 1.5 0 0 0-1.5-1.5Z M17.5 18.5v.5a2.5 2.5 0 0 1-2.5 2.5h-2.5 M12.5 20.2v2.6"),
+    HeadphonesWired("headphones-wired", "M 4 12.6 v -2 a 8 8 0 0 1 16 0 v 2 M 5.5 11.1 h 2 v 6 h -2 A 1.5 1.5 0 0 1 4 15.6 v -3 a 1.5 1.5 0 0 1 1.5 -1.5 Z M 18.5 11.1 h -2 v 6 h 2 A 1.5 1.5 0 0 0 20 15.6 v -3 a 1.5 1.5 0 0 0 -1.5 -1.5 Z M 17.5 17.1 v 0.5 a 2.5 2.5 0 0 1 -2.5 2.5 h -2.5 M 12.5 18.8 v 2.6"),
     /** Bluetooth speaker */
     SpeakerBluetooth("speaker-bluetooth", "M10 3h4a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z M12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z M12 6.6a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8Z"),
     /** This device's own speaker */
     Speaker("speaker", "M4.5 9.5v5h3.2L12 18.5v-13L7.7 9.5Z M15.5 9a4.2 4.2 0 0 1 0 6 M18 7.5a6.8 6.8 0 0 1 0 9"),
     /** Car */
-    Car("car", "M6.5 6.8 5 12h14l-1.5-5.2a2 2 0 0 0-1.9-1.3H8.4a2 2 0 0 0-1.9 1.3Z M4.5 12h15a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z M6 18v1.5 M18 18v1.5 M7 15h1.5 M15.5 15H17"),
+    Car("car", "M 6.5 6.3 5 11.5 h 14 l -1.5 -5.2 a 2 2 0 0 0 -1.9 -1.3 H 8.4 a 2 2 0 0 0 -1.9 1.3 Z M 4.5 11.5 h 15 a 1 1 0 0 1 1 1 v 4 a 1 1 0 0 1 -1 1 h -15 a 1 1 0 0 1 -1 -1 v -4 a 1 1 0 0 1 1 -1 Z M 6 17.5 v 1.5 M 18 17.5 v 1.5 M 7 14.5 h 1.5 M 15.5 14.5 H 17"),
     /** Hearing aid */
-    HearingAid("hearing-aid", "M8 9a5 5 0 0 1 10 0c0 2.6-1.8 3.6-2.6 5.4-.8 1.8-1 4.1-3.4 4.1a2.8 2.8 0 0 1-2.8-2.5 M10.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.8 1.8-1.5 2.4 M18.6 5.2c1 1 1.4 2.3 1.4 3.8"),
+    HearingAid("hearing-aid", "M 6.75 9.75 a 5 5 0 0 1 10 0 c 0 2.6 -1.8 3.6 -2.6 5.4 -0.8 1.8 -1 4.1 -3.4 4.1 a 2.8 2.8 0 0 1 -2.8 -2.5 M 9.25 10.25 a 2.5 2.5 0 0 1 5 0 c 0 1.2 -0.8 1.8 -1.5 2.4 M 17.35 5.95 c 1 1 1.4 2.3 1.4 3.8"),
     /** TV or HDMI output */
     Tv("tv", "M5 6h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z M8.5 2.5 12 5.5l3.5-3 M8 21.5h8"),
     /** On foot */
@@ -325,7 +325,7 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Viewpoint */
     Viewpoint("viewpoint", "M3.4 15.8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z M13.4 15.8a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0 -7.2 0Z M10.6 15.2a1.6 1.6 0 0 1 2.8 0 M3.6 14.4L5.28 7.5A1.7 1.7 0 0 1 6.94 6.2L7.77 6.2A1.7 1.7 0 0 1 9.44 7.61L10.6 14.4 M20.4 14.4L18.72 7.5A1.7 1.7 0 0 0 17.06 6.2L16.23 6.2A1.7 1.7 0 0 0 14.56 7.61L13.4 14.4"),
     /** Mountain */
-    Mountain("mountain", "M5.01 19.2A1.6 1.6 0 0 1 3.58 16.88L7.87 8.41A1.8 1.8 0 0 1 11.05 8.35L12.51 10.96A0.9 0.9 0 0 0 14.03 11.04L14.2 10.8A1.18 1.18 0 0 1 16.14 10.84L19.98 16.73A1.6 1.6 0 0 1 18.64 19.2Z"),
+    Mountain("mountain", "M 5.01 18.2 A 1.6 1.6 0 0 1 3.58 15.88 L 7.87 7.41 A 1.8 1.8 0 0 1 11.05 7.35 L 12.51 9.96 A 0.9 0.9 0 0 0 14.03 10.04 L 14.2 9.8 A 1.18 1.18 0 0 1 16.14 9.84 L 19.98 15.73 A 1.6 1.6 0 0 1 18.64 18.2 Z"),
     /** Hotel */
     Hotel("hotel", "M3.8 5.4v13.4M3.8 15.8h16.4M20.2 18.8v-4.2a3.4 3.4 0 0 0-3.4-3.4H11.2a.8.8 0 0 0-.8.8v3.8 M5.4 11.3a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z"),
     /** School */
@@ -353,19 +353,19 @@ enum class StillGlyph(val id: String, val path: String, val fill: Boolean = fals
     /** Turn slightly left */
     TurnSlightLeft("turn-slight-left", "M15.6 20.4L15.6 15.51A4.6 4.6 0 0 0 14.25 12.25L6.8 4.8 M13.2 4.6L7.3 4.6A0.7 0.7 0 0 0 6.6 5.3L6.6 11.2"),
     /** Turn sharp right */
-    TurnSharpRight("turn-sharp-right", "M7 20.4L7 11.13A3.2 3.2 0 0 1 12.46 8.86L18.6 15 M18.8 8.6L18.8 14.5A0.7 0.7 0 0 1 18.1 15.2L12.2 15.2"),
+    TurnSharpRight("turn-sharp-right", "M 7 18.25 L 7 8.98 A 3.2 3.2 0 0 1 12.46 6.71 L 18.6 12.85 M 18.8 6.45 L 18.8 12.35 A 0.7 0.7 0 0 1 18.1 13.05 L 12.2 13.05"),
     /** Turn sharp left */
-    TurnSharpLeft("turn-sharp-left", "M17 20.4L17 11.13A3.2 3.2 0 0 0 11.54 8.86L5.4 15 M5.2 8.6L5.2 14.5A0.7 0.7 0 0 0 5.9 15.2L11.8 15.2"),
+    TurnSharpLeft("turn-sharp-left", "M 17 18.25 L 17 8.98 A 3.2 3.2 0 0 0 11.54 6.71 L 5.4 12.85 M 5.2 6.45 L 5.2 12.35 A 0.7 0.7 0 0 0 5.9 13.05 L 11.8 13.05"),
     /** Turn around */
-    TurnAround("turn-around", "M17.2 20.4V9.2a4.7 4.7 0 0 0-9.4 0V16.4 M3.4 12L7.31 15.91A0.7 0.7 0 0 0 8.29 15.91L12.2 12"),
+    TurnAround("turn-around", "M 18.9 20.4 V 9.2 a 4.7 4.7 0 0 0 -9.4 0 V 16.4 M 5.1 12 L 9.01 15.91 A 0.7 0.7 0 0 0 9.99 15.91 L 13.9 12"),
     /** Roundabout */
     Roundabout("roundabout", "M8.3 12.6a3.7 3.7 0 1 0 7.4 0a3.7 3.7 0 1 0 -7.4 0Z M12 20.6v-4.3M12 8.9V3.4 M8.4 6.8L11.51 3.69A0.7 0.7 0 0 1 12.49 3.69L15.6 6.8"),
     /** Arrive */
     Arrive("arrive", "M5.8 20.6V4.6 M5.8 5.2h11.2a1.3 1.3 0 0 1 1.1 2L16.4 9.9l1.7 2.7a1.3 1.3 0 0 1-1.1 2H5.8"),
     /** Keep left at a fork */
-    KeepLeft("keep-left", "M12 20.4L12 16.29A5 5 0 0 0 10.98 13.26L5.6 6.2 M4.2 11.2L4.9 6.09A0.7 0.7 0 0 1 5.69 5.5L10.8 6.2"),
+    KeepLeft("keep-left", "M 15.9 19.475 L 15.9 15.365 A 5 5 0 0 0 14.88 12.335 L 9.5 5.275 M 8.1 10.275 L 8.8 5.165 A 0.7 0.7 0 0 1 9.59 4.575 L 14.7 5.275"),
     /** Keep right at a fork */
-    KeepRight("keep-right", "M12 20.4L12 16.29A5 5 0 0 1 13.02 13.26L18.4 6.2 M19.8 11.2L19.1 6.09A0.7 0.7 0 0 0 18.31 5.5L13.2 6.2"),
+    KeepRight("keep-right", "M 8.1 19.475 L 8.1 15.365 A 5 5 0 0 1 9.12 12.335 L 14.5 5.275 M 15.9 10.275 L 15.2 5.165 A 0.7 0.7 0 0 0 14.41 4.575 L 9.3 5.275"),
     ;
 
     companion object {

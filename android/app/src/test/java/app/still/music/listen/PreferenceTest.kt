@@ -57,6 +57,40 @@ class PreferenceTest {
         assertEquals(setOf("left", "right"), r.picks.toSet())
     }
 
+    @Test fun oneVersionOfEachSongAndTheRowFilled() {
+        fun p(id: String, title: String, artist: String?) = Preference.Pick(id, title, artist)
+        val ranked = listOf(
+            p("a", "FUNK RYZEN", "Xan"), p("a2", "FUNK RYZEN (Super Slowed)", "Xan"), p("a3", "FUNK RYZEN - Sped Up", "Xan, Y"),
+            p("o", "FUNK RYZEN", "Someone Else"), p("k2", "Impacto Fantasma - Sped Up", "Z"), p("x1", "One", "Xan"), p("x2", "Two", "Xan"),
+            p("x3", "Three", "Xan"), p("u", "", null),
+        )
+        val known = listOf(p("k", "Impacto Fantasma", "Z"))
+        // Two by one artist first, then more of theirs, then a known song's other version last; never one song twice.
+        assertEquals(listOf("a", "o", "x1", "u", "x2", "x3", "k2"), Preference.pickSongs(ranked, known))
+        assertEquals(listOf("a", "o", "x1"), Preference.pickSongs(ranked, known, 3))
+        // Many songs: the row gets Preference.PICKS, two per artist while there are enough.
+        val many = (0 until 60).map { p("s$it", "Song $it", "A${it % 20}") }
+        val row = Preference.pickSongs(many)
+        assertEquals(Preference.PICKS, row.size)
+        assertTrue(row.groupingBy { it.removePrefix("s").toInt() % 20 }.eachCount().values.all { it <= 2 })
+    }
+
+    @Test fun rankingBringsNoSecondVersion() {
+        val songs = listOf(
+            SoundSpace.Song("seed", null, null, null, "S", "Seed").apply { v = floatArrayOf(1f, 0f) },
+            SoundSpace.Song("seed2", null, null, null, "S", "Seed two").apply { v = floatArrayOf(.99f, .1f) },
+            SoundSpace.Song("n", null, null, null, "N", "Night Drive").apply { v = floatArrayOf(.9f, .2f) },
+            SoundSpace.Song("n2", null, null, null, "N", "Night Drive (Slowed)").apply { v = floatArrayOf(.95f, .1f) },
+            SoundSpace.Song("v", null, null, null, "S", "Seed (Sped Up)").apply { v = floatArrayOf(.98f, .15f) },
+            SoundSpace.Song("m", null, null, null, "M", "Other").apply { v = floatArrayOf(.8f, .3f) },
+        )
+        val r = Preference.rank(songs) { taste(liked = it.id == "seed" || it.id == "seed2") }
+        assertEquals(1, r.picks.count { it == "n" || it == "n2" })
+        // The known song's sped up version comes after every other song.
+        assertEquals("v", r.picks.last())
+        assertTrue("m" in r.picks)
+    }
+
     @Test fun learnAcrossTracks() {
         val songs = listOf(song("liked", 1f, 0f), song("skip", 0f, 1f),
             song("near", .8f, .6f), song("match", 1f, 0f), song("other", 0f, 1f))

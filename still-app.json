@@ -1,7 +1,7 @@
 {
  "id": "still-music",
  "name": "Still Music",
- "version": "0.9.30",
+ "version": "0.9.31",
  "forms": [
   "desktop",
   "phone"
@@ -246,6 +246,7 @@
    [
     "node",
     "--test",
+    "--test-concurrency=1",
     "server/test/*.test.mjs",
     "desktop/test/*.test.mjs"
    ]

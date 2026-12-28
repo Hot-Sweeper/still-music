@@ -13,7 +13,11 @@ object MoodPick {
         val affinity: Map<String, Double> = emptyMap(),
         val explore: Boolean = false,
         val now: Long = System.currentTimeMillis(),
+        /** What your goosebumps moments say here ([Goosebumps.Learned]), and what the last songs were. */
+        val learned: Goosebumps.Learned? = null,
+        val mix: SoundSpace.Mix = SoundSpace.Mix(),
     ) {
+        internal val worth: ((SoundSpace.Song) -> Double)? = learned?.let { l -> { t -> Goosebumps.GAIN * l.gain(t) } }
         /** A song you know: played here before, or liked. */
         fun known(t: SoundSpace.Song) = taste(t).let { it != null && (it.plays > 0 || it.liked) }
     }
@@ -22,14 +26,14 @@ object MoodPick {
      * [n] songs after [events] from [pool], by [mood], walking on from [seed]. [skip]: never these; [again]: a small
      * library heard through takes songs from earlier in the session again, never these. [safest]: after a skipped probe,
      * a song you know that fits best, with no chance in it; [probe]: its first may be something risky (rule 6), near what
-     * you like but off the mood's energy. Gives the songs and the probe's id (or null).
+     * you like but off the mood's energy; [leap]: instead, a song that does here what one that gave goosebumps did. Gives the songs and the probe's id (or null).
      *
      * The tree goes on (docs/signals.md): three skipped songs that fitted the mood end it, and the first song is a turn
      * to another sound ([Signals.turn]); after two misses in a row nothing is left to chance.
      */
     fun pick(
         events: List<Mood.Event>, n: Int, mood: Mood, seed: SoundSpace.Song, pool: List<SoundSpace.Song>, lib: Lib,
-        skip: Set<String>, again: Set<String>, safest: Boolean, probe: Boolean, random: () -> Double = { Math.random() },
+        skip: Set<String>, again: Set<String>, safest: Boolean, probe: Boolean, random: () -> Double = { Math.random() }, leap: Boolean = false,
     ): Pair<List<String>, String?> {
         if (n <= 0) return emptyList<String>() to null
         val run = Mood.searchRun(events)
@@ -51,9 +55,12 @@ object MoodPick {
         if (safest) {
             val known = pool.filter { it.id !in skip && it.v != null && mood.tier(it) == 0 && lib.known(it) }
             out += walk(seed, known.ifEmpty { pool }, 1, skip, lib, mood, MoodNumbers.NO_DICE, random)
+        } else if (leap && lib.learned != null) {
+            val p = Goosebumps.leap(pool.filter { it.id !in skip && it.v != null }, lib, mood, lib.learned, seed, lib.mix, random)
+            if (p != null) { out += p.id; if (mood.tier(p) != 0) risky = p.id }
         } else if (probe) {
             val off = pool.filter { it.id !in skip && it.v != null && mood.tier(it) == 1 }
-            risky = SoundSpace.radio(seed, off, 1, skip, lib.taste, now = lib.now, affinity = lib.affinity, explore = lib.explore).firstOrNull()?.id
+            risky = SoundSpace.radio(seed, off, 1, skip, lib.taste, now = lib.now, affinity = lib.affinity, explore = lib.explore, mix = lib.mix, gain = lib.worth).firstOrNull()?.id
             if (risky != null) out += risky
         }
         out += walk(seed, pool, n - out.size, skip + out, lib, mood, dice, random)
@@ -65,5 +72,5 @@ object MoodPick {
     private fun walk(seed: SoundSpace.Song, pool: List<SoundSpace.Song>, n: Int, skip: Set<String>, lib: Lib, mood: Mood, dice: Double, random: () -> Double) =
         if (n <= 0) emptyList()
         else SoundSpace.radio(seed, pool, n, skip, lib.taste, emptyList(), now = lib.now, random = random,
-            affinity = lib.affinity, explore = lib.explore, mood = mood, dice = dice).map { it.id }
+            affinity = lib.affinity, explore = lib.explore, mood = mood, dice = dice, mix = lib.mix, gain = lib.worth).map { it.id }
 }

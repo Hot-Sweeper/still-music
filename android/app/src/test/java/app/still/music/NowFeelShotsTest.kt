@@ -170,6 +170,8 @@ class NowFeelShotsTest {
         deck.lag = lag
         val light = Sound.playerLight
         Sound.usePlayerLight("off")
+        // The star stands where the incoming words are measured.
+        ShuffleMemory.useButton(false)
         try {
             show("oled", false)
             rule.mainClock.autoAdvance = false
@@ -220,6 +222,7 @@ class NowFeelShotsTest {
         } finally {
             rule.mainClock.autoAdvance = true
             Sound.usePlayerLight(light)
+            ShuffleMemory.useButton(true)
         }
     }
 

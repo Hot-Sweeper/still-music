@@ -528,6 +528,8 @@ class PlayerMenuTest {
         val preview = Previews.track(Previews.idOf(x))!!
         val kept = Fixtures.t("paper-moons")
         Web.keepHook = { kept }
+        // The mini player behind the sheet has a gem of its own beside the star.
+        ShuffleMemory.useButton(false)
         try {
             row(preview)
             tap("Add to Liked songs")
@@ -538,6 +540,7 @@ class PlayerMenuTest {
             assertEquals(kept, ui.menu)
         } finally {
             Web.keepHook = null
+            ShuffleMemory.useButton(true)
         }
     }
 

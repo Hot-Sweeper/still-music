@@ -63,7 +63,10 @@ internal object PressFeel {
     const val SQUASH = 0.92f
     /** Previous and next: their glyph is this big pressed (no disc), and nudges this far (dp) on a tap. */
     const val SQUASH_SMALL = 0.86f
-    const val NUDGE_DP = 2.5f
+    const val NUDGE_DP = 1.5f
+    /** ...and springs back on this (a small swing, under a pixel at its size). */
+    const val NUDGE_DAMPING = 0.55f
+    const val NUDGE_OMEGA = 24f
     /** Down: a fast critically damped spring, at the squash within about 60 ms. */
     val DOWN = StillSpring(75f, 1f)
     /** Up: springy, a slight overshoot past full size (about 1 %), at rest in about 0.4 s. */
@@ -112,11 +115,15 @@ internal class Press(private val scope: CoroutineScope) {
         }
     }
 
+    private var nudgeJob: Job? = null
+
     fun nudge() {
         if (reduced) return
-        scope.launch {
-            nudge.animateTo(1f, tween(70, easing = StillTokens.easeOut))
-            nudge.animateTo(0f, spring(0.55f, 24f * 24f))
+        nudgeJob?.cancel()
+        nudgeJob = scope.launch {
+            nudge.snapTo(0f)
+            nudge.animateTo(1f, tween(80, easing = StillTokens.easeOut))
+            nudge.animateTo(0f, tween(160, easing = StillTokens.easeOutStrong))
         }
     }
 }

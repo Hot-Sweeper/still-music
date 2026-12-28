@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private fun take(ui: Ui, intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         ui.imports.receive(intent)
+        ui.showPlayer(intent)
         ui.join.receive(intent)
     }
 
@@ -40,8 +41,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // The last song on the pill at once; the player service is bound right after the first frame.
         Playback.peek(this)
+        // Another Still app's card grew into Now Playing already: it is there in the first frame (docs/session.md).
+        val open = savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 && app.still.music.ui.playerAtOnce(intent)
         setContent {
-            StillMusicUi(Playback, StillMusicApp.instance.library, Sound.theme) {
+            StillMusicUi(Playback, StillMusicApp.instance.library, Sound.theme, open) {
                 ui = it
                 // After this first composition, not within it: what it opens starts reading at once.
                 if (savedInstanceState == null) window.decorView.post { take(it, intent) }
@@ -102,6 +105,12 @@ class MainActivity : ComponentActivity() {
         Recommendations.cameToFront()
         // Posted now, it runs right after the first frame is drawn.
         window.decorView.post(begin)
+    }
+
+    override fun onPause() {
+        // At once, before the screen composes again: whoever waits for the open player hears that it is gone.
+        PlayerShown.open = false
+        super.onPause()
     }
 
     override fun onStop() {

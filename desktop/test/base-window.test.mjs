@@ -58,6 +58,18 @@ test('Base: the player bar and Home\'s whole pages', { skip, timeout: 180000 }, 
     await app.send('Emulation.clearDeviceMetricsOverride');
   });
 
+  // December 2026: taking a like back threw halfway, and the row stayed on Liked songs.
+  await t.test('a like taken back takes its row off Liked songs', async () => {
+    const press = () => app.run(() => { document.querySelector('.p-now .like').click(); return true; });
+    await press();
+    await app.run(() => { location.hash = '#/liked'; });
+    await app.until('the liked song', () => document.querySelectorAll('#view .tr[data-id]').length === 1);
+    await press();
+    await app.until('the row gone', () => !document.querySelector('#view .tr[data-id]'));
+    assert.deepEqual(app.errors.filter((e) => /TypeError/.test(e)), []);
+    await app.run(() => { location.hash = '#/'; });
+  });
+
   await t.test('every button of the player bar says what it is', async () => {
     assert.deepEqual(await app.run(() => [...document.querySelectorAll('.player button')].filter((b) => !b.getAttribute('aria-label') && !b.textContent.trim()).map((b) => b.id || b.className)), []);
   });

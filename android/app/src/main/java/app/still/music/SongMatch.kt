@@ -113,6 +113,51 @@ object SongMatch {
         return Cut(coreOf(rest), kind)
     }
 
+    /** A song's name whatever its version: "FUNK RYZEN", "FUNK RYZEN (Super Slowed)" and "FUNK RYZEN - Sped Up" are one song. */
+    private val NAMES = java.util.concurrent.ConcurrentHashMap<String, String>() // a radio asks for the whole library's names again and again
+    fun songName(title: String?): String {
+        val key = title.orEmpty()
+        NAMES[key]?.let { return it }
+        if (NAMES.size > 20000) NAMES.clear()
+        return nameOf(key).also { NAMES[key] = it }
+    }
+    private val anyBracket = Regex("[(\\[][^)\\]]*[)\\]]")
+    private val versionTail = Regex("$S[-\u2013]$S[^-\u2013]*\\z")
+    private fun nameOf(title: String): String {
+        fun version(s: String) = words(s).any { it in DIFFERS }
+        // A bracket or a tail that names a version goes whole ("(Slowed to Perfection)"), a tail that is a name stays ("X - Part 2").
+        val inner = title.replace(anyBracket) { if (version(it.value)) " " else it.value }
+        val bare = versionTail.find(inner)?.let { m -> if (version(m.value)) inner.replaceRange(m.range, " ") else inner } ?: inner
+        val ws = titleWords(bare)
+        val name = cut(ws.filterIndexed { i, w -> !((w == "up" && ws.getOrNull(i - 1).let { it == "sped" || it == "speed" }) || (w == "down" && ws.getOrNull(i - 1) == "slowed")) }).core
+        // A song may be called "Slowed" or "Funk": then that is its name.
+        return (name.ifEmpty { ws.ifEmpty { titleWords(title) } }).joinToString(" ")
+    }
+    /** Another version of a song ("Slowed", "Remix", "Live"), not the song itself. */
+    fun isVersion(title: String?): Boolean = titleWords(title).any { it in DIFFERS }
+
+    /**
+     * Songs already there, whatever their version (app/match.js songsSeen): [has] says whether one of them is
+     * this song, by one of its artists (an unknown artist could be anyone); [add] puts one in and says whether it
+     * was new. Suggestions never bring one song twice, slowed or sped up (December 2026).
+     */
+    class Seen {
+        private val by = HashMap<String, HashSet<String>>()
+        @Synchronized fun has(title: String?, artist: String?): Boolean {
+            val there = by[songName(title)] ?: return false
+            val who = artistsOf(artist)
+            return who.isEmpty() || "" in there || who.any { it in there }
+        }
+        @Synchronized fun add(title: String?, artist: String?): Boolean {
+            val fresh = !has(title, artist); val name = songName(title); val who = artistsOf(artist)
+            if (name.isEmpty()) return true
+            val set = by.getOrPut(name) { HashSet() }
+            if (who.isEmpty()) set += "" else set += who
+            return fresh
+        }
+    }
+    fun <T> songsSeen(list: Iterable<T> = emptyList(), title: (T) -> String?, artist: (T) -> String?) = Seen().also { s -> for (x in list) s.add(title(x), artist(x)) }
+
     /** "DJ Paul Elstak" is "Paul Elstak", "The Prodigy" is "Prodigy": a title in front of a name is not part of it. */
     fun artistsOf(s: String?): List<String> = fold(s).split(splitArtists).map { a ->
         val w = words(a).toMutableList()

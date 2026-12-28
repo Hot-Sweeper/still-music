@@ -9,9 +9,10 @@
 //   held  a song Still keeps where it is (the second half of a goosebumps moment)
 //   list  a song of the list you started (a playlist, an album, All songs)
 //   pick  a song Still chose (Freeplay, a radio, the autoplay after a list): picked again at will
-import { radio, dot } from './sound.js';
+import { radio, dot, mixOf } from './sound.js';
 import { freeplay } from './freeplay.js';
 import { moodOf, overAt, searchRun, session, OVER } from './mood.js';
+import { learned, eventsOf, GAIN, LEAP_FROM, LEAP_CHANCE } from './goosebumps.js';
 
 /** A risky pick (rule 6): only after this many songs in a row heard through, and none for this many after one was skipped. */
 export const PROBE_AFTER = 3, PROBE_REST = 8;
@@ -99,11 +100,25 @@ function turn(events, pool, lib, mood, random) {
   return best;
 }
 
+/** The song that best does here what your goosebumps songs did, or null when none comes near it. */
+function leap(pool, lib, mood, goose, seed, mix, random) {
+  let best = null, most = .25;
+  for (const t of pool) {
+    const a = mood.away(t.v);
+    if ((a > .25 && a > mood.near(t.v)) || dot(t.v, seed.v) > .93) continue;
+    const me = lib.taste(t);
+    const s = goose.gain(t) + .1 * (lib.affinity?.get(t.id) || 0) - (me?.liked && mix.liked >= 3 ? .15 : 0) + (random() - .5) * DICE;
+    if (s > most) { most = s; best = t; }
+  }
+  return best;
+}
+
 /**
  * Songs for `n` places after `events`, by the mood. `lib`: { tracks, byId, taste, affinity }.
  * `o`: { pool (the songs to pick from), skip (ids never picked), recent (ids played lately, newest
  * first: they wait, though in a small library only for the last seven in ten of it), avoid, explore,
- * hour, now, random, history (ids, newest first, for the old Freeplay), probes (may it try one) }.
+ * hour, now, random, history (ids, newest first, for the old Freeplay), probes (may it try one),
+ * moments (goosebumps, { path, to }: goosebumps.js) }.
  * Returns { ids, probe } (the probe's id or null).
  */
 export function pickBy(events, n, lib, o = {}) {
@@ -135,6 +150,11 @@ export function pickBy(events, n, lib, o = {}) {
     }
   }
   const seed = song(seedId);
+  // What your goosebumps moments say about a next song after songs like these (goosebumps.js).
+  const goose = learned(events, (o.moments || []).map((m) => ({ path: eventsOf(m.path), to: m.to })), song);
+  if (goose) base.gain = (t) => GAIN * goose.gain(t);
+  // The shares of liked, new and long unheard songs hold over the session, not only within this plan.
+  base.mix = mixOf(events.map((e) => song(e.id)).filter(Boolean), lib.taste, o.now ?? Date.now());
   // Two misses in a row: nothing left to chance until something is let run.
   const dice = searchRun(events) >= 2 ? 1e-9 : DICE;
   const out = [], taken = new Set(skip);
@@ -145,6 +165,11 @@ export function pickBy(events, n, lib, o = {}) {
     // A skipped probe: the safest pick next, a song you know that fits best, with no chance in it.
     const known = pool.filter((t) => !taken.has(t.id) && t.v && mood.tier(t) === 0 && (lib.taste(t)?.plays || lib.taste(t)?.liked));
     take(radio(seed, known.length ? known : pool, 1, taken, { ...base, mood, dice: 1e-9 }));
+  } else if (o.probes && goose?.fit >= LEAP_FROM && probeMay(events) && random() < LEAP_CHANCE) {
+    // It stands here as it stood before a moment that gave goosebumps: a song that does what that one did,
+    // also off the mood's energy, never like what you skipped. Off it, it is a probe like any other.
+    const p = leap(pool.filter((t) => !taken.has(t.id) && t.v), lib, mood, goose, seed, base.mix, random);
+    if (p) { take([p]); if (mood.tier(p)) probe = p.id; }
   } else if (o.probes && probeMay(events) && random() < PROBE_CHANCE) {
     // A probe: a song near what you like but off the mood's energy, never like what you skipped.
     const off = pool.filter((t) => !taken.has(t.id) && t.v && mood.tier(t) === 1);
@@ -185,7 +210,7 @@ function planOne(q, lib, path) {
   const mine = back.filter((x) => x.kind === 'mine');
   const held = back.map((x, i) => [x, i]).filter(([x]) => x.kind === 'held');
   const skip = new Set([...(q.skip || []), cur.id, ...ahead.filter((x) => x.kind !== 'pick').map((x) => x.id)]);
-  const opts = (extra) => ({ pool: q.pool, avoid: q.avoid, explore: q.explore, hour: q.hour, now: q.now, random: q.random, history: q.history, recent: q.recent, skip, ...extra });
+  const opts = (extra) => ({ pool: q.pool, avoid: q.avoid, explore: q.explore, hour: q.hour, now: q.now, random: q.random, history: q.history, recent: q.recent, moments: q.moments, skip, ...extra });
   const as = (x) => ({ id: x.id, how: x.kind === 'mine' ? 'picked' : 'heard' });
   if (q.mode === 'mood') {
     // The list's songs still to come take their own places again, in the mood's order; yours stay put.
@@ -241,10 +266,10 @@ export function unpackLibrary(m) {
 /**
  * A plan from plain data, against a library ({ tracks, byId }): `m` is plan()'s question with ids
  * instead of songs (deny: ids not to pick from, avoid: ids), taste as rows [id, plays, skips, last,
- * liked, tired] and affinity as [id, score] pairs; `paths` and `n` (at most this many picks each, for a quick answer).
+ * liked, tired, listed] and affinity as [id, score] pairs; `paths` and `n` (at most this many picks each, for a quick answer).
  */
 export function runPlan(m, base) {
-  const rows = base.taste ? null : new Map((m.taste || []).map(([id, plays, skips, last, liked, tired]) => [id, { plays, skips, last, liked: !!liked, tired }]));
+  const rows = base.taste ? null : new Map((m.taste || []).map(([id, plays, skips, last, liked, tired, listed]) => [id, { plays, skips, last, liked: !!liked, tired, listed: !!listed }]));
   // The window passes its own taste and affinity (no tables to build for a quick answer).
   const lib = { ...base, taste: base.taste || ((t) => rows.get(t.id) || NO_TASTE), affinity: base.affinity || new Map(m.affinity || []) };
   const deny = new Set(m.deny || []);

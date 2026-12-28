@@ -19,4 +19,9 @@
 
 !macro customUnInstall
   DeleteRegKey SHELL_CONTEXT "Software\Classes\Applications\${APP_EXECUTABLE_FILENAME}"
+  ; The updater's copy of the last installer (electron-updater keeps it in "<name>-updater", here
+  ; still-music-updater). Installed per user, so $LOCALAPPDATA is that person's. An update keeps it.
+  ${ifNot} ${isUpdated}
+    RMDir /r "$LOCALAPPDATA\still-music-updater"
+  ${endIf}
 !macroend

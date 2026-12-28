@@ -1,5 +1,7 @@
 // Device-only, bounded evidence. The home sees the same three fields as before.
 // Time constants and weights are conservative starting points, not measurements.
+import { PICKS, pickSongs } from './recommend.js';
+import { songsSeen } from './match.js';
 const DAY = 86400000, SESSION = 30 * 60000, KEY = 'listening-profile-v1';
 const decay = (age, days) => 2 ** (-age / (DAY * days));
 const bump = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -282,24 +284,23 @@ export function listeningProfile(store, enabled, clock = Date.now) {
         const last = Math.max(t.last || 0,h?.last || 0);
         if (last && now - last > 28 * DAY && t.weight > .7 && score > .02 && !(h?.lastSkip > last)) forgotten.push(id);
       }
-      const result = [], counts = new Map();
-      const candidates = [...new Set([...picks, ...untried])].sort((a,b) => scores.get(b) - scores.get(a));
-      for (const id of candidates) {
-        const artist = byId.get(id)?.artist;
-        if (resting(history.get(id)) || history.get(id)?.less != null || (artist && counts.get(artist) >= 2)) continue;
-        result.push(id);
-        bump(counts, artist, 1);
-        if (result.length === 12) break;
-      }
+      const candidates = [...new Set([...picks, ...untried])].sort((a,b) => scores.get(b) - scores.get(a))
+        .filter(id => !resting(history.get(id)) && history.get(id)?.less == null).map(id => byId.get(id) || { id });
+      const result = pickSongs(candidates, rows.filter(t => !t.fresh && t.weight)), counts = new Map();
+      for (const id of result.slice(0, 12)) bump(counts, byId.get(id)?.artist, 1);
       const day = Math.floor(now / DAY);
       const revisit = day % 3 === 0;
       const pool = revisit ? forgotten : untried;
-      const allowed = pool.filter(id => !result.includes(id) && !(counts.get(byId.get(id)?.artist) >= 2));
+      const shown = songsSeen(result.map(id => byId.get(id)).filter(t => t?.title));
+      const allowed = pool.filter(id => !result.slice(0, 12).includes(id) && !(counts.get(byId.get(id)?.artist) >= 2)
+        && (result.includes(id) || !byId.get(id)?.title || !shown.has(byId.get(id))));
       if (allowed.length) {
         const turn = revisit ? Math.floor(day / 3) : day - Math.floor(day / 3);
-        result.splice(4,0,allowed[turn % allowed.length]);
+        const one = allowed[turn % allowed.length], at = result.indexOf(one);
+        if (at >= 0) result.splice(at, 1);
+        result.splice(4,0,one);
       }
-      return result.slice(0,12);
+      return result.slice(0, PICKS);
     }
     // An out-of-place first encounter can still be recommended later.
     function deferred(id) {

@@ -271,7 +271,7 @@ class PhoneSongsTest {
     }
 
     @Test fun theSheetOffersSongsFromThisPhone() {
-        sheet("oled", "en", "Add playlists or songs", listOf("New playlist", "Import from a link", "Add songs from this phone"))
+        sheet("oled", "en", "Add playlists or songs", listOf("New playlist", "Bring your music over", "Add songs from this phone"))
         OwnSongs.tagsOf = { OwnSongs.FileTags("Harbor Lights", "Mara Vale") }
         rule.onNodeWithText("Add songs from this phone").performClick()
         settle()
@@ -305,8 +305,8 @@ class PhoneSongsTest {
         assertNull(Toasts.shown)
     }
 
-    @Test fun theSheetLight() = sheet("light", "en", "Add playlists or songs", listOf("New playlist", "Import from a link", "Add songs from this phone"))
+    @Test fun theSheetLight() = sheet("light", "en", "Add playlists or songs", listOf("New playlist", "Bring your music over", "Add songs from this phone"))
 
     @Test @Config(qualifiers = "de-rDE-w360dp-h800dp-xxhdpi")
-    fun theSheetGerman() = sheet("dark", "de", "Playlists oder Songs hinzufügen", listOf("Neue Playlist", "Von einem Link importieren", "Songs vom Handy hinzufügen"))
+    fun theSheetGerman() = sheet("dark", "de", "Playlists oder Songs hinzufügen", listOf("Neue Playlist", "Hol deine Musik rüber", "Songs vom Handy hinzufügen"))
 }

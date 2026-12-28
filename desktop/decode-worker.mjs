@@ -5,14 +5,17 @@
 // go back, so the window's own thread never decodes or copies a song and never
 // misses a frame for it.
 import { parentPort } from 'node:worker_threads';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { measureSamples } from '../app/chain.js';
 import { clipsFrom } from '../app/sound.js';
 import { findImpacts } from '../app/impacts.js';
 import { autoAdjust } from '../app/autoadjust.js';
 
-// Background work runs at nice 15; what someone is waiting for (the full view's
-// impacts) at 5. With `peak`, ffmpeg's astats also reads the song's highest
+// Background work runs at nice 15 and only on idle CPU time (SCHED_IDLE, where chrt is there),
+// one song at a time with one thread; what someone is waiting for (the full view's impacts) at 5,
+// at once. The levels are the computer's own, not added to the app's: a desktop that raises
+// the app's priority (a negative nice) would otherwise lift ffmpeg along with it. With `peak`, ffmpeg's astats also reads the song's highest
 // sample on the way, at the file's own rate and channels (before the mix down
 // and the resampling, which would hide some of it): the decoded samples come
 // back with `peakDb` (dBFS, rounded up to 0.1 dB, null for silence).
@@ -22,8 +25,9 @@ function decode(src, rate, nice = 15, channels = 1, peak = false) {
     const input = src.path || src.url;
     const ff = [...(peak ? ['-v', 'info', '-hide_banner', '-nostats'] : ['-v', 'error']), '-nostdin', ...(src.url ? ['-rw_timeout', '30000000'] : []), '-i', input, '-vn',
       ...(peak ? ['-af', 'astats=metadata=0:measure_perchannel=none:measure_overall=Peak_level'] : []),
-      '-ac', String(channels), '-ar', String(rate), '-f', 'f32le', '-'];
-    const p = process.platform === 'win32' ? spawn('ffmpeg', ff, { windowsHide: true }) : spawn('nice', ['-n', String(nice), 'ffmpeg', ...ff]);
+      '-ac', String(channels), '-ar', String(rate), '-threads', '1', '-f', 'f32le', '-'];
+    const p = process.platform === 'win32' ? spawn('ffmpeg', ff, { windowsHide: true }) : spawn(...niced(nice, ['ffmpeg', ...ff]));
+    if (process.platform === 'win32') try { os.setPriority(p.pid, nice >= 10 ? os.constants.priority.PRIORITY_LOW : os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
     const chunks = [];
     let n = 0, err = '';
     p.stdout.on('data', (c) => { chunks.push(c); n += c.length; });
@@ -46,7 +50,23 @@ function decode(src, rate, nice = 15, channels = 1, peak = false) {
   });
 }
 
-parentPort.on('message', async ({ id, type, src }) => {
+// chrt (util-linux) is tried once: where it is missing or not allowed, nice alone.
+let chrt = null;
+const CHRT = () => (chrt ??= process.platform === 'linux' && spawnSync('chrt', ['--idle', '0', 'true'], { timeout: 3000 }).status === 0);
+/** The command that runs `cmd` at the computer's nice level `nice` (never above it), idle only when it is background work. */
+function niced(nice, cmd) {
+  const by = Math.max(0, nice - os.getPriority());
+  return nice >= 10 && CHRT() ? ['chrt', ['--idle', '0', 'nice', '-n', String(by), ...cmd]] : ['nice', ['-n', String(by), ...cmd]];
+}
+
+// Background songs one after the other: the level pass and listening never decode two at once.
+let line = Promise.resolve();
+const BACKGROUND = new Set(['measure', 'clips']);
+parentPort.on('message', (m) => {
+  if (!BACKGROUND.has(m.type)) return job(m);
+  line = line.then(() => job(m));
+});
+async function job({ id, type, src }) {
   try {
     if (type === 'measure') {
       const x = await decode(src, 22050, 15, 1, true);
@@ -66,4 +86,4 @@ parentPort.on('message', async ({ id, type, src }) => {
   } catch (err) {
     parentPort.postMessage({ id, error: String(err?.message || err) });
   }
-});
+}

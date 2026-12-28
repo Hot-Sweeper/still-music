@@ -15,3 +15,5 @@
 - Still Connect: [the clock](connect-clock.md), [moving music](connect-handoff.md), [choosing where it plays](connect-routing.md), [a new selection](connect-load.md), [the queue](connect-queue.md), [volume](connect-volume.md), [Android's output switcher](android-output.md)
 - [Where each song is](song-places.md)
 - [Icons of your own for devices](device-icons.md)
+- [The player in other Still apps](session.md): the media session, its commands and the large covers
+- [Staying light](light.md): what runs when, and what may not

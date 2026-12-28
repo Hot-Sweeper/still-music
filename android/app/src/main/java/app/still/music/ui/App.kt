@@ -80,6 +80,7 @@ import app.still.music.Nav
 import app.still.music.NavLayout
 import app.still.music.R
 import app.still.music.Track
+import app.still.music.track
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -160,7 +161,7 @@ object Chrome {
 
 /** The app's navigation and overlays: pages, a stack per page, search, the player, the song menu. */
 @Stable
-class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val library: Library) {
+class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val library: Library, open: Boolean = false) {
     /** Settings, Appearance, Navigation: no bar, two tabs or three (Nav.kt). */
     val layout: NavLayout get() = Nav.layout
     /** Navigation's own bar (not with Swipe). Base shows the tabs whatever this says: read [barShown] to place things. */
@@ -173,7 +174,7 @@ class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val li
     /** The lit pages' lights, drawn as one scene across the pager (PageGlow.kt). */
     val lights = PageLights()
     /** 0: the mini player, 1: the full player. Follows the finger. */
-    val expand = Animatable(0f)
+    val expand = Animatable(if (open && library.now.track(deck.currentId) != null) 1f else 0f)
     /** The player is down: a yes or no that changes twice per open, for composition to read instead of every frame's value. */
     val playerClosed by derivedStateOf { expand.value == 0f }
     internal val releases = ReleaseCatalog(this)
@@ -487,8 +488,27 @@ class Ui(val scope: CoroutineScope, val tabs: PagerState, val deck: Deck, val li
     }
 
     fun openPlayer() = glideExpand(1f)
+
+    /** What another Still app's music card asked to see over Now Playing, until it is there (PlayerLayer). */
+    internal var panelAsked by mutableStateOf<String?>(null)
+    /**
+     * Now Playing asked for from outside (docs/session.md): `app.still.music.PLAYER`, with `panel` its queue, lyrics, menu
+     * or device list. `at_once`: there without its opening motion, for a card that already grew into it.
+     */
+    internal fun showPlayer(intent: android.content.Intent) {
+        if (intent.action != PLAYER || library.now.track(deck.currentId) == null) return
+        menu = null; devices = false
+        panelAsked = intent.getStringExtra("panel") ?: ""
+        if (!playerAtOnce(intent)) return openPlayer()
+        holdExpand()
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { expand.snapTo(1f) }
+    }
     fun closePlayer() = glideExpand(0f)
 }
+
+/** Opens Now Playing from another app (Ui.showPlayer). */
+const val PLAYER = "app.still.music.PLAYER"
+internal fun playerAtOnce(intent: android.content.Intent) = intent.action == PLAYER && intent.getBooleanExtra("at_once", false)
 
 val LocalUi = staticCompositionLocalOf<Ui> { error("no Ui") }
 val LocalFeel = staticCompositionLocalOf<Feel?> { null }
@@ -526,7 +546,7 @@ private class PagerPages(private val ui: Ui, private val fling: androidx.compose
 }
 
 @Composable
-fun StillMusicUi(deck: Deck, library: Library, theme: String, onUi: (Ui) -> Unit = {}) {
+fun StillMusicUi(deck: Deck, library: Library, theme: String, open: Boolean = false, onUi: (Ui) -> Unit = {}) {
     app.still.music.PluginExtras.Observe()
     // Still packs (Packs.kt): the look, the layout and a few defaults, read through the kit's engine.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -551,7 +571,7 @@ fun StillMusicUi(deck: Deck, library: Library, theme: String, onUi: (Ui) -> Unit
             pagesOf(Nav.layout).indexOf(Page.Home).coerceAtLeast(0)
         }
         val tabs = rememberPagerState(initialPage = home) { pagesOf(Nav.layout).size }
-        val ui = remember { Ui(scope, tabs, deck, library).also(onUi) }
+        val ui = remember { Ui(scope, tabs, deck, library, open).also(onUi) }
         val feel = rememberFeel()
         // The tabs a pack or you chose, and the tabs it asks for while you never picked a Navigation: the page on screen stays (or Home when it went).
         LaunchedEffect(layout) { ui.follow(layout) }

@@ -41,6 +41,7 @@ if [ "${1:-}" = "--check" ]; then
     node "$here/scripts/kit-pin.mjs" "$here" || exit 1
   fi
   [ "$(inline "$sprite")" = "$(current_inline)" ] || { echo "error: the icons inlined in app/index.html differ from the kit's; run scripts/sync-kit.sh" >&2; exit 1; }
+  node "$here/scripts/notification-icons.mjs" --check
   exit 0
 fi
 
@@ -58,3 +59,5 @@ awk -v f="$block" '
 mv "$tmp" "$html"
 rm -f "$block"
 echo "inlined $(grep -c '<symbol' "$sprite") icons into app/index.html"
+
+node "$here/scripts/notification-icons.mjs"

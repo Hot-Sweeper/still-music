@@ -113,11 +113,11 @@ class ShuffleMemoryTest {
         assertNull(ShuffleMemory.outgoing())
     }
 
-    @Test fun settingsAreOnAndOffByDefaultAndKept() {
+    @Test fun settingsAreOnByDefaultAndKept() {
         assertTrue(ShuffleMemory.remembers)
-        assertFalse(ShuffleMemory.button)
-        ShuffleMemory.useButton(true)
-        assertEquals(true, Packs.engine()!!.setting("player.goosebumps"))
+        assertTrue(ShuffleMemory.button)
+        ShuffleMemory.useButton(false)
+        assertEquals(false, Packs.engine()!!.setting("player.goosebumps"))
     }
 
     @Test fun aLocalClockBehindHomeDoesNotRollBackPlaysOrRounds() {

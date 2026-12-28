@@ -23,8 +23,8 @@ import kotlin.coroutines.coroutineContext
  * one at a time and spaced out, never more than [MAX_REQUESTS]. Mix names and listening context stay local. With home ranking on, a home that has its own discovery
  * (POST /api/discover) does the lookups instead; a home without it is skipped for a day.
  *
- * Candidates are deduplicated against the library and among themselves (versions and
- * remixes are one song), scored by how close their artist is to what you like, and checked
+ * Candidates are deduplicated against the library and among themselves (a song's slowed, sped
+ * up and other versions are one song, by one of its artists: SongMatch.songName), scored by how close their artist is to what you like, and checked
  * against your sound profile where the source gave sound vectors. Low scores are dropped.
  * A release counts as new only with a full date within [NEW_DAYS] days; a year alone never
  * does (such songs can still be suggestions). Nothing is ever saved or downloaded here.
@@ -48,7 +48,9 @@ object Discover {
     const val NEW_DAYS = 90L
     const val MIN_SCORE = 0.3
     const val MAX_RELEASES = 8
-    const val MAX_SUGGESTIONS = 12
+    /** As many as Home's row of picks (Preference.PICKS): the row is full on the widest tablet too. */
+    const val MAX_SUGGESTIONS = Preference.PICKS
+    /** Two by one artist; a suggestions row still short takes up to twice as many of theirs. */
     const val PER_ARTIST = 2
     /** A home without /api/discover is not asked again for a day. */
     const val NO_HOME_MS = 24 * 3_600_000L
@@ -104,15 +106,16 @@ object Discover {
         val artists: List<Pair<String, Double>>,
         /** Artists skipped far more than played (Match.firstArtist): never suggested. */
         val avoid: Set<String>,
-        /** Every kept song, archived ones too (Match.key). */
-        val kept: Set<String>,
+        /** Every kept song, archived ones too, in any version. */
+        val kept: SongMatch.Seen,
         /** The same votes as /api/recommend: [id, weight, fresh]. */
         val signals: JSONArray,
     )
 
-    fun keys(snap: Snapshot): Set<String> = snap.tracks.filter { !it.preview }.mapTo(HashSet()) { Match.key(it.title, it.artist) }
+    /** The library's songs in any version: none of them is suggested. */
+    fun keys(snap: Snapshot): SongMatch.Seen = SongMatch.songsSeen(snap.tracks.filter { !it.preview }, { it.title }, { it.artist })
 
-    fun isKept(x: WebSong, kept: Set<String>) = x.have != null || Match.key(x.title, x.artist) in kept
+    fun isKept(x: WebSong, kept: SongMatch.Seen) = x.have != null || kept.has(x.title, x.artist)
 
     private fun firstName(artist: String) = artist.split(Match.artistSplit)[0].trim()
 
@@ -198,16 +201,19 @@ object Discover {
             }
             if (reply != null && (reply.has("releases") || reply.has("suggestions"))) return fromHome(reply, seeds, now, budget.used)
         }
-        val pool = LinkedHashMap<String, Cand>()
+        // One place per song: its slowed, sped up and other versions by one of its artists share it.
+        val pool = ArrayList<Cand>()
+        val byName = HashMap<String, MutableList<Cand>>()
         fun add(x: WebSong, score: Double, released: Long?) {
             if (x.have != null || x.title.isBlank() || x.artist.isBlank()) return
-            val key = Match.key(x.title, x.artist)
-            if (key in seeds.kept || Match.firstArtist(x.artist) in seeds.avoid) return
-            val c = pool[key] ?: return run { pool[key] = Cand(x, score, released) }
+            if (seeds.kept.has(x.title, x.artist) || Match.firstArtist(x.artist) in seeds.avoid) return
+            val who = SongMatch.artistsOf(x.artist)
+            val others = byName.getOrPut(SongMatch.songName(x.title)) { ArrayList() }
+            val c = others.firstOrNull { o -> SongMatch.artistsOf(o.song.artist).any { it in who } }
+                ?: return Cand(x, score, released).let { pool += it; others += it }
             c.score = maxOf(c.score, score)
             if (c.released == null) c.released = released
-            // Keep the copy with sound vectors: it can be checked against your profile.
-            if (!hasVectors(c.song) && hasVectors(x)) c.song = x
+            if (better(x, c.song)) c.song = x
         }
         val top = seeds.artists.first().second
         val mine = seeds.artists.associate { Match.firstArtist(it.first) to it.second / top }
@@ -258,7 +264,7 @@ object Discover {
         }
 
         // Your sound profile has the last word where the source gave sound vectors.
-        val cands = pool.values.toList()
+        val cands = pool.toList()
         val heard = cands.filter { hasVectors(it.song) }.take(24)
         if (heard.isNotEmpty()) {
             coroutineContext.ensureActive()
@@ -269,21 +275,33 @@ object Discover {
         return choose(cands, now, budget.used, lacks)
     }
 
+    /** Of two versions of one song: the one with sound vectors (it can be checked against your profile), then the song itself. */
+    private fun better(x: WebSong, than: WebSong): Boolean {
+        val heard = hasVectors(x).compareTo(hasVectors(than))
+        return if (heard != 0) heard > 0 else !SongMatch.isVersion(x.title) && SongMatch.isVersion(than.title)
+    }
+
     private fun choose(cands: List<Cand>, now: Long, used: Int, lacks: Boolean): Haul {
-        fun capped(list: List<Cand>, max: Int): List<Cand> {
+        // Two by one artist; only a row still short of songs takes more of theirs.
+        fun capped(list: List<Cand>, max: Int, caps: List<Int>): List<Cand> {
             val per = HashMap<String, Int>()
             val ids = HashSet<String>()
-            return list.filter { c ->
+            val out = ArrayList<Cand>()
+            for (cap in caps) for (c in list) {
+                if (out.size >= max) return out
                 val a = Match.firstArtist(c.song.artist)
                 val n = per[a] ?: 0
-                (n < PER_ARTIST && ids.add(c.song.prefix + ":" + c.song.id)).also { if (it) per[a] = n + 1 }
-            }.take(max)
+                if (n >= cap || !ids.add(c.song.prefix + ":" + c.song.id)) continue
+                per[a] = n + 1
+                out += c
+            }
+            return out
         }
         val releases = capped(cands.filter { it.score > 0 && isNew(it.released, now) }
-            .sortedWith(compareByDescending<Cand> { it.released }.thenByDescending { it.score }), MAX_RELEASES)
+            .sortedWith(compareByDescending<Cand> { it.released }.thenByDescending { it.score }), MAX_RELEASES, listOf(PER_ARTIST))
         val taken = releases.mapTo(HashSet()) { it.song.prefix + ":" + it.song.id }
         val suggestions = capped(cands.filter { it.score >= MIN_SCORE && (it.song.prefix + ":" + it.song.id) !in taken }
-            .sortedByDescending { it.score }, MAX_SUGGESTIONS)
+            .sortedByDescending { it.score }, MAX_SUGGESTIONS, listOf(PER_ARTIST, 2 * PER_ARTIST))
         return Haul(releases.map { pick(it) }, suggestions.map { pick(it) }, used, homeLacks = lacks)
     }
 
@@ -297,10 +315,9 @@ object Discover {
      */
     private fun fromHome(reply: JSONObject, seeds: Seeds, now: Long, used: Int): Haul {
         val cands = ArrayList<Cand>()
-        val seen = HashSet<String>()
+        val seen = SongMatch.Seen()
         fun take(a: JSONArray?, release: Boolean) = songsOf(a).forEachIndexed { i, x ->
-            val key = Match.key(x.title, x.artist)
-            if (x.have != null || x.title.isBlank() || key in seeds.kept || Match.firstArtist(x.artist) in seeds.avoid || !seen.add(key)) return@forEachIndexed
+            if (x.have != null || x.title.isBlank() || seeds.kept.has(x.title, x.artist) || Match.firstArtist(x.artist) in seeds.avoid || !seen.add(x.title, x.artist)) return@forEachIndexed
             val date = dateOf(x.raw)
             val released = if (release && (date == null || isNew(date, now))) date ?: now else null
             cands += Cand(x, 1.0 - 0.01 * i, released)
@@ -343,8 +360,29 @@ object Discover {
         runCatching { File(file.path + ".tmp").apply { writeText(text); renameTo(file) } }
     }
 
-    /** What Home shows from a cache: releases still new, nothing kept since. */
-    fun shown(c: Cache, kept: Set<String>, now: Long): Pair<List<WebSong>, List<WebSong>> =
-        c.releases.filter { isNew(it.released, now) && !isKept(it.song, kept) }.map { it.song } to
-            c.suggestions.filter { !isKept(it.song, kept) }.map { it.song }
+    /**
+     * What a run found, topped up with what earlier runs found and is still valid (app/discovery.js mergeFound):
+     * the rows stay full when sources answer little. Releases only while new, nothing kept since, one song once.
+     */
+    fun merged(releases: List<Pick>, suggestions: List<Pick>, old: Cache?, kept: SongMatch.Seen, now: Long): Pair<List<Pick>, List<Pick>> {
+        val seen = SongMatch.Seen()
+        fun take(out: MutableList<Pick>, n: Int, list: List<Pick>, ok: (Pick) -> Boolean = { true }) {
+            for (p in list) {
+                if (out.size >= n) return
+                if (p.song.title.isBlank() || isKept(p.song, kept) || !ok(p) || seen.has(p.song.title, p.song.artist)) continue
+                seen.add(p.song.title, p.song.artist)
+                out += p
+            }
+        }
+        val r = ArrayList<Pick>(); val s = ArrayList<Pick>()
+        take(r, MAX_RELEASES, releases)
+        take(r, MAX_RELEASES, old?.releases.orEmpty()) { isNew(it.released, now) }
+        take(s, MAX_SUGGESTIONS, suggestions)
+        take(s, MAX_SUGGESTIONS, old?.suggestions.orEmpty())
+        return r to s
+    }
+
+    /** What Home shows from a cache: releases still new, nothing kept since, one song once. */
+    fun shown(c: Cache, kept: SongMatch.Seen, now: Long): Pair<List<WebSong>, List<WebSong>> =
+        merged(c.releases.filter { isNew(it.released, now) }, c.suggestions, null, kept, now).let { (r, s) -> r.map { it.song } to s.map { it.song } }
 }

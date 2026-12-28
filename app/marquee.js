@@ -15,7 +15,7 @@
    The motion is one Web Animation on transform (on the compositor, no layout
    per frame). It restarts with every song, stops while the line is out of
    sight (the full view closed, the panel scrolled away) and never runs with
-   reduced motion, where the line ends in an ellipsis instead.
+   reduced motion, where the resting line keeps its soft fade.
 
    Markup: a host with class "mq" and data-mq="auto" or "hover"; data-fit=".7"
    lets it shrink to fit, to that share of its size (never under 26 px). The
@@ -128,15 +128,10 @@ function fit(host) {
   st.w = host.clientWidth;
   if (!host.isConnected || !st.w) return;
   const box = host.firstElementChild, cs = getComputedStyle(box);
-  // Exact widths, not offsetWidth's whole pixels, with half a pixel of slack: in whole pixels with
-  // a pixel's slack a title over by less than a pixel read as fitting, and the browser cut it with
-  // "..." (December 2026: "MONTAGEM EMPI..."); compared exactly, a line in a box as wide as its
-  // own words (the side panel's) read as over by rounding alone and ran ("TE QUERO AQUÍ").
-  // A line within the slack shows whole: no ellipsis at rest (app.css), the fade gutter takes it.
-  // Divided by the box's scale, so a line measured mid animation reads its own size.
-  const sc = box.offsetWidth ? box.getBoundingClientRect().width / box.offsetWidth : 1;
-  const avail = box.getBoundingClientRect().width / sc - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const wide = () => r.getBoundingClientRect().width / sc;
+  // Layout widths are independent of song-change scale/translate animations.
+  // Measuring transformed bounds could mark a visibly clipped incoming line as fitting.
+  const avail = parseFloat(getComputedStyle(host).width) || host.clientWidth;
+  const wide = () => parseFloat(getComputedStyle(r).width);
   if (host.dataset.fit) {
     r.style.fontSize = '';
     const base = parseFloat(cs.fontSize);
@@ -198,8 +193,8 @@ function home(host) {
   const st = LINES.get(host), r = roller(host);
   const a = st?.anim;
   if (!a || !r) return halt(host);
-  const t = (a.currentTime || 0) % st.total;
-  const x = t <= st.rest ? 0 : -st.d * (t - st.rest) / (st.total - st.rest);
+  // Read the eased position before cancelling, so leaving mid ramp never jumps.
+  const x = new DOMMatrixReadOnly(getComputedStyle(r).transform).m41;
   a.cancel();
   if (!x) return halt(host);
   const to = x > -st.d / 2 ? 0 : -st.d;

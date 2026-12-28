@@ -25,6 +25,36 @@ const SHAPE = { ...TOKENS.shape };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const h = (html) => { const t = doc.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
+// A short label's line box includes space for ascenders and descenders which may be empty.
+// Trim its real cap or x-height, and centre its ink rather than the font's advance width.
+let inkContext;
+function inkLabel(el) {
+  if (!el || !globalThis.CSS?.supports?.('text-box-trim', 'trim-both')) return null;
+  let label = el.querySelector(':scope > .st-ink-label');
+  if (!label) {
+    if (el.children.length || !el.textContent.trim()) return null;
+    label = doc.createElement('span'); label.className = 'st-ink-label';
+    label.textContent = el.textContent; el.replaceChildren(label);
+  }
+  const text = label.textContent, c = getComputedStyle(label);
+  inkContext ||= doc.createElement('canvas').getContext('2d');
+  const px = globalThis.devicePixelRatio || 1;
+  inkContext.font = `${c.fontStyle} ${c.fontWeight} ${parseFloat(c.fontSize) * px}px ${c.fontFamily}`;
+  inkContext.letterSpacing = c.letterSpacing === 'normal' ? '0px' : `${parseFloat(c.letterSpacing) * px}px`;
+  const m = inkContext.measureText(text);
+  const x = (m.width + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / (2 * px);
+  label.style.setProperty('--st-ink-x', `${x}px`);
+  label.toggleAttribute('data-lower', !/[A-Z0-9\u00c0-\u00de]/.test(text));
+  el.classList.add('st-ink-only');
+  return label;
+}
+(function pixelRatio() {
+  if (!doc?.documentElement?.style?.setProperty) return;
+  const ratio = globalThis.devicePixelRatio || 1;
+  doc.documentElement.style.setProperty('--st-pixel-ratio', String(ratio));
+  mq(`(resolution: ${ratio}dppx)`).addEventListener('change', pixelRatio, { once: true });
+})();
+
 /* Trusted parts (PACK-FORMAT.md, Trusted parts): the review sheet, Connect,
    permission and update rows, every warning. Inside .st-trusted a pack changes
    no icon, picture, font, sound or colour that means something; with
@@ -5170,6 +5200,7 @@ export const StillUI = Object.freeze({
   themePicker,
   settings,
   settingsPage,
+  inkLabel,
   settingsWords,
   num,
   sinceWords,

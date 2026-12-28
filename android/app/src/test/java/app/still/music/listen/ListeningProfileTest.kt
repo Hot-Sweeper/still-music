@@ -291,14 +291,38 @@ class ListeningProfileTest {
             s.advance(1.0)
             val scores = LinkedHashMap(rows.withIndex().associate { (j, t) -> t.id to .8 - j * .01 })
             val out = s.model().adjust(rows, scores, selected)
-            assertEquals(12, out.size)
-            assertEquals(12, out.toSet().size)
-            assertFalse("2" in out)
-            val extra = out.filter { it !in selected }
+            // The whole row is filled; its first dozen keeps to two songs by one artist.
+            assertEquals(18, out.size)
+            assertEquals(18, out.toSet().size)
+            assertFalse("2" in out.take(12))
+            val extra = out.take(12).filter { it !in selected }
             assertTrue(extra.size <= 1)
             extra.firstOrNull()?.let { seen += it; assertEquals(4, out.indexOf(it)) }
         }
         assertEquals(5, seen.size)
+    }
+
+    @Test fun theRowBringsOneVersionOfEachSong() {
+        val s = Setup()
+        s.profile.queue("known")
+        val rows = listOf(
+            ListeningProfile.Row("a", "x", true, 0.0, title = "FUNK RYZEN"),
+            ListeningProfile.Row("a2", "x", true, 0.0, title = "FUNK RYZEN (Super Slowed)"),
+            ListeningProfile.Row("b", "y", true, 0.0, title = "Hands Up (Sped Up)"),
+            ListeningProfile.Row("k", "z", false, 2.0, title = "Impacto Fantasma"),
+            ListeningProfile.Row("k2", "z", true, 0.0, title = "Impacto Fantasma - Sped Up"),
+            ListeningProfile.Row("c", "w", true, 0.0, title = "X - Part 2"),
+        ) + (0 until 30).map { ListeningProfile.Row("f$it", "f$it", true, 0.0, title = "Fresh $it") }
+        repeat(6) {
+            s.advance(1.0)
+            val scores = LinkedHashMap(rows.withIndex().associate { (j, t) -> t.id to .9 - j * .01 })
+            val out = s.model().adjust(rows, scores, rows.take(3).map { it.id })
+            // Never two versions of one song, the alternative at the fifth place included; none of a known song's.
+            assertFalse("a2" in out)
+            assertFalse("k2" in out)
+            assertEquals(out.size, out.toSet().size)
+            assertEquals(Preference.PICKS, out.size)
+        }
     }
 
     @Test fun withoutHistoryTheRankingIsLeftAlone() {

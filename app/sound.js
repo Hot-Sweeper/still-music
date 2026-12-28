@@ -4,7 +4,8 @@
 //   name  (768) EmbeddingGemma 2 reading "title, artist, album"
 // From them: similarity, radio, mixes (clusters) and words for each sound.
 
-import { normalize as plainText, firstArtist } from './importers.js';
+import { firstArtist } from './importers.js';
+import { songName, songsSeen } from './match.js';
 
 // Words a sound can be described with. A song or a mix gets the words that fit
 // it better than they fit the rest of the library.
@@ -91,17 +92,18 @@ export function prepareCore(claps, egs, words) {
 // Two files of the same recording (an mp3 and a wav, a re-render).
 const sameSong = (a, b) => dot(a.v, b.v) > .93;
 
-/** Closest songs, without near duplicates. */
+/** Closest songs, without near duplicates and other versions of one song. */
 export function similar(seed, tracks, n = 6) {
   if (!seed?.v) return [];
   const ranked = tracks
     .filter((t) => t.id !== seed.id && t.v)
     .map((t) => [t, dot(seed.v, t.v)])
     .sort((a, b) => b[1] - a[1]);
-  const out = [];
+  const out = [], seen = songsSeen([seed]);
   for (const [t] of ranked) {
-    if (sameSong(t, seed) || out.some((o) => sameSong(o, t))) continue;
+    if (seen.has(t) || sameSong(t, seed) || out.some((o) => sameSong(o, t))) continue;
     out.push(t);
+    seen.add(t);
     if (out.length >= n) break;
   }
   return out;
@@ -134,7 +136,7 @@ export function tempoGap(a, b) {
   return Math.abs(Math.log2(r));
 }
 /** One song whatever its version: "Limousine" and "Limousine (Slowed)" are one. */
-export const songKey = (t) => `${firstArtist(t.artist || '')}|${plainText(t.title || '')}`;
+export const songKey = (t) => `${firstArtist(t.artist || '')}|${songName(t.title)}`;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
 /**
@@ -148,25 +150,52 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
  *    Park et al., Nature Human Behaviour 2019). Tempos that fit (same, half or
  *    double) are preferred, so the crossfades line up.
  *  - Familiar with some new (liking grows with familiarity, then drops when a
- *    song is worn out): about 7 in 10 songs you know, 3 in 10 barely heard;
+ *    song is worn out): three in ten never heard here, two in ten old gems (in a
+ *    playlist of yours or played before, not liked, not heard for three weeks);
  *    a song heard today or in the last days waits; songs you skip early often
- *    come less, liked ones a little more, up to about two in five (LIKED_SHARE).
+ *    come less, liked ones a little more, up to about three in ten (LIKED_SHARE).
+ *    `opts.mix` says what the last songs were, so the shares hold over a session
+ *    and not only within one plan (of which mostly the first song ever plays).
  *  - Variety: no other version of a song already in, the same artist not
  *    within two songs, and away from what was skipped this session.
  * `opts.taste(t)` gives { plays, skips, last, liked }; `opts.avoid` the songs
  * skipped this session.
  */
-/** About two in five songs a radio, autoplay or Freeplay picks are liked ones (December 2026:
-    "not every song has to be liked"). Liked songs fit the profile best (each is one of its seeds),
-    so without a share they took nearly every place. Past it, a liked song needs a clearly better fit. */
-export const LIKED_SHARE = .4;
+/** About three in ten songs a radio, autoplay or Freeplay picks are liked ones (December 2026:
+    "not every song has to be liked", then "only liked songs, what should I find new there?": 56 of 64
+    radio songs were, because every plan counted anew and its first song was always allowed to be one).
+    Liked songs fit the profile best (each is one of its seeds), so without a share they took nearly
+    every place. Past it, a liked song needs a far better fit. */
+export const LIKED_SHARE = .3;
+/** Of ten picks: three never heard here, two old gems. */
+export const NEW_SHARE = .3, GEM_SHARE = .2, GEM_REST = 21 * 864e5;
+/** What a song is to you: 'liked', 'new' (never heard here), 'gem' (yours, not liked, long not heard) or 'known'. */
+export function kindOf(me, now) {
+  if (me?.liked) return 'liked';
+  if (me?.listed || me?.plays) return now - (me.last || 0) > GEM_REST ? 'gem' : 'known';
+  return 'new';
+}
+/** What the last ten of these songs were to you, newest last: { n, liked, new, gem }. `taste` tells it as it is now,
+    after they played, so a song played once, just now, was new. */
+export function mixOf(songs, taste, now) {
+  const mix = { n: 0, liked: 0, new: 0, gem: 0 };
+  for (const t of songs.slice(-10)) {
+    const me = taste(t) || {};
+    const kind = me.liked ? 'liked' : me.plays > 1 ? 'known' : me.listed ? 'gem' : 'new';
+    mix.n++;
+    if (kind !== 'known') mix[kind]++;
+  }
+  return mix;
+}
 /** Whether the next pick may be a liked song, with `liked` of `picked` so far (the first may be). */
 export const likedRoom = (liked, picked, share = LIKED_SHARE) => liked < Math.max(1, Math.round((picked + 1) * share));
 /** While you look for something new (two known songs skipped within ten minutes, app.js EXPLORE):
-    about seven in ten picks barely heard instead of three, and one in seven liked instead of two in five. */
+    about seven in ten picks barely heard instead of three, and one in seven liked instead of three in ten. */
 export const EXPLORE_NEW = .7, EXPLORE_LIKED = .15;
 /** A known song skipped early rests (app.js TIRED): less likely for a week, fading. */
 export const tiredFor = (me, now) => (me?.tired ? Math.max(0, 1 - (now - me.tired) / (7 * 864e5)) : 0);
+/** What a new song or an old gem is worth while its share is not reached. */
+const WANT = .12;
 /** Likeness from which two songs of one title by different names are one song. */
 const SAME_SOUND = .6;
 export function radio(seed, tracks, n = 30, skip = new Set(), opts = {}) {
@@ -177,7 +206,7 @@ export function radio(seed, tracks, n = 30, skip = new Set(), opts = {}) {
   const clock = hour >= 23 || hour < 6 ? -.12 : hour < 9 ? -.05 : hour >= 13 && hour < 19 ? .04 : 0;
   const goal = mood ? mood.energy : seed.energy != null ? clamp(seed.energy + clock, .05, .95) : null;
   // The same title by another name is the same song when it sounds the same (one upload credited twice).
-  const titles = new Map([[plainText(seed.title || ''), seed.v]]);
+  const titles = new Map([[songName(seed.title), seed.v]]);
   const songs = new Set([songKey(seed)]), artists = [firstArtist(seed.artist || '')];
   // What does not change from pick to pick is worked out once per song (a pick on 1,900 songs
   // took 60 ms, now a few): its place against the mood, the seed, its name, what was skipped, its taste.
@@ -185,17 +214,21 @@ export function radio(seed, tracks, n = 30, skip = new Set(), opts = {}) {
     let base = 0;
     if (t.name && seed.name) base += .06 * dot(t.name, seed.name);
     base += .20 * (opts.affinity?.get(t.id) || 0);
+    if (opts.gain) base += opts.gain(t);
     for (const x of away) base -= .25 * Math.max(0, dot(t.v, x.v) - .35);
-    return { tier: mood ? mood.tier(t) : 0, fit: mood ? mood.score(t) : dot(t.v, seed.v), base, me: taste(t), key: songKey(t), title: plainText(t.title || ''), artist: firstArtist(t.artist || '') };
+    return { tier: mood ? mood.tier(t) : 0, fit: mood ? mood.score(t) : dot(t.v, seed.v), base, me: taste(t), kind: kindOf(taste(t), now), key: songKey(t), title: songName(t.title), artist: firstArtist(t.artist || '') };
   });
   const out = [];
-  let prev = seed, fresh = 0, loved = 0;
+  const mix = opts.mix || { n: 0, liked: 0, new: 0, gem: 0 };
+  let prev = seed, fresh = mix.new, loved = mix.liked, gems = mix.gem;
   while (out.length < n && pool.length) {
     const k = out.length, pull = .6 * .96 ** k;
     // The energy path: from the seed to the goal over six songs, then held there.
     const target = goal == null ? null : mood ? goal : seed.energy + (goal - seed.energy) * Math.min(1, (k + 1) / 6);
-    const wantNew = fresh < Math.round((k + 1) * (opts.explore ? EXPLORE_NEW : .3));
-    const roomLiked = likedRoom(loved, k, opts.explore ? EXPLORE_LIKED : LIKED_SHARE);
+    const far = mix.n + k;
+    const wantNew = fresh < Math.round((far + 1) * (opts.explore ? EXPLORE_NEW : NEW_SHARE));
+    const wantGem = gems < Math.round((far + 1) * GEM_SHARE);
+    const roomLiked = likedRoom(loved, far, opts.explore ? EXPLORE_LIKED : LIKED_SHARE);
     let best = -1, bestScore = -Infinity, bestTier = 3;
     for (let i = 0; i < pool.length; i++) {
       const t = pool[i], f = fix[i];
@@ -211,16 +244,16 @@ export function radio(seed, tracks, n = 30, skip = new Set(), opts = {}) {
       if (target != null && t.energy != null) { const off = Math.abs(t.energy - target); s -= .3 * off + .6 * Math.max(0, off - .1); }
       if (prev.energy != null && t.energy != null) s -= .4 * Math.max(0, Math.abs(t.energy - prev.energy) - .15);
       const me = f.me;
-      const isNew = !me || (!me.plays && !me.liked);
       if (me) {
         if (!opts.affinity?.has(t.id)) s -= .2 * ((me.skips + .5) / (me.plays + me.skips + 2) - .25);
-        if (me.liked) s += roomLiked ? .05 : -.15;
+        if (me.liked) s += roomLiked ? .1 : -.3;
         const days = me.last ? (now - me.last) / 864e5 : Infinity;
         if (days < 1) s -= .12; else if (days < 3) s -= .05;
         s -= .3 * tiredFor(me, now);
         if (opts.explore && me.plays >= 3) s -= .06;
       }
-      s += isNew ? (wantNew ? (opts.explore ? .1 : .04) : -.02) : (wantNew ? 0 : .02);
+      if (f.kind === 'new') s += wantNew ? WANT : -.02;
+      else if (f.kind === 'gem') s += wantGem ? WANT : 0;
       const a = f.artist;
       if (a) { const back = artists.lastIndexOf(a); if (back >= 0 && artists.length - back <= 2) s -= .2; else if (back >= 0 && artists.length - back <= 4) s -= .07; }
       s += (random() - .5) * (opts.dice || .03);
@@ -233,9 +266,7 @@ export function radio(seed, tracks, n = 30, skip = new Set(), opts = {}) {
     songs.add(f.key);
     if (f.title) titles.set(f.title, prev.v);
     artists.push(f.artist);
-    const me = f.me;
-    if (!me || (!me.plays && !me.liked)) fresh++;
-    if (me?.liked) loved++;
+    if (f.kind === 'new') fresh++; else if (f.kind === 'gem') gems++; else if (f.kind === 'liked') loved++;
   }
   return out;
 }

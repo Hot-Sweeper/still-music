@@ -1,5 +1,6 @@
 package app.still.music
 
+import android.os.Looper
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -30,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.CopyOnWriteArrayList
@@ -41,7 +43,13 @@ import java.util.concurrent.CopyOnWriteArrayList
 class DeviceIconsTest {
     @get:Rule val rule = createComposeRule()
 
-    @After fun back() { Home.hook = null; DeviceIcons.clear() }
+    /** The sync a pick starts ends before the next test: Sync is one for all of them. */
+    @After fun back() {
+        val until = System.currentTimeMillis() + 5000
+        do { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) } while (Sync.busy && System.currentTimeMillis() < until)
+        Home.hook = null
+        DeviceIcons.clear()
+    }
 
     private fun said(vararg p: Pair<String, String>) = JSONObject().apply { for ((k, icon) in p) put(k, JSONObject().put("icon", icon).put("at", 5)) }
 

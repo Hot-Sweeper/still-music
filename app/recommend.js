@@ -1,3 +1,5 @@
+import { songsSeen } from './match.js';
+
 // Inputs are the same centred, unit-length CLAP + Gemma vectors as Radio.
 // One vote per song. Repeats saturate, a single accidental skip is neutral.
 export function vote(plays, skips, liked) {
@@ -35,6 +37,29 @@ function closest(v, refs) {
 export const artistLean = (sum) => .12 * Math.tanh(sum / 4);
 /** The people on a song ("KHAOS, vultury", "A feat. B"), lower case: each one counts for the song. */
 export const artistNames = (artist) => String(artist || '').toLowerCase().split(/\s*(?:,|;|&|\bfeat\.?|\bft\.)\s*/).map(n => n.trim()).filter(Boolean);
+/** How many songs a row of suggestions is given: the widest window's row, and as many again for the row under it. */
+export const PICKS = 48;
+/**
+ * The best songs in their order: one version of each song, none that is only another version of a song
+ * you know (`known`), two by one artist. A small library has not enough of those for a full row: then an
+ * artist may come more often, and at the very end another version of a known song. Never one song twice.
+ */
+export function pickSongs(ranked, known = [], n = PICKS) {
+  const heard = songsSeen(known.filter(t => t.title)), seen = songsSeen(), counts = new Map(), picks = [], taken = new Set();
+  for (const [cap, again] of [[2, false], [4, false], [Infinity, false], [Infinity, true]]) {
+    for (const t of ranked) {
+      if (picks.length >= n) return picks;
+      const by = counts.get(t.artist) || 0;
+      if (taken.has(t.id) || (t.artist && by >= cap)) continue;
+      if (t.title && (seen.has(t) || (!again && heard.has(t)))) continue;
+      if (t.title) seen.add(t);
+      taken.add(t.id);
+      counts.set(t.artist, by + 1);
+      picks.push(t.id);
+    }
+  }
+  return picks;
+}
 export function recommend(rows, { interest } = {}) {
   const size = rows.find(t => t.v?.length)?.v.length;
   const sum = new Float64Array(size || 0), artists = new Map();
@@ -51,7 +76,7 @@ export function recommend(rows, { interest } = {}) {
   const seeds = references(liked, 8), avoid = references(skipped, 4);
   if (!positives || (seeds.length < 2 && !(norm > 1e-8))) return { scores: [], picks: [] };
   const scores = [], pool = [];
-  for (const { id, artist, v, fresh } of rows) {
+  for (const { id, title, artist, v, fresh } of rows) {
     if (!v || v.length !== size) continue;
     let dot = 0;
     for (let i = 0; i < size; i++) dot += sum[i] * v[i];
@@ -67,15 +92,7 @@ export function recommend(rows, { interest } = {}) {
     const score = similarity + lean;
     if (!Number.isFinite(score)) continue;
     scores.push([id, score]);
-    if (fresh && similarity > .02) pool.push({ id, artist, score });
+    if (fresh && similarity > .02) pool.push({ id, title, artist, score });
   }
-  const counts = new Map(), picks = [];
-  for (const { id, artist } of pool.sort((a,b) => b.score - a.score)) {
-    const n = counts.get(artist) || 0;
-    if (artist && n >= 2) continue;
-    counts.set(artist, n + 1);
-    picks.push(id);
-    if (picks.length === 12) break;
-  }
-  return { scores, picks };
+  return { scores, picks: pickSongs(pool.sort((a,b) => b.score - a.score), rows.filter(t => !t.fresh && t.weight)) };
 }

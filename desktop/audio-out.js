@@ -2,7 +2,8 @@
 // (December 2026: each device and output shown as exactly as it can be: AirPods, AirPods Max,
 // wired headphones, a Bluetooth speaker, a laptop, a desktop). server/connect.mjs OUT_KINDS.
 const fs = require('node:fs');
-const { execFile, spawn } = require('node:child_process');
+const { execFile } = require('node:child_process');
+const { spawnTied } = require('./tied.js');
 
 /** laptop or desktop (tablet for a tablet's chassis), from the firmware and the battery. */
 function machineKind(platform = process.platform, run = execFile) {
@@ -86,14 +87,15 @@ function watchOut(tell) {
   if (process.platform === 'linux') {
     const start = () => {
       if (stopped) return;
-      try { child = spawn('pactl', ['subscribe'], { stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return; }
+      // Tied to this process (tied.js): it ends with the app, however the app ends.
+      try { child = spawnTied('pactl', ['subscribe'], { stdio: ['pipe', 'pipe', 'ignore'] }); } catch { return; }
       child.on('error', () => {});
       child.stdout.on('data', (d) => { if (/'(change|new|remove)' on (sink|server|card)/.test(String(d))) soon(); });
       child.on('close', () => { child = null; if (!stopped) setTimeout(start, 5000); });
     };
     start();
   }
-  return () => { stopped = true; clearTimeout(timer); child?.kill(); };
+  return () => { stopped = true; clearTimeout(timer); child?.stop(); };
 }
 
 module.exports = { machineKind, classify, readOut, watchOut };

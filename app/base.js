@@ -2,12 +2,21 @@
 import { searchable, lookThrough } from './match.js';
 
 /** When a song came in, as a list says it: "today", "3 days ago", and after four weeks the date. */
+// One answer per day and language: a list of 3,000 songs asked a new formatter for every row (December 2026).
+const ADDED = new Map();
 export function addedOn(at, lang, now = Date.now()) {
   if (!at) return '';
   const day = (t) => new Date(t).setHours(0, 0, 0, 0);
-  const days = Math.round((day(now) - day(at)) / 864e5);
-  return days >= 0 && days < 28 ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-days, 'day')
-    : new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' });
+  const today = day(now), on = day(at), key = `${lang}|${today}|${on}`;
+  let said = ADDED.get(key);
+  if (said === undefined) {
+    const days = Math.round((today - on) / 864e5);
+    said = days >= 0 && days < 28 ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-days, 'day')
+      : new Date(at).toLocaleDateString(lang, { day: 'numeric', month: 'short', year: 'numeric' });
+    if (ADDED.size > 5000) ADDED.clear();
+    ADDED.set(key, said);
+  }
+  return said;
 }
 
 /** The rows a list's own search leaves, in the list's order, each with its place in the whole list (`at`).

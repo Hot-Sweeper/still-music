@@ -1,23 +1,29 @@
 import { unpackVec } from './home.js';
 import { listeningProfile } from './listening-profile.js';
+import { mergeFound } from './discovery.js';
+import { songsSeen } from './match.js';
 import { vote } from './recommend.js';
 import { combine, contribution, rowsOf, sharedProfile, summary, weightOf } from './shared-profile.js';
 
-const HOUR = 3600000;
+const HOUR = 3600000, EVERY = 4 * HOUR, ASK = 10 * 60000;
 const enc = encodeURIComponent;
 
 // The device owns the history. Home already has its own audio vectors.
 // Exploring asks the chosen music sources for artist names
-// only (never votes, titles or vectors), at most once an hour, and saves nothing.
+// only (never votes, titles or vectors), every few hours, and saves nothing.
+// The home looks for them by itself, or the computer chosen in Settings does and tells
+// the home (server/suggestions.mjs): either way every device shows the same full row.
 export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () => false,
   context = () => new Set(), vibes = () => [], discovery = () => import('./discovery.js'),
-  device = () => ({ id: '', name: '' }), words = {}, sounds = () => [] }) {
+  device = () => ({ id: '', name: '' }), finds = false, words = {}, sounds = () => [] }) {
   const prefs = store.get('recommendations', {});
   const found = store.get('recommendations-found', null);
-  let timer, generation = 0, lookups = 0, lastLookup = Number(found?.at) || 0;
+  let timer, again, generation = 0, lookups = 0, lastLookup = Number(found?.at) || 0, lastAsk = 0, looking = null;
   const state = {
     enabled: prefs?.enabled === true, remote: prefs?.remote === true, explore: prefs?.explore === true,
     scores: new Map(), picks: [], releases: [], suggestions: [], unavailable: false,
+    // Who looks for new songs: 'home' or a computer's id; '' while the home is one that does not do this yet.
+    finder: '', finders: [],
   };
   const profile = listeningProfile(store, () => state.enabled);
   // One profile per home: other devices' plays, saves and learning join this device's (docs/profile-sync.md).
@@ -34,6 +40,7 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
   /** Turns a choice on or off. Gives back its Undo: the choices as they were, and what was learned. */
   function configure(key, on) {
     const before = { enabled: state.enabled, remote: state.remote, explore: state.explore };
+    const wanted = state.enabled && state.explore;
     let learned;
     state[key] = on;
     const was = store.get('recommendations', {})?.enabled === true;
@@ -51,12 +58,15 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
     state.suggestions = [];
     state.unavailable = false;
     store.set('recommendations-found', null);
-    lastLookup = 0;
+    lastLookup = lastAsk = 0;
     lookups++;
+    // The home stops looking when no device wants it.
+    if (wanted && !(state.enabled && state.explore)) noMore();
     refresh();
     return () => {
       Object.assign(state, before);
       store.set('recommendations', before);
+      lastAsk = 0;
       if (state.enabled) learned?.();
       refresh();
     };
@@ -92,7 +102,7 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
       const other = shared.others.get(t.id);
       const total = combine(local, other);
       const weight = other ? weightOf(total, liked) : mine;
-      return { id: t.id, last, weight, liked, local, total, fresh: !liked && !total.noticed && weight === 0,
+      return { id: t.id, title: t.title, last, weight, liked, local, total, fresh: !liked && !total.noticed && weight === 0,
         artist: (t.artist || '').trim().toLowerCase(), name: (t.artist || '').trim(), clap: t.clap, eg: t.eg };
     });
     return { model, list };
@@ -146,20 +156,106 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
     state.scores = new Map(result?.scores || []);
     state.picks = model.adjust(rows, state.scores, result?.picks || []);
     changed();
-    // Nothing liked or played yet: keep the hour for when there is something to go on.
-    if (!state.explore || !home.connected || Date.now() - lastLookup < HOUR || !rows.some(t => t.weight > 0)) return;
-    lastLookup = Date.now();
+    await news(rows);
+  }
+  /** The library's songs in any version: none of them is new. One answer per state of the library. */
+  let mine = { list: null };
+  function known(song) {
+    const list = tracks();
+    if (mine.list !== list || mine.n !== list.length) mine = { list, n: list.length, seen: songsSeen(list.filter(t => !t.preview && !t.web)) };
+    return mine.seen.has(song);
+  }
+  function show(next, old) {
+    const { releases, suggestions } = mergeFound(next, old, { gone: x => !!kept(x) || known(x) });
+    const moved = JSON.stringify([releases, suggestions]) !== JSON.stringify([state.releases, state.suggestions]);
+    Object.assign(state, { releases, suggestions });
+    store.set('recommendations-found', { at: lastLookup, releases, suggestions });
+    return moved;
+  }
+  /** What the home has ready; null from one that is away or does not look by itself yet. */
+  async function ask(body) {
+    const { id, name } = device();
+    if (!id) return null;
+    const r = await (body ? home.call('/api/suggestions', { method: 'POST', body: { device: id, ...body }, timeout: 15000 })
+      : home.call(`/api/suggestions?device=${enc(id)}&name=${enc(name || '')}${finds ? '&finds=1' : ''}`)).catch(err => {
+      // An older home has no such page. One that is away says nothing about who looks.
+      if (err?.status === 404 && !body) Object.assign(state, { finder: '', finders: [] });
+      return null;
+    });
+    return r?.v ? r : null;
+  }
+  function noMore() {
+    Object.assign(state, { finder: '', finders: [] });
+    const { id } = device();
+    if (id && home.connected) home.call('/api/suggestions?device=' + enc(id), { method: 'DELETE' })?.catch?.(() => {});
+  }
+  function heard(r) {
+    const moved = state.finder !== r.finder || JSON.stringify(state.finders) !== JSON.stringify(r.finders);
+    Object.assign(state, { finder: r.finder, finders: Array.isArray(r.finders) ? r.finders : [] });
+    // The home is at it: its answer comes over the live line, or is asked for once more.
+    clearTimeout(again);
+    if (r.looking) again = setTimeout(() => pull(), 30000);
+    return moved;
+  }
+  /** New songs to show: from the home when it looks (or has another computer look), else looked for here. */
+  function news(rows, force = false) {
+    // One at a time; one begun before the settings changed ends on its own, and this one follows it.
+    if (looking && looking.turn !== lookups) { const next = () => news(rows, force); return looking.then(next, next); }
+    if (!looking) {
+      const run = lookForNews(rows, force).finally(() => { if (looking === run) looking = null; });
+      looking = Object.assign(run, { turn: lookups });
+    }
+    return looking;
+  }
+  async function lookForNews(rows, force) {
+    if (!state.explore || !home.connected) return;
     // A new vote does not cancel a lookup under way; changing the settings does.
     const turn = lookups, active = () => turn === lookups && state.enabled && state.explore;
+    let since = lastLookup;
+    if (force || !lastAsk || Date.now() - lastAsk >= ASK) {
+      const r = await ask();
+      if (!active()) return;
+      lastAsk = Date.now();
+      if (r) {
+        const moved = heard(r);
+        if (r.at) since = Math.max(since, r.at);
+        if ((r.at && show(r)) || moved) changed();
+      }
+    }
+    if (state.finder && state.finder !== device().id) return;
+    // Nothing liked or played yet: keep the turn for when there is something to go on.
+    if (Date.now() - since < EVERY || !rows.some(t => t.weight > 0)) return;
+    lastLookup = Date.now();
     let next = null;
-    try { next = await explore(rows, active); } catch { /* Sources away: try again next hour. */ }
-    if (!active() || !next) return;
-    const fresh = list => (Array.isArray(list) ? list : []).filter(x => x?.id && !x.have && !kept(x));
-    state.releases = fresh(next.releases);
-    state.suggestions = fresh(next.suggestions);
-    store.set('recommendations-found', { at: lastLookup, releases: state.releases, suggestions: state.suggestions });
+    try { next = await explore(rows, active); } catch { /* Sources away: try again later. */ }
+    if (!active()) return;
+    // No source answered: again in half an hour, with the row as it was.
+    if (!next?.releases?.length && !next?.suggestions?.length) { lastLookup -= EVERY - HOUR / 2; return; }
+    show(next, state);
     changed();
+    if (state.finder) await ask({ found: { releases: state.releases, suggestions: state.suggestions } });
   }
+  /** Said on the live line, or now and then: is there anything new? */
+  function pull() {
+    if (state.enabled && state.explore && home.connected) return news(votes().list, true).catch(() => {});
+  }
+  /** Who looks from now on: 'home', or a computer that has said it can. */
+  let choosing = 0;
+  async function choose(finder) {
+    const before = state.finder, mine = ++choosing;
+    state.finder = finder;
+    changed();
+    const r = await ask({ finder });
+    // A later choice made meanwhile is the one that counts.
+    if (mine !== choosing) return !!r;
+    if (r) heard(r);
+    else state.finder = before;
+    changed();
+    if (r && finder === device().id) pull();
+    return !!r;
+  }
+  // Left open for days, this computer still looks in time and still shows what others found.
+  setInterval(() => { if (Date.now() - lastAsk >= HOUR / 2) pull(); }, ASK)?.unref?.();
   async function explore(rows, active) {
     const voted = rows.filter(t => t.weight);
     if (state.remote) {
@@ -170,7 +266,7 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
     const { discover } = await discovery();
     // Background lookups never warm previews on the home.
     return discover({
-      rows: voted.map(t => ({ artist: t.name, weight: t.weight })), kept, active,
+      rows: voted.map(t => ({ artist: t.name, weight: t.weight })), kept, known, active,
       artist: name => home.call(`/api/web/artist?name=${enc(name)}`).then(r => r?.artist),
       album: rel => home.call(`/api/web/album?${rel.id ? `id=${enc(rel.id)}` : `title=${enc(rel.title || '')}&artist=${enc(rel.artist || '')}`}`
         + `${rel.source ? `&source=${enc(rel.source)}` : ''}&background=1`).then(r => r?.album),
@@ -181,5 +277,5 @@ export function forYou({ store, home, mixJob, tracks, taste, changed, kept = () 
       },
     });
   }
-  return Object.assign(state, { configure, refresh, profile, shared, overview });
+  return Object.assign(state, { configure, refresh, profile, shared, overview, known, pull, choose });
 }

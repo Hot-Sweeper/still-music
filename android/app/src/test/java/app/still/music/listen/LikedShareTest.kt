@@ -53,7 +53,7 @@ class LikedShareTest {
         val liked = ids.count { lib.stats.getValue(it).liked }
         val share = liked.toDouble() / ids.size
         println("Liked $liked of ${ids.size} ($share)")
-        assertTrue("liked share $share", share > .25 && share < .5)
+        assertTrue("liked share $share", share > .15 && share < .4)
     }
 
     @Test fun likedRoomAllowsTheFirstAndRoundsTheShareForTheNextPick() {
@@ -61,7 +61,7 @@ class LikedShareTest {
         assertTrue(SoundSpace.likedRoom(0, 1))
         assertFalse(SoundSpace.likedRoom(1, 1))
         assertFalse(SoundSpace.likedRoom(1, 2))
-        assertTrue(SoundSpace.likedRoom(1, 3))
+        assertFalse(SoundSpace.likedRoom(1, 3))
         assertTrue(SoundSpace.likedRoom(1, 4))
         assertFalse(SoundSpace.likedRoom(2, 4))
     }
@@ -96,8 +96,8 @@ class LikedShareTest {
     @Test fun freeplayCountsRepeatedPlaysAndDropsTheOldestAsItPicks() {
         fun pick(id: String, liked: Boolean) = Freeplay.Pick(id, id, null, 0.0, liked, 0)
         val tracks = listOf(pick("x", false), pick("y", true), pick("a", true), pick("b", false), pick("c", false))
-        // Four likes fill the window. Picking b pushes one y out, making room for a.
-        val history = List(6) { "x" } + List(4) { "y" }
+        // Three likes fill the window. Picking b pushes one y out, making room for a.
+        val history = List(7) { "x" } + List(3) { "y" }
         assertEquals(listOf("b", "a"), Freeplay.choose(tracks, history, 2, emptySet()) { 0.0 })
     }
 

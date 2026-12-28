@@ -1,7 +1,7 @@
 // The matching rules of app/match.js on many made-up cases, written as a
 // table the phone's port (SongMatch.kt) must reproduce exactly
 // (MatchParityTest). Run: node android/tools/match-reference.mjs > android/app/src/test/resources/match-cases.tsv
-import { fit, songKey, titleWords, artistsOf, featuring } from '../../app/match.js';
+import { fit, songKey, titleWords, artistsOf, featuring, songName, songsSeen } from '../../app/match.js';
 
 const titles = [
   'Past Lives', 'Past Lives (Slowed + Reverb)', 'Past Lives - Sped Up', 'past lives (feat. Holly)', 'Past Lives (feat. Holly & Max)',
@@ -35,3 +35,11 @@ for (const r of rows) console.log(['fit', ...r.map(clean)].join('\t'));
 for (const t of titles) for (const a of artists) console.log(['key', clean(t), clean(a), songKey(t, a)].join('\t'));
 for (const t of titles) console.log(['words', clean(t), titleWords(t).join(' '), [...featuring(t)].join(' ')].join('\t'));
 for (const a of artists) console.log(['artists', clean(a), artistsOf(a).join(' ')].join('\t'));
+// A song's name whatever its version (songName), and which songs are one song by one artist (songsSeen).
+const names = [...titles, 'FUNK RYZEN', 'FUNK RYZEN (Super Slowed)', 'FUNK RYZEN - Super Slowed', 'Impacto Fantasma', 'Impacto Fantasma - Sped Up',
+  'Hands Up', 'Hands Up (Sped Up)', 'Hands Up - Slowed Down', 'X - Part 2', 'X', 'Slowed', 'Slowed (Sped Up)', 'Funk', 'Song (Slowed to Perfection)',
+  'Song - Speed Up', 'A - B - Remix', 'Song – Nightcore', 'Night Drive (feat. Holly) [Ultra Slowed]', 'Montagem X Funk (Phonk Remix)', ''];
+for (const t of names) console.log(['name', clean(t), songName(t)].join('\t'));
+const people = ['Artist 1', 'artist 1', 'Artist 1, Holly', 'Holly & Artist 1', 'Artist 2', ''];
+const seen = songsSeen([{ title: 'FUNK RYZEN', artist: 'Artist 1' }, { title: 'Hands Up (Sped Up)', artist: 'Artist 2, Max' }, { title: 'Nobody', artist: '' }]);
+for (const t of names) for (const a of people) console.log(['seen', clean(t), clean(a), seen.has({ title: t, artist: a })].join('\t'));

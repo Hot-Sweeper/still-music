@@ -2,6 +2,7 @@ package app.still.music.listen
 
 import app.still.kit.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -77,10 +78,42 @@ class MoodParityTest {
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
+    private val moments = (ref["moments"] as List<Map<String, Any?>>).map { m ->
+        Goosebumps.Moment((m["path"] as List<Map<String, Any?>>).map { e ->
+            Mood.Event(e["id"] as String, when (e["how"]) { "picked" -> Mood.How.Picked; "skipped" -> Mood.How.Skipped; else -> Mood.How.Heard }, (e["at"] as Double).toLong())
+        }, m["to"] as String)
+    }
+
+    /** What goosebumps moments teach is the same on the phone as on the computer: where a session stands and every song's gain. */
+    @Suppress("UNCHECKED_CAST")
+    @Test fun goosebumpsMatch() {
+        var said = 0
+        for ((name, x) in ref["goosebumps"] as Map<String, Map<String, Any?>>) {
+            val events = lists.getValue(name)
+            val arc = x["arc"] as Map<String, Any?>?
+            val a = Goosebumps.arcOf(events, byId::get)
+            assertEquals("arc $name", arc == null, a == null)
+            if (arc != null && a != null) {
+                assertEquals("level $name", arc["level"] as Double? ?: -1.0, a.level ?: -1.0, 1e-9)
+                assertEquals("rise $name", arc["rise"] as Double, a.rise, 1e-9)
+                assertEquals("run $name", (arc["run"] as Double).toInt(), a.run)
+            }
+            val want = x["learned"] as Map<String, Any?>?
+            val got = Goosebumps.Learned.of(events, moments, byId::get)
+            assertEquals("learned $name", want == null, got == null)
+            if (want == null || got == null) continue
+            said++
+            assertEquals("fit $name", want["fit"] as Double, got.fit, 1e-6)
+            for ((id, g) in want["gain"] as Map<String, Double>) assertEquals("gain $name $id", g, got.gain(byId.getValue(id)), 1e-6)
+        }
+        assertTrue("some list stands like a moment", said > 1)
+    }
+
     @Test fun radioWithAMoodMatches() {
         @Suppress("UNCHECKED_CAST") val stats = ref["stats"] as Map<String, Map<String, Any?>>
         val taste: (SoundSpace.Song) -> SoundSpace.Taste? = { t ->
-            stats[t.id]?.let { SoundSpace.Taste((it["plays"] as Double).toInt(), (it["skips"] as Double).toInt(), (it["last"] as Double).toLong(), it["liked"] as Boolean) }
+            stats[t.id]?.let { SoundSpace.Taste((it["plays"] as Double).toInt(), (it["skips"] as Double).toInt(), (it["last"] as Double).toLong(), it["liked"] as Boolean, listed = it["listed"] == true) }
         }
         @Suppress("UNCHECKED_CAST") val affinity = (ref["affinity"] as Map<String, Double>)
         val now = (ref["now"] as Double).toLong()
@@ -92,6 +125,8 @@ class MoodParityTest {
                 byId.getValue(w["seed"] as String), songs, (w["n"] as Double).toInt(), (w["skip"] as List<String>).toSet(), taste,
                 (w["avoid"] as List<String>).map { byId.getValue(it) }, (w["hour"] as Double).toInt(), now, mulberry((w["randomSeed"] as Double).toInt()),
                 affinity, explore = w["explore"] == true, mood = mood, dice = w["dice"] as Double,
+                mix = (w["mix"] as Map<String, Double>?)?.let { m -> SoundSpace.Mix(m.getValue("n").toInt(), m.getValue("liked").toInt(), m.getValue("new").toInt(), m.getValue("gem").toInt()) } ?: SoundSpace.Mix(),
+                gain = if (w["goosebumps"] == true) Goosebumps.Learned.of(lists.getValue(name), moments, byId::get)?.let { g -> { t -> Goosebumps.GAIN * g.gain(t) } } else null,
             )
             assertEquals("radio after $name", w["ids"], got.map { it.id })
         }

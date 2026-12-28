@@ -34,6 +34,26 @@ class MatchParityTest {
         }
     }
 
+    @Test fun songNamesAndSeenSongsAreTheSame() {
+        val names = rows.filter { it[0] == "name" }
+        for (r in names) assertEquals("songName(${r[1]})", r.getOrElse(2) { "" }, SongMatch.songName(r[1]))
+        // Twice: the second answer comes from the memo.
+        for (r in names) assertEquals(r.getOrElse(2) { "" }, SongMatch.songName(r[1]))
+        val seen = SongMatch.Seen().apply { add("FUNK RYZEN", "Artist 1"); add("Hands Up (Sped Up)", "Artist 2, Max"); add("Nobody", "") }
+        val cases = rows.filter { it[0] == "seen" }
+        for (r in cases) assertEquals("seen(${r[1]} / ${r[2]})", r[3].toBoolean(), seen.has(r[1], r[2]))
+        assertTrue(names.size > 60 && cases.size > 300)
+    }
+
+    @Test fun oneSongIsAddedOnce() {
+        val seen = SongMatch.Seen()
+        assertTrue(seen.add("Impacto Fantasma", "DJ A"))
+        assertTrue(!seen.add("Impacto Fantasma - Sped Up", "DJ A, B"))
+        assertTrue(seen.add("Impacto Fantasma", "Someone Else"))
+        assertTrue(seen.add("X - Part 2", "DJ A") && seen.add("X", "DJ A"))
+        assertTrue(SongMatch.isVersion("Hands Up (Sped Up)") && !SongMatch.isVersion("Hands Up"))
+    }
+
     private fun c(id: String, title: String, artist: String, s: Double, albumId: String? = null, album: String = "") = SongMatch.Cand(id, title, artist, s, album, albumId, Unit)
 
     @Test fun wrongVersionsAreNeverTaken() {

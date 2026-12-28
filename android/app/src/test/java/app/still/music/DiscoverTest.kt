@@ -46,8 +46,8 @@ class DiscoverTest {
         override fun atHome(body: JSONObject): JSONObject? { calls += "home"; return home(body) }
     }
 
-    private fun seeds(n: Int = 12, kept: Set<String> = emptySet(), avoid: Set<String> = emptySet()) =
-        Discover.Seeds((1..n).map { "Artist $it" to (n + 1 - it).toDouble() }, avoid, kept,
+    private fun seeds(n: Int = 12, kept: List<Pair<String, String>> = emptyList(), avoid: Set<String> = emptySet()) =
+        Discover.Seeds((1..n).map { "Artist $it" to (n + 1 - it).toDouble() }, avoid, SongMatch.songsSeen(kept, { it.first }, { it.second }),
             JSONArray().put(JSONArray().put("night-drive").put(2.0).put(false)).put(JSONArray().put("satellites").put(0.0).put(true)))
 
     /** An artist page with plenty in it: more releases and similar artists than any run may look at. */
@@ -129,7 +129,7 @@ class DiscoverTest {
 
     @Test fun nothingLikedNothingAsked() {
         val cat = generous()
-        val haul = run(Discover.Seeds(emptyList(), emptySet(), emptySet(), JSONArray()), cat)
+        val haul = run(Discover.Seeds(emptyList(), emptySet(), SongMatch.Seen(), JSONArray()), cat)
         assertTrue(cat.calls.isEmpty())
         assertTrue(haul.releases.isEmpty() && haul.suggestions.isEmpty())
     }
@@ -143,7 +143,8 @@ class DiscoverTest {
         assertEquals(listOf("Neon Harbor", "Mara Vale"), s.artists.map { it.first })
         assertEquals(setOf(Match.firstArtist("Skipped Band")), s.avoid)
         assertEquals(3, s.signals.length())
-        assertTrue(Match.key("a", "Neon Harbor") in s.kept)
+        assertTrue(s.kept.has("a", "Neon Harbor") && s.kept.has("a (Sped Up)", "Neon Harbor"))
+        assertFalse(s.kept.has("a", "Someone Else"))
     }
 
     /* ---------------------------------------------------------------- throttle */
@@ -336,7 +337,7 @@ class DiscoverTest {
     /* ---------------------------------------------------------------- dedupe */
 
     @Test fun keptSongsVersionsAndRepeatsAppearOnce() {
-        val kept = setOf(Match.key("Night Drive", "Artist 1"))
+        val kept = listOf("Night Drive" to "Artist 1")
         val cat = FakeCatalog().apply {
             artistPage = {
                 JSONObject().put("top", songs(
@@ -354,9 +355,63 @@ class DiscoverTest {
         val titles = (haul.releases + haul.suggestions).map { Match.key(it.song.title, it.song.artist) }
         assertEquals(titles.distinct(), titles)
         assertEquals(setOf(Match.key("Sunrise", "Artist 1"), Match.key("Echo", "Twin")), titles.toSet())
-        // At most two a artist in each group.
+        // Two by one artist; a row still short takes up to twice as many of theirs, never more.
         val many = FakeCatalog().apply { artistPage = { JSONObject().put("top", songs(*Array(8) { song("m$it", "Song $it", "Artist 1") })) } }
-        assertEquals(Discover.PER_ARTIST, run(seeds(1), many).suggestions.size)
+        assertEquals(2 * Discover.PER_ARTIST, run(seeds(1), many).suggestions.size)
+    }
+
+    @Test fun oneVersionOfEachSongByOneOfItsArtists() {
+        val vec = vectors()
+        val cat = FakeCatalog().apply {
+            artistPage = {
+                JSONObject().put("top", songs(
+                    song("f1", "Impacto Fantasma - Sped Up", "Artist 1"),
+                    song("f2", "Impacto Fantasma", "Artist 1, Holly"),
+                    song("r1", "FUNK RYZEN (Super Slowed)", "Artist 1") { put("clap", vec.first).put("eg", vec.second) },
+                    song("r2", "FUNK RYZEN", "Artist 1"),
+                    song("p1", "X - Part 2", "Artist 1"),
+                    song("p2", "X", "Artist 1"),
+                )).put("similar", JSONArray().put(JSONObject().put("name", "Stranger")))
+            }
+            // Someone else's song of the same name is another song.
+            found = { listOf(song("o1", "Impacto Fantasma", "Stranger")) }
+        }
+        val haul = run(seeds(1), cat) { list -> list.indices.toSet() }
+        val got = haul.suggestions.map { it.song.id }.toSet()
+        // The plain song rather than its version; sound vectors before both.
+        assertEquals(setOf("f2", "r1", "p1", "p2", "o1"), got)
+    }
+
+    @Test fun aShortRowTakesMoreByOneArtist() {
+        val wide = FakeCatalog().apply {
+            artistPage = { name -> JSONObject().put("top", songs(*Array(10) { song("${name.replace(' ', '_')}-$it", "$name song $it", name) })) }
+        }
+        // Two artists only: two apiece first, then up to four each, never more.
+        val narrow = run(seeds(2), wide).suggestions.map { Match.firstArtist(it.song.artist) }
+        assertEquals(4 * Discover.PER_ARTIST, narrow.size)
+        assertEquals(setOf(2), narrow.take(4).groupingBy { it }.eachCount().values.toSet())
+        assertTrue(Discover.MAX_SUGGESTIONS >= app.still.music.listen.Preference.PICKS)
+    }
+
+    @Test fun earlierFindsKeepTheRowFull() {
+        fun pick(id: String, title: String, artist: String = "Artist $id", released: Long? = null) = Discover.Pick(song(id, title, artist), 1.0, released)
+        val d = { days: Long -> Discover.dateOf(JSONObject().put("date", daysAgo(days))) }
+        val old = Discover.Cache(
+            releases = listOf(pick("r-old", "Old release", released = d(200)), pick("r-fresh", "Still new", released = d(30))),
+            suggestions = listOf(pick("a", "Night Drive (Slowed)", "Artist 1"), pick("k", "Kept now", "Artist 9")) + (0 until 30).map { pick("o$it", "Old find $it") },
+        )
+        val kept = SongMatch.songsSeen(listOf("Kept now" to "Artist 9"), { it.first }, { it.second })
+        val (r, s) = Discover.merged(listOf(pick("r-new", "Brand new", released = d(2))), listOf(pick("n1", "Night Drive", "Artist 1"), pick("n2", "Fresh find")), old, kept, now)
+        assertEquals(listOf("r-new", "r-fresh"), r.map { it.song.id })
+        // The new ones first, then earlier ones: no second version of a song, nothing kept since, no more than a row.
+        assertEquals(listOf("n1", "n2"), s.take(2).map { it.song.id })
+        assertTrue(s.none { it.song.id == "a" || it.song.id == "k" })
+        assertEquals(Discover.MAX_SUGGESTIONS, s.size)
+        // What Home shows from a cache: one song once, across both rows.
+        val twice = Discover.Cache(releases = listOf(pick("x1", "Hands Up", "Artist 1", d(3))), suggestions = listOf(pick("x2", "Hands Up (Sped Up)", "Artist 1"), pick("x3", "Other")))
+        val (sr, ss) = Discover.shown(twice, SongMatch.Seen(), now)
+        assertEquals(listOf("x1"), sr.map { it.id })
+        assertEquals(listOf("x3"), ss.map { it.id })
     }
 
     /* ---------------------------------------------------------------- ranking */
@@ -441,7 +496,7 @@ class DiscoverTest {
                 .put("releases", songs(song("r1", "New one", "Artist 1"), song("r2", "Old dated", "Artist 1") { put("date", daysAgo(200)) }))
                 .put("suggestions", songs(song("p1", "Maybe", "Other"), song("p2", "Maybe (Remix)", "Other"), song("p3", "Kept already", "Artist 2"))) }
         }
-        val haul = run(seeds(2, kept = setOf(Match.key("Kept already", "Artist 2"))), cat, home = true)
+        val haul = run(seeds(2, kept = listOf("Kept already (Slowed)" to "Artist 2")), cat, home = true)
         assertEquals(listOf("home"), cat.calls)
         assertTrue(haul.atHome)
         assertEquals(listOf("New one"), haul.releases.map { it.song.title })

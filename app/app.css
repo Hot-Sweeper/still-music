@@ -11,6 +11,11 @@
   --ease-out-strong: var(--still-ease-out-strong);
   --ease-in-out: var(--still-ease-in-out);
   --ease-overshoot: var(--still-ease-overshoot);
+  /* The calm spring (damping .75): about 3 % past and back once, felt rather than seen. What a hover
+     brings comes in on it; change.js CALM is the same spring for Web Animations. */
+  --ease-calm: linear(0, 0.054, 0.178, 0.331, 0.487, 0.628, 0.747, 0.841, 0.912, 0.962, 0.995, 1.015, 1.025, 1.028, 1.027, 1.024, 1.02, 1.016, 1.012, 1.008, 1.005, 1.003, 1.001, 1, 1);
+  /* A round button opening by its radius (damping .66): its edge runs 6 % past and comes back once. */
+  --ease-open: linear(0, 0.058, 0.194, 0.363, 0.535, 0.691, 0.819, 0.917, 0.986, 1.03, 1.054, 1.063, 1.062, 1.054, 1.044, 1.033, 1.023, 1.014, 1.007, 1.002, 0.999, 0.997, 0.996, 0.996, 0.996, 0.997, 1);
   --ease-drawer: var(--still-ease-drawer);
   --hover: var(--still-dur-hover);
   /* Corners follow a pack's radius (--still-radius, 1 in Still's own look). */
@@ -376,7 +381,7 @@ h2.lib-title { margin: 0; }
 .chip:hover { background: color-mix(in srgb, var(--tile), var(--text) 8%); }
 .chip:active { scale: .93; transition-duration: var(--still-dur-press-in); }
 .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); }
-.lib-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 1px; }
+.lib-list { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 1px; position: relative; }
 .li {
   display: flex; align-items: center; gap: 12px;
   padding: 7px 10px 7px 8px; border-radius: calc(17px * var(--still-radius, 1)); /* the cover's 9 px plus the 8 px around it */
@@ -603,17 +608,6 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 .tile .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .a { color: var(--muted); font-size: calc(13px * var(--st-type)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile.round .t, .tile.round .a { text-align: center; }
-/* Clear of the cover's rounded corner, lifted off the art by a soft dark
-   shadow (it reads as a sticker without one on black). */
-.fab {
-  position: absolute; right: 12px; bottom: 12px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .55), 0 1px 3px rgba(0, 0, 0, .5);
-  opacity: 0; scale: .9;
-}
-:root[data-theme="light"] .fab { box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
-.tile:is(:hover, :focus-visible) .fab, .quick:is(:hover, :focus-visible) .fab, .fab.mine { opacity: 1; scale: 1; }
-.fab:active { scale: .93 !important; transition-duration: var(--still-dur-press-in); }
-
 /* One play button everywhere (tiles, quick picks, collection headers, the
    player, the big view): a light disc, the morphing glyph at the same share
    of it, the same hover and press. Only its diameter, --d, changes. */
@@ -627,16 +621,100 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 .pb > .pp { width: calc(var(--d) * .44); height: calc(var(--d) * .44); }
 /* Pressed it squashes to .92 and springs back past full size on release (as on the phone). */
 .pb:active { scale: .92; transition-duration: var(--still-dur-press-in); }
-/* Previous and next nudge their glyph the way they go. */
-[data-cmd="prev"] .ic, [data-cmd="next"] .ic { transition: translate 380ms var(--ease-overshoot); }
-[data-cmd="prev"]:active .ic { translate: -2.5px 0; transition-duration: var(--still-dur-press-in); }
-[data-cmd="next"]:active .ic { translate: 2.5px 0; transition-duration: var(--still-dur-press-in); }
+/* Round buttons open by their radius (Tim, December 2026): a solid circle grows from the
+   centre and uncovers what is inside, which keeps its size and place; leaving, it closes
+   back to the centre. --r is that radius, read by the disc (::before) and the glyph's
+   clip; --sh brings the shadow in with the last part, so it is never cut off hard. */
+@property --r { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --sh { syntax: '<number>'; inherits: false; initial-value: 0; }
+/* The solid disc uncovers a final-size glyph. Entry position chooses the first corner. */
+.fab {
+  position: absolute; right: 12px; bottom: 12px;
+  background: none; --r: 0px; --sh: 0; opacity: 0;
+  box-shadow: 0 8px 20px rgb(0 0 0 / calc(.55 * var(--sh))), 0 1px 3px rgb(0 0 0 / calc(.5 * var(--sh)));
+  transition: --r 120ms var(--ease-out), opacity 120ms var(--ease-out), --sh 90ms var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.fab::before { content: ''; position: absolute; inset: -4px; pointer-events: none; background: var(--text); clip-path: circle(var(--r) at 50% 50%); }
+.fab > .pp { position: relative; overflow: visible; clip-path: circle(var(--r) at 50% 50%); scale: 1; opacity: 0; translate: -2px 0; transition: opacity 65ms var(--ease-out), translate 120ms var(--ease-out); }
+/* Leaving, the glyph fades before a tiny closing mask could turn it into a dot. */
+.fab > .pp path { stroke-width: var(--pp-stroke); transition: d 300ms var(--ease); }
+:is(.tile, .quick, .top-card):is([data-hover], :focus-visible, .menu-on) .fab > .pp, .fab.mine > .pp { scale: 1; opacity: 1; translate: 0 0; transition: opacity 90ms var(--ease-out) calc(var(--play-wait, 30ms) + 45ms), translate 200ms var(--ease) calc(var(--play-wait, 30ms) + 45ms); }
+:is(.tile, .quick, .top-card):is([data-hover], :focus-visible, .menu-on) .fab > .pp path, .fab.mine > .pp path { stroke-width: var(--pp-stroke); transition: d 300ms var(--ease), stroke-width 0s; }
+:root[data-theme="light"] .fab { box-shadow: 0 6px 16px rgb(0 0 0 / calc(.18 * var(--sh))); }
+:is(.tile, .quick, .top-card):is([data-hover], :focus-visible, .menu-on) .fab, .fab.mine {
+  --r: calc(var(--d) / 2); --sh: 1; opacity: 1;
+  transition: --r 250ms var(--ease) var(--play-wait, 30ms), opacity 0s var(--ease-out) var(--play-wait, 30ms), --sh 100ms var(--ease-out) calc(var(--play-wait, 30ms) + 140ms), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+/* The pointer on it: a touch nearer, at once. A press is firm. */
+:is(.tile, .quick, .top-card) .fab:hover { scale: 1.04; }
+:is(.tile, .quick, .top-card) .fab:active { scale: .95; transition-duration: var(--still-dur-press-in); }
+/* Reduced motion: open at once, a 150 ms fade. */
+@media (prefers-reduced-motion: reduce) {
+  .fab, .tile .tlike { --sh: 1 !important; opacity: 0; transition: opacity 150ms var(--ease-out) !important; }
+  .fab { --r: calc(var(--d) / 2) !important; }
+  .fab > .pp { scale: 1 !important; opacity: 1 !important; translate: 0 0 !important; }
+  .fab > .pp path { stroke-width: var(--pp-stroke) !important; }
+  .tile .tlike { --r: 16px !important; }
+  .tile .tlike::before { scale: 1 !important; }
+  .tile .tlike .ic { scale: 1 !important; stroke-width: 1.8 !important; opacity: 1 !important; }
+  :is(.tile, .quick, .top-card):is([data-hover], :focus-visible, .menu-on) .fab, .fab.mine, .tile:is([data-hover], :focus-visible, .menu-on) .tlike { opacity: 1; }
+  :is(.tr .like, .mlike) .ic { filter: none !important; }
+}
+/* Direction is a brief gesture, never a resting or held position. */
+@keyframes glyph-nudge {
+  0%, 100% { translate: 0 0; }
+  35% { translate: var(--nudge-x, 0px) var(--nudge-y, 0px); }
+}
+.menu button[aria-haspopup="menu"] > .ic:last-child { --nudge-x: 1.5px; }
+.menu button[aria-haspopup="menu"]:is(:hover, :focus-visible, [aria-expanded="true"]) > .ic:last-child { animation: glyph-nudge 240ms var(--ease-out); }
+/* Sorting: the two chevrons part a little while their menu is open. */
+:is(.lib-sort, .lib-order) .ic { transition: scale 120ms var(--ease-out); }
+:is(.lib-sort, .lib-order)[aria-expanded="true"] .ic { scale: 1 1.14; transition: scale 300ms var(--ease-overshoot); }
+/* Save dips once, then rests in the centre even while hovered. */
+.tr button.get:not(.busy):hover .ic { --nudge-y: 1.5px; animation: glyph-nudge 240ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  :is([data-cmd="prev"], [data-cmd="next"], [data-cmd="back"], [data-cmd="forward"]):active .ic,
+  .menu button[aria-haspopup="menu"] > .ic:last-child, .tr button.get .ic { animation: none !important; }
+  :is(.lib-sort, .lib-order) .ic { scale: none !important; }
+}
+/* Shuffle, repeat and the speaker in parts that move (glyphs.js). The <use> stands by: while a pack
+   draws one of these icons it shows the pack's own, whole, and the parts hide. */
+.gl-host > .gl, .gl-host.gl-live > use { display: none; }
+.gl-host.gl-live > .gl { display: inline; }
+.gl .s { stroke-dasharray: 1 2; }
+.gl-repeat .turn { transform-box: view-box; transform-origin: 12px 12px; }
+.gl .one, .gl .x { stroke-dasharray: 1 2; stroke-dashoffset: 1.02; opacity: 0; transition: stroke-dashoffset 110ms var(--ease-out), opacity 110ms var(--ease-out); }
+.gl-repeat.is-one .one { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 260ms var(--ease) 140ms, opacity 40ms var(--ease-out) 140ms; }
+/* The waves open from their middle with the level (--w1, --w2 from 0 to 1); folded they are not there at all. */
+.gl-volume .w { stroke-dasharray: var(--w) 2; stroke-dashoffset: calc((var(--w) - 1) / 2); opacity: min(1, calc(var(--w) * 6)); }
+.gl-volume .w1 { --w: var(--w1, 1); }
+.gl-volume .w2 { --w: var(--w2, 1); }
+.gl-volume.muted .x { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 200ms var(--ease), opacity 40ms var(--ease-out); }
+.gl-volume.muted .x2 { transition-delay: 110ms; }
+@media (prefers-reduced-motion: reduce) { .gl .one, .gl .x { stroke-dashoffset: 0; transition-property: opacity; } }
+
+/* Text shimmer (Tim, December 2026: "I love text shimmer"): a soft light runs through words of the
+   app's own state while something is really going on: listening to songs, a song being fetched, the
+   music moving to another device. The light is 40 % of the line and takes 1.8 s a pass, linear,
+   starting and ending outside the words, so the loop has no seam; the words stay readable. Only
+   text tokens. Anyone may use the class; --shim-base is the words' own colour where it is not muted.
+   Reduced motion: steady words. */
+.shimmer, .tr.fetching .t, .dev-btn.handing span {
+  --shim-base: var(--muted);
+  background: linear-gradient(100deg, var(--shim-base) 0 42%, var(--text) 50%, var(--shim-base) 58% 100%) 100% 0 / 250% 100% no-repeat;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+.tr.fetching .t { --shim-base: color-mix(in srgb, var(--text) 62%, transparent); }
+@keyframes shimmer { to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .shimmer, .tr.fetching .t, .dev-btn.handing span { animation: none; background: none; -webkit-text-fill-color: currentColor; } }
 
 /* Play and pause morph: each half of the rounded triangle becomes a bar.
    Both shapes share their points, so the path itself animates. The points
    are the shared set's play and pause (still-ecosystem/ui/icons, SI_MORPH
-   in still-icons.js): 300 ms on Still's ease, stroke 1.6. */
-.pp path { fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; transition: d 300ms var(--ease); }
+   in still-icons.js): 300 ms on Still's ease. The stroke (2.2) rounds the corners a little. */
+:root { --pp-stroke: 2.2; }
+.pp path { fill: currentColor; stroke: currentColor; stroke-width: var(--pp-stroke); stroke-linejoin: round; transition: d 300ms var(--ease); }
 .pp .pp-a { d: path("M7.6 5.2L13.1 8.7L13.1 15.3L7.6 18.8Z"); }
 .pp .pp-b { d: path("M13.1 8.7L18.6 12L18.6 12L13.1 15.3Z"); }
 .on > .pp .pp-a { d: path("M6.6 5.4L10.2 5.4L10.2 18.6L6.6 18.6Z"); }
@@ -698,7 +776,7 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 .thead .n { text-align: center; }
 .thead .d { display: flex; justify-content: flex-end; }
 .thead .d .ic { width: 17px; height: 17px; }
-.tracks { list-style: none; margin: 0; padding: 0; }
+.tracks { list-style: none; margin: 0; padding: 0; position: relative; } /* rows on their way out stand over it (change.js glideOut) */
 .tr {
   min-height: 58px; padding-top: 6px; padding-bottom: 6px;
   border-radius: calc(var(--r-sm) + 6px * var(--still-radius, 1)); /* the cover's radius plus the 6 px around it */
@@ -718,11 +796,14 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 .tr.spot { animation: spot 1800ms var(--ease-out) both; }
 @keyframes spot { from, 30% { background-color: color-mix(in srgb, var(--text) 16%, transparent); } }
 .tr .n { color: var(--faint); font-variant-numeric: tabular-nums; text-align: center; font-size: calc(13px * var(--st-type)); position: relative; height: 20px; display: grid; place-items: center; }
-.tr .n .ic { width: 17px; height: 17px; color: var(--text); opacity: 0; position: absolute; transition: opacity var(--hover) var(--ease-out); }
+/* A row's play glyph: the tile's triangle without its disc. The number gives way at once, the
+   triangle slides in 3 px the way it points after the same 40 ms; leaving, both just fade. */
+.tr .n .num { transition: opacity 90ms var(--ease-out); }
+.tr .n .ic { width: 17px; height: 17px; color: var(--text); opacity: 0; translate: -3px 0; position: absolute; transition: opacity 110ms var(--ease-out), translate 0s 120ms; }
 .tr:is(:hover, .menu-on) .n .num { opacity: 0; }
 /* A missing row has nothing to play, so its number stays. */
 .tr.missing:is(:hover, .menu-on) .n .num { opacity: 1; }
-.tr:is(:hover, .menu-on) .n .ic { opacity: 1; }
+.tr:is(:hover, .menu-on) .n .ic { opacity: 1; translate: 0 0; transition: opacity 90ms var(--ease-out) 40ms, translate 260ms var(--ease-overshoot) 40ms; }
 .tr .main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tr .cover.ms, .mrow .cover.ms { --s: 42px; border-radius: var(--r-sm); }
 .tr .tt { min-width: 0; display: flex; flex-direction: column; }
@@ -733,9 +814,16 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 a.art { color: inherit; text-decoration: none; }
 .tr .q { color: var(--faint); font-size: calc(12px * var(--st-type)); }
 .tr .d { color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; font-size: calc(13px * var(--st-type)); }
-.tr .like { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity var(--hover) var(--ease-out), color var(--hover) var(--ease-out); }
+.tr .like { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity 110ms var(--ease-out), color var(--hover) var(--ease-out); }
 .tr .like .ic { width: 18px; height: 18px; }
 .tr:is(:hover, :focus-within, .menu-on) .like, .tr .like[aria-pressed="true"] { opacity: 1; }
+/* An unliked gem comes after the play glyph, as on a tile: from 92 % and a 2 px blur clearing, no
+   turn. Leaving it fades with the row's other parts. */
+:is(.tr .like, .mlike)[aria-pressed="false"] .ic { scale: .92; filter: blur(2px); transition: scale 0s 120ms, filter 0s 120ms; }
+:is(.tr:is(:hover, :focus-within, .menu-on) .like, .mrow-w:is(:hover, :focus-within) .mlike)[aria-pressed="false"] { transition: opacity 110ms var(--ease-out) 90ms, color var(--hover) var(--ease-out); }
+:is(.tr:is(:hover, :focus-within, .menu-on) .like, .mrow-w:is(:hover, :focus-within) .mlike)[aria-pressed="false"] .ic { scale: 1; filter: none; transition: scale 300ms var(--ease-calm) 90ms, filter 150ms var(--ease-out) 90ms; }
+:is(.tr .like, .mlike)[aria-pressed="false"]:hover .ic { scale: 1.04; transition-delay: 0ms; }
+:is(.tr .like, .mlike)[aria-pressed="false"]:active .ic { scale: .82; transition-duration: var(--still-dur-press-in); }
 .tr .like:hover { color: var(--text); }
 .like[aria-pressed="true"] { color: var(--text); }
 /* Liking (December 2026, picked from three review rounds: a diamond is hard, so it
@@ -876,14 +964,7 @@ p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-
 .dlx .dlw i { grid-area: 1 / 1; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; visibility: hidden; transition: opacity 200ms var(--ease-out), visibility 200ms; }
 .dlx[data-ph="finding"] [data-w="finding"], .dlx[data-ph="downloading"] [data-w="downloading"], .dlx[data-ph="saving"] [data-w="saving"] { opacity: 1; visibility: visible; }
 .tr.fetching .cover { opacity: 1; }
-/* Its name shimmers: a soft light runs through the letters, one unhurried
-   pass, then a rest with the light outside, so the loop never jumps. */
-.tr.fetching .t {
-  background: linear-gradient(90deg, var(--faint) 0 42%, var(--text) 50%, var(--faint) 58% 100%) 100% 0 / 260% 100% no-repeat;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: dl-shimmer 2.6s cubic-bezier(.45, 0, .55, 1) infinite;
-}
-@keyframes dl-shimmer { 0% { background-position: 100% 0; } 70%, 100% { background-position: 0 0; } }
+/* Its name shimmers with the app's one text shimmer (.shimmer, What a press and a change bring). */
 .tr.queued .want { color: var(--faint); }
 /* What the sources answered for a missing song, after its artists: quiet, the age gate a little clearer. */
 .tr .a .why { color: var(--muted); }
@@ -906,6 +987,10 @@ p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-
 @keyframes arrive-write { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes arrive-light { to { background-position: 0 0; } }
 .arrive :is(.a, .al, .q, .d) { animation: arrive-fade 420ms var(--ease-out) 420ms both; }
+/* Its check opens by its radius as the rest follows (a round control: 300 ms on the open spring,
+   a little past and back), fading in with the first part. */
+.arrive .get.done .ic { animation: arrive-check 300ms var(--ease-open) 420ms both, arrive-fade 110ms var(--ease-out) 420ms both; }
+@keyframes arrive-check { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(75% at 50% 50%); } }
 @keyframes arrive-fade { from { opacity: 0; } }
 .tr.arrive { animation: arrive-row 1400ms var(--ease-out) both; }
 @keyframes arrive-row { from { background-color: color-mix(in srgb, var(--text) 8%, transparent); } }
@@ -915,6 +1000,7 @@ p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-
   .dlx .rp { transition: none; }
   .arrive .t { -webkit-mask: none; mask: none; background: none; color: inherit; animation: arrive-fade 200ms both; }
   .arrive .cover { animation: arrive-fade 200ms both; }
+  .arrive .get.done .ic { animation: arrive-fade 150ms both; }
 }
 .tr .want a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--edge); }
 .tr .want a:hover { color: var(--text); text-decoration-color: currentColor; }
@@ -946,6 +1032,8 @@ p.about { max-width: 72ch; color: var(--muted); font-size: calc(14px * var(--st-
 .eq i:nth-child(2)::before { animation-delay: -.45s; }
 .eq i:nth-child(3)::before { animation-delay: -.2s; }
 :is(.tr.current, .li.playing) :is(.eq, .eq i::before) { will-change: transform; }
+/* Paused, resting or scrolled away the bars stand still, and keep no layer of their own. */
+:is(.paused, .bars-rest) :is(.tr.current, .li.playing) :is(.eq, .eq i::before), :is(.tr.current, .li.playing) :is(.eq.off, .eq.off i::before) { will-change: auto; }
 :is(.paused, .bars-rest) .eq i::before, .eq.off i::before, .bars-cover .eq:not(#np .eq) i::before { animation-play-state: paused; }
 /* Live: the analyser drives the bars, so the loops stop. */
 .live .eq i::before { animation: none; transform: translateY(calc(round(var(--y, .78) * var(--eh) * var(--dpr, 1), 1px) / var(--dpr, 1))); }
@@ -1191,24 +1279,49 @@ a.ctx:active { background: var(--fill-press); }
    the cover's top left corner, across from Play, only while the pointer is on the
    tile. It sits on a small glass disc that blurs and dims the art under it, so the
    white gem reads on the brightest cover without a flat dark sticker (the bare
-   gem drowned in bright art, the old solid disc looked pasted on). It comes in just
-   after Play, from slightly smaller; liking it fills the gem with a quick pop. */
+   gem drowned in bright art, the old solid disc looked pasted on). Its disc opens
+   by its radius 100 ms after Play's and the gem forms on it; it never turns here.
+   Liking it plays the like's own moment on the gem. */
 .tlike {
   position: absolute; top: 8px; left: 8px;
   width: 32px; height: 32px; border-radius: 50%;
   display: grid; place-items: center;
   color: #fff;
+  --r: 0px; --sh: 0; opacity: 0;
+  box-shadow: 0 2px 10px rgb(0 0 0 / calc(.18 * var(--sh)));
+  transition: --r 120ms var(--ease-out), opacity 120ms var(--ease-out), --sh 90ms var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.tlike::before {
+  /* The glass grows by its scale, not a clip: a clip does not cut the backdrop blur, which then
+     showed as a faint ring past the disc's edge. Same spring and timing as --r. */
+  content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: rgb(0 0 0 / .28);
   -webkit-backdrop-filter: blur(14px) saturate(1.5) brightness(.85); backdrop-filter: blur(14px) saturate(1.5) brightness(.85);
-  box-shadow: 0 2px 10px rgb(0 0 0 / .18);
-  opacity: 0; scale: .82;
-  transition: opacity 180ms var(--ease-out), scale 320ms var(--ease-out-strong), background-color var(--hover) var(--ease-out);
+  scale: 0;
+  transition: background-color var(--hover) var(--ease-out), scale 120ms var(--ease-out);
 }
+.tile:is([data-hover], :focus-visible, .menu-on) .tlike::before { scale: 1; transition: background-color var(--hover) var(--ease-out), scale 250ms var(--ease) var(--gem-wait, 90ms); }
 .tile .tlike[aria-pressed] { color: #fff; } /* white on the glass in every theme, liked or not */
-.tlike .ic { width: 17px; height: 17px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
-.tile:is(:hover, :focus-visible, .menu-on) .tlike { opacity: 1; scale: 1; transition-delay: 40ms; }
-.tile .tlike:hover { background: rgb(0 0 0 / .42); scale: 1.06; transition-delay: 0ms; }
-.tlike:active { scale: .93; transition-duration: var(--still-dur-press-in); }
+/* The gem keeps its final line weight as the disc uncovers it. The wide crown carries
+   visual weight above the middle, so the glyph sits 1 px lower. */
+.tlike .ic {
+  position: relative; clip-path: circle(var(--r) at 50% 50%); translate: 0 1px;
+  width: 17px; height: 17px; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25));
+  scale: 1; stroke-width: 1.8; opacity: 0;
+  transition: opacity 65ms var(--ease-out);
+}
+.tile:is([data-hover], :focus-visible, .menu-on) .tlike {
+  --r: 16px; --sh: 1; opacity: 1;
+  transition: --r 250ms var(--ease) var(--gem-wait, 90ms), opacity 0s var(--ease-out) var(--gem-wait, 90ms), --sh 100ms var(--ease-out) calc(var(--gem-wait, 90ms) + 140ms), scale var(--still-dur-press-out) var(--ease-out-strong);
+}
+.tile:is([data-hover], :focus-visible, .menu-on) .tlike .ic {
+  scale: 1; stroke-width: 1.8; opacity: 1;
+  transition: opacity 90ms var(--ease-out) calc(var(--gem-wait, 90ms) + 65ms);
+}
+.tile .tlike:active .ic { scale: .82; transition: scale var(--still-dur-press-in) var(--ease-out); }
+.tile .tlike:hover::before { background: rgb(0 0 0 / .42); }
+.tile .tlike:hover { scale: 1.04; }
+.tile .tlike:active { scale: .95; transition-duration: var(--still-dur-press-in); }
 .mrow-w { position: relative; }
 .mrow-w .mrow { padding-right: 44px; }
 .mlike {
@@ -1220,7 +1333,7 @@ a.ctx:active { background: var(--fill-press); }
 .mlike .ic { width: 18px; height: 18px; }
 .mrow-w:is(:hover, :focus-within) .mlike, .mlike[aria-pressed="true"] { opacity: 1; }
 .mlike:hover { color: var(--text); }
-@media (pointer: coarse) { .mlike { opacity: 1; scale: 1; } }
+@media (pointer: coarse) { .mlike { opacity: 1; } .mlike[aria-pressed] .ic { scale: 1; filter: none; } }
 /* Queue rows that can be rearranged (reorder.js): a grip beside the heart on
    hover; the held row lifts (Still's lift, 1.035 over 240 ms) on a surface
    of its own while the others slide under it. */
@@ -1259,18 +1372,18 @@ a.ctx:active { background: var(--fill-press); }
    knob, Still's green when on. */
 .switch {
   appearance: none; -webkit-appearance: none; margin: 0; flex: none;
-  width: 34px; height: 20px; border-radius: 10px;
-  background: color-mix(in srgb, var(--still-text) 18%, transparent); position: relative; cursor: pointer;
-  transition: background-color 180ms var(--still-ease-out);
+  width: var(--st-dw, 34px); height: var(--st-dh, 20px); border-radius: 10px;
+  background-color: color-mix(in srgb, var(--still-text) 18%, transparent); position: relative; cursor: pointer;
+  transition: --st-k 240ms var(--ease-overshoot), background-color 180ms var(--still-ease-out);
 }
 .switch::before {
-  content: ""; position: absolute; top: 2px; left: 2px;
-  width: 16px; height: 16px; border-radius: 50%;
+  content: ""; position: absolute; top: var(--st-dgap); left: var(--st-dgap);
+  width: calc(var(--st-dh) - 2 * var(--st-dgap)); height: calc(var(--st-dh) - 2 * var(--st-dgap)); border-radius: 50%;
   background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
   transition: translate 240ms var(--ease-overshoot);
 }
-.switch:checked { background: var(--still-switch-on); }
-.switch:checked::before { translate: 14px 0; }
+.switch:checked { --st-k: 1; background-color: var(--still-switch-on); }
+.switch:checked::before { translate: calc(var(--st-dw) - var(--st-dh)) 0; }
 
 /* ------------------------------------------------------------- player */
 
@@ -1299,25 +1412,22 @@ a.ctx:active { background: var(--fill-press); }
   display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding: var(--mq-v) var(--mq-f); margin: calc(-1 * var(--mq-v)) 0 calc(-1 * var(--mq-v)) calc(-1 * var(--mq-f));
 }
-.mq-r { position: relative; }
+.mq-r { position: relative; display: inline-block; }
 /* A line that fits (within marquee.js' half pixel of slack) is never cut: a fraction over runs into the gutter. */
 .mq:not(.mq-over) .mq-w { text-overflow: clip; }
 .mq-run .mq-w {
   text-overflow: clip;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - var(--mq-f)), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - var(--mq-f)), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - min(28px, 40%)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--mq-f), #000 calc(100% - min(28px, 40%)), transparent);
 }
 .mq-run .mq-r { display: inline-block; will-change: transform; }
-/* A line that runs by itself and does not fit ends in a soft fade while it rests, never in
-   "...": the carousel takes it from there (December 2026: a cut title looked broken).
-   Lines that run on hover (the player bar) and reduced motion keep the ellipsis. */
-@media (prefers-reduced-motion: no-preference) {
-  .mq-over[data-mq="auto"]:not(.mq-run) .mq-w {
-    text-overflow: clip;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.4em), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 2.4em), transparent);
-  }
+/* One shared resting edge, on the text box itself. It also covers reduced motion
+   and outgoing song clones, without depending on the background underneath. */
+.mq-over:not(.mq-run) .mq-w {
+  mask-image: linear-gradient(90deg, #000 calc(100% - min(28px, 40%)), transparent);
 }
+.mq-over .mq-w { text-overflow: clip; }
+
 .mq-c { padding-left: max(28px, 1.6em); }
 /* One line each; a line too long scrolls while the pointer rests on it (marquee.js). */
 .p-meta .t, .p-meta .a { white-space: nowrap; }
@@ -1357,8 +1467,7 @@ a.ctx:active { background: var(--fill-press); }
 .dev-btn.morph :is(.ic, span) { animation: dev-morph 420ms var(--ease-overshoot) both; }
 .dev-btn.morph span { animation-delay: 40ms; }
 @keyframes dev-morph { from { opacity: 0; scale: .7; filter: blur(3px); } }
-.dev-btn.handing :is(.ic, span) { animation: dev-wait 1.4s var(--ease) infinite alternate; }
-@keyframes dev-wait { to { opacity: .45; } }
+.dev-btn.handing span { --shim-base: color-mix(in srgb, var(--text) 55%, transparent); }
 @media (prefers-reduced-motion: reduce) { .dev-btn :is(.ic, span) { animation: none !important; } }
 .time { font-size: calc(11.5px * var(--st-type)); color: var(--faint); font-variant-numeric: tabular-nums; min-width: 38px; }
 .time.cur { text-align: right; }
@@ -1379,7 +1488,12 @@ a.ctx:active { background: var(--fill-press); }
 .ib.lg .ic { width: 26px; height: 26px; }
 .pb.xl { --d: 64px; }
 /* An active toggle: the library's soft fill, no outline (December 2026). */
-.ib.toggle[aria-pressed="true"] { color: var(--text); background: var(--fill-press); }
+/* A toggle turning on: its fill opens as a circle from the centre (--fr, the fill's radius on the
+   gradient's ray, 71 % of it is the button's edge) on the open spring; off, it closes quicker. */
+@property --fr { syntax: '<length-percentage>'; inherits: false; initial-value: 0px; }
+.ib.toggle { --fr: 0px; background-image: radial-gradient(circle, var(--fill-press) var(--fr), transparent calc(var(--fr) + .5px)); transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong), --fr 120ms var(--ease-out); }
+.ib.toggle[aria-pressed="true"] { color: var(--text); --fr: 71%; transition: background-color var(--hover) var(--ease-out), color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong), --fr 300ms var(--ease-open); }
+@media (prefers-reduced-motion: reduce) { .ib.toggle { transition-property: background-color, color, scale; } }
 /* Panel toggles show their state in the glyph, not a box: the panel icon's
    right pane fills while the panel is open, the queue icon turns white. */
 .p-right .ib.toggle[aria-pressed="true"] { background: none; box-shadow: none; }
@@ -1393,6 +1507,9 @@ a.ctx:active { background: var(--fill-press); }
    ends in a round cap, like the line's own ends (December 2026: the cut
    was square): a dot of the line's radius (--r) closes the filled part. */
 .range {
+  --range-line: calc(round(4px * var(--st-layout-zoom, 1), 2px) / var(--st-layout-zoom, 1));
+  --range-frame: calc(round(up, 12px * var(--st-layout-zoom, 1), 2px) / var(--st-layout-zoom, 1));
+  --range-aa: calc(.5px / var(--dpr, 1));
   --p: 0%; --r: 2px;
   /* Solid, so the cap and the line do not add up where they meet. */
   --fill: color-mix(in srgb, var(--text) 86%, var(--bg));
@@ -1404,7 +1521,7 @@ a.ctx:active { background: var(--fill-press); }
   background: transparent; cursor: pointer;
 }
 .range::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 2px;
+  height: var(--range-line); border-radius: 2px;
   background: var(--played);
 }
 .range:hover { --fill: var(--text); }
@@ -1413,7 +1530,7 @@ a.ctx:active { background: var(--fill-press); }
 /* The knob's middle is where the played part ends (December 2026: it showed beside it, then,
    on the cap's middle, too far left). The browser puts its middle at 6px + p * (width - 12px), the
    end is at p * width: the gap is p * 12px - 6px, and a percentage in translate is of the knob's 12px. */
-.range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--text); scale: 0; translate: calc(var(--p) - 6px) 0; transition: scale 160ms var(--ease-out-strong); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: var(--range-frame); height: var(--range-frame); margin-top: calc((var(--range-line) - var(--range-frame)) / 2); border-radius: 50%; background: radial-gradient(circle at center, var(--text) calc(6px - var(--range-aa)), transparent calc(6px + var(--range-aa))); scale: 0; translate: calc(var(--p) - var(--range-frame) / 2) 0; transition: scale 160ms var(--ease-out-strong); }
 .range::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); scale: 0; transition: scale 160ms var(--ease-out-strong); }
 .range:hover::-webkit-slider-thumb, .range:focus-visible::-webkit-slider-thumb, .range:active::-webkit-slider-thumb { scale: 1; }
 .range:hover::-moz-range-thumb, .range:focus-visible::-moz-range-thumb, .range:active::-moz-range-thumb { scale: 1; }
@@ -1504,7 +1621,7 @@ a.ctx:active { background: var(--fill-press); }
 .np-art .cover.xl { --s: 100%; width: 100%; height: 100%; }
 /* Like Apple Music: the cover sits back a little while paused and comes
    forward with a small overshoot when the music starts. */
-.np-beat { position: relative; width: 100%; height: 100%; will-change: scale; }
+.np-beat { position: relative; width: 100%; height: 100%; } /* its layer only while the beat moves it (beatFrame) */
 .np-beat > .cover { transition: scale 520ms var(--ease-overshoot); }
 /* Paused, the cover rests at .91 and its light dims and loses colour a little (like
    Apple Music, slightly; the phone's NowRest): 50 % colour and 88 % light, 65 % colour in light. */
@@ -1590,11 +1707,12 @@ a.np-from:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .np-meta p { margin: 10px 54px 0 0; color: var(--muted); font-size: calc(clamp(16px, 1.35vw, 20px) * var(--st-type)); }
 .np-meta p a.art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .np-meta .like { position: absolute; right: 0; bottom: -4px; }
-/* The goosebumps star (Settings, Playback) sits left of the gem, only when it is on. */
+/* The goosebumps star (Settings, Playback) sits left of the gem, there unless it is switched off. */
 .np-meta .hit { position: absolute; right: 46px; bottom: -4px; }
 .np-meta .hit .ic { width: 24px; height: 24px; }
 .np.hits .np-meta p { margin-right: 100px; }
 .ib.hit[aria-pressed="true"] { color: var(--text); }
+.ib.hit:disabled { opacity: .35; pointer-events: none; }
 .np-meta .like .ic { width: 26px; height: 26px; }
 .np-seek { width: 100%; margin-top: calc(clamp(4px, 1.6dvh, 20px) - 10px); }
 .np-seek .range { width: 100%; }
@@ -1751,12 +1869,12 @@ img, a { -webkit-user-drag: none; }
 .toast.on .toast-cov > .cover { animation: toast-cover 460ms var(--ease-overshoot) 60ms both; }
 @keyframes toast-cover { from { opacity: 0; translate: 0 -10px; scale: .7; } }
 .toast-badge {
-  position: absolute; right: -4px; bottom: -4px; width: 17px; height: 17px; border-radius: 50%;
+  position: absolute; right: -4px; bottom: -4px; --badge-size: calc(round(17px * var(--st-layout-zoom, 1), 1px) / var(--st-layout-zoom, 1)); width: var(--badge-size); height: var(--badge-size); border-radius: 50%;
   display: grid; place-items: center; background: var(--text); color: var(--bg);
   box-shadow: 0 0 0 2px var(--surface);
 }
 :root[data-theme="oled"] .toast-badge { box-shadow: 0 0 0 2px #000; }
-.toast-badge .ic { width: 11px; height: 11px; stroke-width: 2.4; }
+.toast-badge .ic { --badge-icon: calc(round(11px * var(--st-layout-zoom, 1), 1px) / var(--st-layout-zoom, 1)); width: var(--badge-icon); height: var(--badge-icon); stroke-width: 2.4; }
 .toast.on .toast-badge { animation: toast-badge 380ms var(--ease-overshoot) 280ms both; }
 @keyframes toast-badge { from { scale: 0; } }
 .toast-msg.two { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.25; }
@@ -1822,9 +1940,8 @@ img, a { -webkit-user-drag: none; }
      drops from 64 px up at .96, leaning in from the side the cursor is on (--entry-x),
      the ones nearest the cursor first (--enter-delay, app.js barShow); going, they rise
      the other way round. Once out they stay put: nothing follows the cursor (
-     December 2026: no magnet). */
+     December 2026: no magnet). No standing will-change: the browser lifts them only while they move. */
   .top .top-controls > .top-control {
-    will-change: transform, opacity;
     opacity: 0;
     transform: translateX(var(--entry-x, 0px)) translateY(-64px) scale(.96);
     transition: transform 250ms var(--still-ease), opacity 140ms ease;
@@ -1903,7 +2020,6 @@ img, a { -webkit-user-drag: none; }
   gap: var(--still-toolbar-gap);
 }
 .top-controls svg {
-  overflow: visible;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.75;
@@ -1957,7 +2073,7 @@ img, a { -webkit-user-drag: none; }
   transform-origin: center;
   transition: transform 220ms var(--still-ease-out-strong), opacity 160ms var(--still-ease-out);
 }
-.minimize-control:hover .control-icon { transform: translateY(1.5px); }
+.minimize-control:hover .control-icon { --nudge-y: 1.5px; animation: glyph-nudge 240ms var(--ease-out); }
 .close-control:hover .control-icon { transform: rotate(90deg); }
 .maximize-control:hover:not(.restore) .maximize-front { transform: scale(1.12); }
 .maximize-control .restore-back { opacity: 0; transform: translate(-3px, 3px); }
@@ -1966,7 +2082,7 @@ img, a { -webkit-user-drag: none; }
 .maximize-control.restore:hover .maximize-front { transform: translate(-2px, 2px) scale(.82); }
 .maximize-control.restore:hover .restore-back { transform: translate(.7px, -.7px); }
 .utility-button:hover .utility-icon-stage { transform: scale(1.08); }
-.utility-icon-stage { position: relative; width: calc(21px * var(--still-unzoom)); height: calc(21px * var(--still-unzoom)); display: block; overflow: hidden; transition: transform 220ms var(--still-ease-out-strong); }
+.utility-icon-stage { position: relative; width: calc(20px * var(--still-unzoom)); height: calc(20px * var(--still-unzoom)); display: block; overflow: hidden; transition: transform 220ms var(--still-ease-out-strong); }
 .utility-glyph { position: absolute; inset: 0; display: grid; place-items: center; }
 .utility-glyph svg { width: calc(20px * var(--still-unzoom)); height: calc(20px * var(--still-unzoom)); }
 
@@ -2303,7 +2419,9 @@ h1.rename:focus { background: var(--fill-press); box-shadow: inset 0 0 0 1px var
    two of 240 px, their gap, the cover's margins and the scrollbar. */
 @container dock (min-width: 980px) {
   .app.tall .side-scroll:has(> .side-cover) { columns: 2; column-gap: 20px; }
-  .app.tall .side-scroll:has(> .side-cover) > * { break-inside: avoid; }
+  /* Not under :has(): a :has() before the last part made every change anywhere restyle the whole
+     page (a long list's rows took 20 to 40 ms each time). Outside columns it does nothing. */
+  .app.tall .side-scroll > * { break-inside: avoid; }
   /* The first card after Next in queue starts the second column. */
   .app.tall .side-scroll > .card:not(.next):not(.card:not(.next) ~ *) { break-before: column; margin-top: 0; }
 }
@@ -2406,6 +2524,7 @@ h1.rename:focus { background: var(--fill-press); box-shadow: inset 0 0 0 1px var
   .tr.fetching .dlw { display: none; }
   .tr .like { opacity: 1; }
   .tr .like[aria-pressed="false"] { color: var(--faint); }
+  .tr .like .ic { filter: none !important; }
   .tr .n .ic { display: none; }
   .tr:hover .n .num { opacity: 1; }
   .hero { gap: 16px; padding-top: 12px; }
@@ -2684,3 +2803,57 @@ h1.rename:focus { background: var(--fill-press); box-shadow: inset 0 0 0 1px var
 /* Over the height a module asks for: the part has its own. */
 :is(#side, #player, #npBody) > .st-slot-frame { position: absolute; inset: 0; height: 100% !important; border-radius: inherit; }
 #npBody[data-mode="module"] { min-height: 320px; }
+
+/* Keep the disc and SVG paint origin on one layout grid. No transform or extra layer. */
+[data-centred="relative"] { position: relative; left: var(--centre-x, 0px); top: var(--centre-y, 0px); }
+/* Shelf motion owns hover while covers pass under a resting pointer. */
+.shelf, .quicks { position: relative; overflow-anchor: none; }
+[data-shelf-moving] .tile { background: transparent !important; }
+[data-shelf-moving] :is(.fab:not(.mine), .tlike) {
+  --r: 0px !important; --sh: 0 !important; opacity: 0 !important;
+  transition: none !important;
+}
+[data-shelf-moving] .tlike::before { scale: 0 !important; transition: none !important; }
+
+/* Reserve words before the seek line, keeping equal sides around Play. */
+@media (min-width: 761px) {
+  .app:not(.tall) #player {
+    grid-template-columns: minmax(264px, 1fr) minmax(200px, min(46.5vw, 720px)) minmax(264px, 1fr);
+    column-gap: clamp(4px, calc((100vw - 760px) / 30), 16px);
+  }
+  .app:not(.tall) .p-now { gap: clamp(6px, 1vw, 14px); }
+  .app:not(.tall) .p-right #vol { flex-basis: clamp(40px, calc(100vw - 1000px), 112px); }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .app:not(.tall) .p-right #vol { display: none; }
+  .app:not(.tall) .p-ctl { gap: 2px; }
+  .app:not(.tall) .p-right { gap: 0; }
+}
+
+/* The star brings its own room, so the names keep theirs. */
+@media (min-width: 901px) and (max-width: 1250px) {
+  .app:not(.tall) #player:has(#pHit:not([hidden])) { grid-template-columns: minmax(clamp(304px, 30vw, 330px), 1fr) minmax(200px, min(46.5vw, 720px)) minmax(264px, 1fr); }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  /* The same action remains in the full player. */
+  #pHit { display: none; }
+}
+/* The floating bar never grows past 1080 px: the names keep their room with the star there, the seek line gives way. */
+@media (min-width: 1251px) {
+  .app[data-player="floating"]:not(.tall) #player { grid-template-columns: 312px minmax(200px, 1fr) 312px; }
+}
+@media (min-width: 761px) and (max-width: 1600px) {
+  /* Queue and full view are also reached from the cover and full player.
+     Leave space for the window controls when the bar is at the top. */
+  .app[data-player="top"] .p-right :is(#vol, .p-full, .p-queue) { display: none; }
+  .app[data-player="top"] .dev-btn span { display: none; }
+}
+/* A connected device's name shares the remaining room with the controls. */
+.p-right .dev-btn { flex-shrink: 1; }
+.p-right .dev-btn span { min-width: 0; }
+
+[data-centred="left-top"] { margin-left: var(--centre-x, 0px); margin-top: var(--centre-y, 0px); }
+[data-centred="right-bottom"] { margin-right: calc(-1 * var(--centre-x, 0px)); margin-bottom: calc(-1 * var(--centre-y, 0px)); }
+
+/* Icon-leading pills keep their optical inset; a plain word has equal sides. */
+.btn.st-ink-only { padding-inline: 14.5px; justify-content: center; }

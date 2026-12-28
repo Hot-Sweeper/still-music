@@ -33,6 +33,7 @@ const LONG = 240;
 const FFMPEG = !process.argv.includes('--still-no-ffmpeg');
 
 contextBridge.exposeInMainWorld('stillDesktop', {
+  layoutZoom: () => webFrame.getZoomFactor(),
   minimize: () => ipcRenderer.send('win:minimize'),
   maximize: () => ipcRenderer.send('win:maximize'),
   close: () => ipcRenderer.send('win:close'),

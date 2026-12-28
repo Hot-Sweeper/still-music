@@ -89,6 +89,7 @@ class GoosebumpsShotsTest {
     }
 
     @Test fun miniPlayer() {
+        ShuffleMemory.useButton(false)
         show()
         rule.onNodeWithTag("star:mini").assertDoesNotExist()
         shot("mini-off")
@@ -115,6 +116,7 @@ class GoosebumpsShotsTest {
     }
 
     @Test fun nowPlaying() {
+        ShuffleMemory.useButton(false)
         show(open = true)
         rule.onNodeWithTag("star:now playing").assertDoesNotExist()
         shot("now-off")
@@ -142,13 +144,15 @@ class GoosebumpsShotsTest {
         assertFalse(ShuffleMemory.isOn("night-drive>satellites"))
     }
 
-    @Test fun hiddenWhileAnotherDevicePlays() {
-        ShuffleMemory.useButton(true)
+    @Test fun keepsThePairOfTheDeviceThatPlays() {
         show()
-        rule.onNodeWithTag("star:mini").assertExists()
-        rule.runOnUiThread { deck.playingOn = Device("desk-studio", "Studio", "computer") }
+        rule.runOnUiThread { deck.playingOn = Device("desk-studio", "Studio", "computer"); deck.previousId = "blue-hour" }
         rule.waitForIdle()
-        rule.onNodeWithTag("star:mini").assertDoesNotExist()
+        rule.onNodeWithTag("star:mini").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("star:mini").assertIsSelected()
+        assertTrue(ShuffleMemory.isOn("blue-hour>satellites"))
+        assertFalse(ShuffleMemory.isOn("night-drive>satellites"))
     }
 
     private fun toast(theme: String, lang: String, words: String) {
@@ -197,11 +201,11 @@ class GoosebumpsShotsTest {
         assertTrue(row(button).fetchSemanticsNode().boundsInRoot.bottom <= mini.top)
         assertTrue(row(remembers).fetchSemanticsNode().boundsInRoot.top >= 0f)
         assertTrue(ShuffleMemory.remembers)
-        assertFalse(ShuffleMemory.button)
+        assertTrue(ShuffleMemory.button)
         shot("settings-$lang-$theme")
         // The whole row is the switch.
         row(button).performClick()
-        rule.runOnIdle { assertTrue(ShuffleMemory.button) }
+        rule.runOnIdle { assertFalse(ShuffleMemory.button) }
         row(remembers).performClick()
         rule.runOnIdle { assertFalse(ShuffleMemory.remembers) }
         shot("settings-$lang-$theme-flipped")

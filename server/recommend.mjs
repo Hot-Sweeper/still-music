@@ -33,12 +33,12 @@ export async function rankAtHome(lib, signals, candidates = [], artists = []) {
     const t = Object.hasOwn(lib.tracks, id) && lib.tracks[id];
     if (!t?.clap || !t.eg || lib.archived?.[id]?.on) continue;
     seen.add(id);
-    rows.push({ id, artist: String(t.artist || '').trim().toLowerCase(), clap: t.clap, eg: t.eg, weight, fresh: fresh === true });
+    rows.push({ id, title: t.title, artist: String(t.artist || '').trim().toLowerCase(), clap: t.clap, eg: t.eg, weight, fresh: fresh === true });
   }
   // Temporary source vectors are identified by their position, never by a URL or artist.
   if (Array.isArray(candidates) && candidates.length) {
     for (const row of rows) row.fresh = false;
-    for (const [i, pair] of candidates.slice(0, 24).entries()) {
+    for (const [i, pair] of candidates.slice(0, 48).entries()) {
       if (!Array.isArray(pair) || !pair.every(x => typeof x === 'string' && x.length <= 4200)) continue;
       rows.push({ id: 'preview:' + i, clap: pair[0], eg: pair[1], weight: 0, fresh: true });
     }

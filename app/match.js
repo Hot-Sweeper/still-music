@@ -78,6 +78,50 @@ function cut(ws) {
   });
   return { core: coreOf(rest), kind };
 }
+/** A song's name whatever its version: "FUNK RYZEN", "FUNK RYZEN (Super Slowed)" and "FUNK RYZEN - Sped Up" are one song. */
+const NAMES = new Map(); // a radio asks for the whole library's names again and again
+export function songName(title) {
+  const key = String(title || '');
+  let name = NAMES.get(key);
+  if (name == null) {
+    if (NAMES.size > 20000) NAMES.clear();
+    NAMES.set(key, (name = nameOf(key)));
+  }
+  return name;
+}
+function nameOf(title) {
+  const version = (s) => words(s).some((w) => DIFFERS.has(w));
+  // A bracket or a tail that names a version goes whole ("(Slowed to Perfection)"), a tail that is a name stays ("X - Part 2").
+  const bare = title.replace(/[([][^)\]]*[)\]]/g, (m) => (version(m) ? ' ' : m)).replace(/\s[-\u2013]\s[^-\u2013]*$/, (m) => (version(m) ? ' ' : m));
+  const ws = titleWords(bare), tempo = { up: ['sped', 'speed'], down: ['slowed'] };
+  const name = cut(ws.filter((w, i) => !tempo[w]?.includes(ws[i - 1]))).core;
+  // A song may be called "Slowed" or "Funk": then that is its name.
+  return (name.length ? name : ws.length ? ws : titleWords(title)).join(' ');
+}
+/**
+ * Songs already there, whatever their version: `has(x)` says whether one of them is x's song, by one of
+ * its artists (an unknown artist could be anyone); `add(x)` puts one in and says whether it was new.
+ * Suggestions never bring one song twice, slowed or sped up (December 2026).
+ */
+export function songsSeen(list = []) {
+  const by = new Map();
+  const has = (x) => {
+    const there = by.get(songName(x.title));
+    if (!there) return false;
+    const who = artistsOf(x.artist);
+    return !who.length || there.has('') || who.some((a) => there.has(a));
+  };
+  const add = (x) => {
+    const fresh = !has(x), name = songName(x.title), who = artistsOf(x.artist);
+    if (!name) return true;
+    if (!by.has(name)) by.set(name, new Set());
+    for (const a of who.length ? who : ['']) by.get(name).add(a);
+    return fresh;
+  };
+  for (const x of list) add(x);
+  return { has, add };
+}
+
 // "DJ Paul Elstak" is "Paul Elstak", "The Prodigy" is "Prodigy": a title in front of a name is not part of it.
 export const artistsOf = (s) => fold(s).split(/\s*(?:,|;|&|\/|·|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bfeaturing|\bwith|\bvs\.?)\s*/)
   .map((a) => { const w = words(a); if (w.length > 1 && ['dj', 'mc', 'the'].includes(w[0])) w.shift(); return w.join(''); }).filter(Boolean);

@@ -47,15 +47,15 @@ internal fun listKeyOf(r: Route): String? = when (r) {
 /**
  * The goosebumps star (Settings, Playback, Goosebumps button): beside the gem in the mini player and Now Playing,
  * the gem's size, press and motion. A press keeps the moment, the song that played before and the one playing now,
- * which shuffle and autoplay play together again; pressed again, the moment is taken back. Not shown while
- * another device plays (as on the desktop).
+ * which shuffle and autoplay play together again; pressed again, the moment is taken back. While
+ * another device plays, the pair is the one in its queue (as on the desktop).
  */
 @Composable
 fun StarButton(ui: Ui, color: Color, modifier: Modifier = Modifier, size: Dp = 48.dp, icon: Dp = 26.dp, where: String = "now playing") {
     if (!starShown(ui)) return
     // Read so the star follows a moment kept anywhere, and the song before changing.
     @Suppress("UNUSED_VARIABLE") val version = ShuffleMemory.version
-    val m = ShuffleMemory.moment(ui.deck.currentId, ui.library.now)
+    val m = ShuffleMemory.moment(ui.deck.currentId, ui.library.now, there = ui.deck.playingOn != null, beforeThere = ui.deck.previousId)
     val on = m != null && ShuffleMemory.isOn(m.key)
     val reduced = reducedMotion()
     val play = remember(m?.key, reduced) { GemPlay() }
@@ -78,10 +78,10 @@ fun StarButton(ui: Ui, color: Color, modifier: Modifier = Modifier, size: Dp = 4
 }
 
 /**
- * Whether the star is there: the setting is on, this phone plays, and the song is in the library (a song only
+ * Whether the star is there: the setting is on and the song is in the library (a song only
  * listened to has no moment to keep). The mini player leaves it room to be pressed.
  */
-fun starShown(ui: Ui): Boolean = ShuffleMemory.button && ui.deck.playingOn == null && !listenOnly(ui.library.now, ui.deck.currentId)
+fun starShown(ui: Ui): Boolean = ShuffleMemory.button && !listenOnly(ui.library.now, ui.deck.currentId)
 
 /** The star itself, filled when the moment is kept, moving as [play] says (read in its layer, never composed). */
 @Composable

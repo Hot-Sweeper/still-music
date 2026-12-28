@@ -21,6 +21,9 @@
         </intent>
         <!-- Offered to open when a home is out of reach. -->
         <package android:name="com.tailscale.ipn" />
+        <!-- Their music card works this player: their signatures are looked at first (SessionCard.kt, StillApps). -->
+        <package android:name="app.still.control" />
+        <package android:name="app.still.launcher" />
     </queries>
 
     <application
@@ -54,6 +57,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- Now Playing itself, for another Still app's music card (docs/session.md). -->
+            <intent-filter>
+                <action android:name="app.still.music.PLAYER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
             <!-- The code a computer shows, scanned with the phone's camera (ui/JoinHome.kt). It only ever opens a question. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -81,6 +89,12 @@
                 <category android:name="android.media.MediaRoute2ProviderService.SELF_SCAN_ONLY" />
             </intent-filter>
         </service>
+        <!-- Covers at full size for Still Control and Still Launcher; every other caller is refused in the provider. -->
+        <provider
+            android:name=".CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
         <receiver android:name=".InstallResult" android:exported="false" />
         <!-- Updates while the app is closed: a check every six hours on Wi-Fi (Updater.kt). -->
         <service

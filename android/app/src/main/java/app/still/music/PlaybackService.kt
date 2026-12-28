@@ -194,7 +194,11 @@ class PlaybackService : MediaSessionService() {
             if (remote) Connect.hold("remote") else Connect.release("remote")
         }
         refreshLike()
+        card.soon()
     }
+
+    /** What Still Control's and Still Launcher's music card shows and does (docs/session.md). */
+    private val card by lazy { SessionCard(this, { session }, { cur?.player }) }
 
     override fun onCreate() {
         super.onCreate()
@@ -208,7 +212,7 @@ class PlaybackService : MediaSessionService() {
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
         localPlayer = local(player)
         session = MediaSession.Builder(this, localPlayer)
-            .setCallback(Callback())
+            .setCallback(callback)
             // Home's covers are read here, so the token in their address never goes into the session (MediaArt.uri).
             .setBitmapLoader(androidx.media3.session.CacheBitmapLoader(SessionArt(androidx.media3.datasource.DataSourceBitmapLoader(this))))
             .setSessionActivity(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
@@ -222,6 +226,9 @@ class PlaybackService : MediaSessionService() {
         Xfade.listen(xfadeChanged)
         picks.start()
         Touches.replan = { ms -> picks.touched(ms) }
+        ShuffleMemory.onChange = { card.soon() }
+        MoodTree.onChange = { card.soon() }
+        PlayerShown.onChange = { card.soon() }
         SignalLog.warm()
         nextHere = { p -> picks.next(p) }
         queuedHere = { picks.moodSoon() }
@@ -421,14 +428,15 @@ class PlaybackService : MediaSessionService() {
             if (shuffleModeEnabled && !following) spreadShuffle(player)
             Connect.changed(force = true)
             xf.replan()
+            card.soon()
         }
         override fun onRepeatModeChanged(repeatMode: Int) {
-            if (isCur) { Connect.changed(force = true); xf.replan(); if (Connect.mine() && !following) Touches.repeatChanged(repeatMode) }
+            if (isCur) { Connect.changed(force = true); xf.replan(); if (Connect.mine() && !following) Touches.repeatChanged(repeatMode); card.soon() }
         }
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             wakeFor(deck)
             if (!isCur) return
-            save(player); Connect.changed(); refreshLike()
+            save(player); Connect.changed(); refreshLike(); card.soon()
             // What comes next may have changed: a blend planned for another song is planned again.
             val c = xf.cued
             if (c != null && (xf.live == null) && (nextIndex(player) != c.next || player.getMediaItemAt(c.next).mediaId != c.nextId)) xf.replan()
@@ -896,6 +904,10 @@ class PlaybackService : MediaSessionService() {
         lookups.shutdown()
         picks.close()
         Touches.replan = null
+        ShuffleMemory.onChange = null
+        MoodTree.onChange = null
+        PlayerShown.onChange = null
+        card.close()
         Touches.playing = false
         nextHere = null
         queuedHere = null
@@ -930,13 +942,14 @@ class PlaybackService : MediaSessionService() {
     private var likeShown: Pair<String, Boolean>? = null
     private var artTried: String? = null
     private val artCheck = object : Runnable {
-        override fun run() { refreshArt(); StillMusicApp.instance.main.postDelayed(this, 5_000) }
+        override fun run() { refreshArt(); card.soon(); StillMusicApp.instance.main.postDelayed(this, 5_000) }
     }
 
     /** The song, its likes or its picture changed: the gem and the cover follow. */
     private fun mediaControlsChanged() {
         refreshLike()
         refreshArt()
+        card.soon()
         // The sound space or home can bring a different picture without the library changing: looked at again now and then.
         StillMusicApp.instance.main.removeCallbacks(artCheck)
         StillMusicApp.instance.main.postDelayed(artCheck, 5_000)
@@ -975,6 +988,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** Every item comes in as a song id; here it gets its file (or stream) and what the lock screen shows. */
+    internal val callback: MediaSession.Callback by lazy { Callback() }
     private inner class Callback : MediaSession.Callback {
         override fun onMediaButtonEvent(session: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean {
             // Media3's notification pending intents address a session URI. Leave those to Media3.
@@ -987,7 +1001,9 @@ class PlaybackService : MediaSessionService() {
 
         // Each song's file is looked up off the main thread (a long list takes a moment), so the screen never waits for it.
         override fun onConnect(mediaSession: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MediaControls.likeCommand).build()
+            // The gem for everyone the system lets near a session (its own player's button); the rest only for Still apps.
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().add(MediaControls.likeCommand)
+                .apply { if (StillApps.trusted(this@PlaybackService, controller.packageName, controller.uid)) SessionCard.sessionCommands.forEach(::add) }.build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(mediaSession)
                 .setAvailableSessionCommands(commands)
                 .setMediaButtonPreferences(mediaSession.mediaButtonPreferences)
@@ -995,11 +1011,10 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onCustomCommand(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-            if (customCommand.customAction != MediaControls.LIKE) return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
-            // The same path as the Now Playing gem: this phone's word at once, home on the next sync.
-            mediaSession.player.currentMediaItem?.mediaId?.let { id -> lib.now.track(id)?.let { MediaControls.like(lib, it) } }
+            val still = StillApps.trusted(this@PlaybackService, controller.packageName, controller.uid)
+            val result = (if (still || customCommand.customAction == MediaControls.LIKE) card.run(customCommand.customAction, args, still) else null) ?: SessionResult.RESULT_ERROR_NOT_SUPPORTED
             refreshLike()
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            return Futures.immediateFuture(SessionResult(result))
         }
 
         override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {

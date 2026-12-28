@@ -1,0 +1,116 @@
+{
+  "version": "0.9.31",
+  "date": "2026-12-26",
+  "en": {
+    "summary": "Suggestions come without repeats and fill the whole row, and everything moves more calmly and smoothly.",
+    "new": [
+      {
+        "title": "The goosebumps button is there",
+        "line": "The star beside the gem is on from the start now, on the computer and the phone, also while another device plays. Press it when a transition hits: the two songs will follow each other again. Still also remembers how the songs before led up to it, and tries the same turn again when it fits."
+      },
+      {
+        "title": "Lists that glide",
+        "line": "Sort, or take a song or a playlist out: the rest glide to their new places instead of jumping."
+      },
+      {
+        "title": "Icons that move",
+        "line": "Shuffle draws itself anew, repeat turns, the speaker's waves follow the volume, and the words of what is going on shimmer softly while it happens."
+      },
+      {
+        "title": "Small motion on the phone",
+        "line": "Shuffle and repeat draw and turn there too, songs glide to their new places, numbers roll, and the gem on Liked songs takes a new like in."
+      },
+      {
+        "title": "Covers that find their place",
+        "line": "Play another song and Recently played glides into place, with new covers gently coming into focus. The other rows on Home move smoothly too."
+      }
+    ],
+    "changed": [
+      {
+        "title": "New songs and old gems",
+        "line": "Radio and autoplay no longer stay with songs you liked. Most picks are now songs you have not heard here yet, or ones from your library that waited for weeks."
+      },
+      {
+        "title": "Lighter on your computer",
+        "line": "Paused or hidden, Still Music now uses almost no processor, long lists change at once, and nothing keeps running after it closes."
+      },
+      {
+        "title": "Each song once",
+        "line": "Still no longer suggests the slowed, sped up or live version of a song next to the song itself, or of one you already have."
+      },
+      {
+        "title": "Full rows",
+        "line": "For you and Songs you might like now always fill the line. Your home looks for new songs ahead of time, or a computer you choose in Settings under Recommendations."
+      },
+      {
+        "title": "Buttons that open",
+        "line": "Point at a song on the computer: the nearer button opens first and the other follows quietly. Move on and both close together."
+      },
+      {
+        "title": "Room for song names",
+        "line": "Song names have more room in the player and fade softly at the edge when they are too long."
+      },
+      {
+        "title": "Icons in the middle",
+        "line": "Every icon and label now stands exactly in the middle of its button, on the computer and on the phone, and stays there when you press it."
+      }
+    ],
+    "removed": []
+  },
+  "de": {
+    "summary": "Vorschläge kommen ohne Wiederholungen und füllen die ganze Reihe, und alles bewegt sich ruhiger und flüssiger.",
+    "new": [
+      {
+        "title": "Die Gänsehaut-Taste ist da",
+        "line": "Der Stern neben dem Juwel ist jetzt von Anfang an da, am Computer und am Handy, auch wenn ein anderes Gerät spielt. Drück ihn, wenn ein Übergang sitzt: Die zwei Songs folgen dann wieder aufeinander. Still merkt sich auch, was davor lief und wie es sich entwickelt hat, und versucht es wieder, wenn es passt."
+      },
+      {
+        "title": "Listen, die gleiten",
+        "line": "Sortierst du oder nimmst du einen Song oder eine Playlist heraus, gleiten die anderen an ihren neuen Platz, statt zu springen."
+      },
+      {
+        "title": "Symbole, die sich bewegen",
+        "line": "Zufall zeichnet sich neu, Wiederholen dreht sich, die Wellen des Lautsprechers folgen der Lautstärke, und die Worte zu dem, was gerade passiert, schimmern leise, solange es läuft."
+      },
+      {
+        "title": "Kleine Bewegungen am Handy",
+        "line": "Zufall und Wiederholen zeichnen und drehen sich auch dort, Songs gleiten an ihren neuen Platz, Zahlen rollen, und das Juwel bei Lieblingssongs nimmt ein neues Like auf."
+      },
+      {
+        "title": "Cover finden ihren Platz",
+        "line": "Spiel einen anderen Song und Zuletzt gespielt gleitet an seinen Platz. Neue Cover werden sanft klar, und die anderen Reihen auf Home bewegen sich genauso ruhig."
+      }
+    ],
+    "changed": [
+      {
+        "title": "Neue Songs und alte Schätze",
+        "line": "Radio und Autoplay bleiben nicht mehr bei deinen Likes. Die meisten Songs sind jetzt welche, die du hier noch nie gehört hast oder die seit Wochen in deiner Bibliothek warten."
+      },
+      {
+        "title": "Leichter für deinen Computer",
+        "line": "Pausiert oder versteckt braucht Still Music jetzt kaum Rechenleistung, lange Listen ändern sich sofort, und nach dem Schließen läuft nichts weiter."
+      },
+      {
+        "title": "Jeder Song einmal",
+        "line": "Still schlägt nicht mehr die langsame, schnelle oder Live-Version neben dem Song selbst vor, und auch keine von Songs, die du schon hast."
+      },
+      {
+        "title": "Volle Reihen",
+        "line": "„Für dich“ und „Songs, die dir gefallen könnten“ füllen jetzt immer die ganze Zeile. Dein Zuhause sucht im Voraus nach neuen Songs, oder ein Computer, den du in den Einstellungen unter Empfehlungen auswählst."
+      },
+      {
+        "title": "Knöpfe, die sich öffnen",
+        "line": "Zeig am Computer auf einen Song: Der nähere Knopf öffnet sich zuerst, der andere folgt leise. Ziehst du weiter, schließen sich beide zusammen."
+      },
+      {
+        "title": "Platz für Songnamen",
+        "line": "Songnamen haben im Player mehr Platz und blenden am Rand sanft aus, wenn sie zu lang sind."
+      },
+      {
+        "title": "Symbole genau in der Mitte",
+        "line": "Jedes Symbol und jede Beschriftung steht jetzt genau in der Mitte des Knopfs, am Computer und am Handy, auch beim Drücken."
+      }
+    ],
+    "removed": []
+  }
+}

@@ -1,5 +1,6 @@
 package app.still.music.listen
 
+import app.still.music.SongMatch
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.sqrt
@@ -45,19 +46,60 @@ object Preference {
         return best
     }
 
+    /**
+     * How many songs a row of suggestions is given: Home's row runs on past the window's edge, and the widest
+     * tablet shows about sixteen tiles (148 dp and a 14 dp gap); the rest is room for songs that drop out
+     * (archived, shown less).
+     */
+    const val PICKS = 24
+
+    /** A song as [pickSongs] sees it; an empty title is never taken for another song's version. */
+    class Pick(val id: String, val title: String, val artist: String?)
+
+    /**
+     * app/recommend.js pickSongs: the best songs in their order, one version of each song, none that is only
+     * another version of a song you know ([known]), two by one artist. A small library has not enough of those
+     * for a full row: then an artist may come more often, and at the very end another version of a known song.
+     * Never one song twice.
+     */
+    fun pickSongs(ranked: List<Pick>, known: List<Pick> = emptyList(), n: Int = PICKS): List<String> {
+        val heard = SongMatch.songsSeen(known.filter { it.title.isNotEmpty() }, { it.title }, { it.artist })
+        val seen = SongMatch.Seen()
+        val counts = HashMap<String, Int>()
+        val picks = ArrayList<String>()
+        val taken = HashSet<String>()
+        for ((cap, again) in listOf(2 to false, 4 to false, Int.MAX_VALUE to false, Int.MAX_VALUE to true)) {
+            for (t in ranked) {
+                if (picks.size >= n) return picks
+                val artist = t.artist?.trim()?.lowercase().orEmpty()
+                val by = counts[artist] ?: 0
+                if (t.id in taken || (artist.isNotEmpty() && by >= cap)) continue
+                if (t.title.isNotEmpty() && (seen.has(t.title, t.artist) || (!again && heard.has(t.title, t.artist)))) continue
+                if (t.title.isNotEmpty()) seen.add(t.title, t.artist)
+                taken += t.id
+                counts[artist] = by + 1
+                picks += t.id
+            }
+        }
+        return picks
+    }
+
     /** [rank] with each song's vote given whole (the listening profile's weight on top of likes, plays and skips). */
     fun rankBy(songs: List<SoundSpace.Song>, previewsOnly: Boolean = false,
                interest: Map<String, Double> = emptyMap(), signal: (SoundSpace.Song) -> Signal): Result {
         val sum = DoubleArray(songs.firstNotNullOfOrNull { it.v?.size } ?: return Result())
         val artists = mutableMapOf<String, Double>()
         val fresh = mutableSetOf<String>()
+        val known = mutableListOf<SoundSpace.Song>()
         val liked = mutableListOf<Reference>()
         val skipped = mutableListOf<Reference>()
         var positive = false
         for (song in songs) {
+            val t = signal(song)
+            // A song you know, sound or not: its other versions come last (pickSongs).
+            if (!t.fresh && t.weight != 0.0) known.add(song)
             val v = song.v ?: continue
             if (v.size != sum.size) continue
-            val t = signal(song)
             if (t.fresh && (!previewsOnly || song.id.startsWith("preview:"))) fresh.add(song.id)
             val w = t.weight
             if (w == 0.0) continue
@@ -95,13 +137,7 @@ object Preference {
             scores[song.id] = score
             if (song.id in fresh && similarity > .02) pool.add(song)
         }
-        val counts = mutableMapOf<String, Int>()
-        val picks = pool.sortedByDescending { scores[it.id] }.filter {
-            val key = it.artist.trim().lowercase()
-            val n = counts[key] ?: 0
-            counts[key] = n + 1
-            key.isEmpty() || n < 2
-        }.take(12).map { it.id }
+        val picks = pickSongs(pool.sortedByDescending { scores[it.id] }.map { Pick(it.id, it.title, it.artist) }, known.map { Pick(it.id, it.title, it.artist) })
         return Result(scores, picks)
     }
 }

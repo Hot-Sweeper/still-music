@@ -1,5 +1,6 @@
 package app.still.music
 
+import app.still.music.listen.Goosebumps
 import app.still.music.listen.Listening
 import app.still.music.listen.Mood
 import app.still.music.listen.MoodNumbers
@@ -79,7 +80,11 @@ object Freeplay {
             val pool = space.songs.filter { it.v != null && it.id in ok }
             if (seed != null && pool.isNotEmpty()) {
                 val keep = (tail.takeLast(40) + snap.history.take(20) + events.map { it.id }).toSet()
-                val ids = Stats.moodRadio(snap, pool, seed, mood, count, keep, MoodNumbers.DICE)
+                // The shares count what ran and what already waits, so three new songs at a time do not start them over.
+                val waiting = tail.toSet()
+                val last = (events.map { it.id }.filter { it !in waiting } + tail).mapNotNull { space.byId[it] }
+                val ids = Stats.moodRadio(snap, pool, seed, mood, count, keep, MoodNumbers.DICE,
+                    mix = SoundSpace.mixOf(last, Stats.tasteOf(snap)), learned = Goosebumps.Learned.of(events, ShuffleMemory.moments()) { space.byId[it] })
                 if (ids.isNotEmpty()) return ids
             }
         }

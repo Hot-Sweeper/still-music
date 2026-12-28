@@ -196,8 +196,8 @@ class LandscapeTest {
         show(NavLayout.Swipe)
         val area = rule.onNodeWithContentDescription("Night Drive, Neon Harbor").fetchSemanticsNode().boundsInRoot
         val w = window()
-        // Its touch area leaves 100 dp for the buttons at its end: the pill is that much wider.
-        val pillW = area.width + 100f * dp
+        // Its touch area leaves 196 dp for the star, the gem, play and next at its end: the pill is that much wider.
+        val pillW = area.width + 196f * dp
         assertTrue("pill ${pillW / dp} dp", pillW <= Frame.MINI_ALONE.value * dp + 1f)
         assertEquals("centred", w.width / 2f, area.left + pillW / 2f, 2f * dp)
     }

@@ -640,7 +640,7 @@
     <string name="shuffle_remembers">Zufall merkt sich, was lief</string>
     <string name="shuffle_remembers_note">Jeder Song einer Liste kommt einmal dran, bevor einer wiederkommt, auf allen Geräten. Was in den letzten 12 Stunden lief, wartet.</string>
     <string name="hits_button">Gänsehaut-Taste</string>
-    <string name="hits_button_note">Ein Stern neben dem Juwel, wenn der nächste Song genau passt. Zufall und Autoplay spielen das Paar wieder zusammen.</string>
+    <string name="hits_button_note">Ein Stern neben dem Juwel, wenn der nächste Song genau passt. Still spielt das Paar wieder zusammen und lernt, was dazu geführt hat.</string>
     <string name="goosebumps">Gänsehaut</string>
     <string name="hit_saved">Gänsehaut gespeichert. „%1$s“ folgt wieder auf „%2$s“</string>
     <string name="hit_saved_one">Gänsehaut gespeichert für „%s“</string>

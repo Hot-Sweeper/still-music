@@ -23,10 +23,11 @@ env.localModelPath = process.env.STILL_MUSIC_MODELS;
 env.useFSCache = false;
 
 // Listening is background work: this thread drops to the lowest CPU priority
-// (on Linux the model's own threads, started from here, inherit it) and the
-// models use at most 4 cores, so exports, games and the music never wait.
+// (on Linux the model's own threads, started from here, inherit it, and the main
+// process makes the whole process run on idle CPU time only) and the models use
+// at most 2 cores, so exports, games and the music never wait.
 try { os.setPriority(19); } catch {}
-const session_options = { intraOpNumThreads: Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 4))), interOpNumThreads: 1 };
+const session_options = { intraOpNumThreads: Math.max(1, Math.min(2, Math.floor(os.availableParallelism() / 4))), interOpNumThreads: 1 };
 
 const CLAP = 'Xenova/larger_clap_music_and_speech';
 const GEMMA = 'onnx-community/embeddinggemma-2-ONNX';

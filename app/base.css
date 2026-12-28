@@ -120,7 +120,6 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 .top-card .a { color: var(--muted); font-size: calc(13px * var(--st-type)); padding-right: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-card .art:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 .top-card .fab { --d: 52px; right: 20px; bottom: 20px; }
-.top-card:is(:hover, :focus-visible) .fab { opacity: 1; scale: 1; }
 .app[data-layout="base"] :is(.v-search, .v-artist) .thead { display: none; }
 .browse { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
 .browse-tile { position: relative; height: 116px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--tile); overflow: hidden; transition: background-color var(--hover) var(--ease-out), scale var(--still-dur-press-out) var(--ease-out-strong); }
@@ -261,6 +260,8 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
 
 /* The song and the buttons share what the seek bar leaves, so its name is not cut beside a bar that has room to give. */
 @media (min-width: 1041px) { .app[data-layout="base"]:not(.tall, [data-player="floating"], [data-player="top"]) .player { grid-template-columns: minmax(0, 1fr) clamp(240px, 41%, 720px) minmax(max-content, 1fr); } }
+/* The goosebumps star takes its room from the seek bar, not from the name. */
+@media (min-width: 1251px) { .app[data-layout="base"]:not(.tall, [data-player="floating"]) #player:has(#pHit:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(240px, 36%, 640px) minmax(max-content, 1fr); } }
 @media (max-width: 1040px) and (min-width: 881px) { .app[data-layout="base"]:not(.tall) .p-right #vol { display: block; flex-basis: 72px; } }
 @media (max-width: 1040px) and (min-width: 761px) { .app[data-layout="base"] .player { grid-template-columns: minmax(0, 1fr) minmax(240px, 1.4fr) minmax(max-content, 1fr); } }
 
@@ -279,6 +280,8 @@ button.sec-all { padding: 6px 8px; margin: -6px -8px; }
   .app[data-layout="base"] .sec-row { margin: 24px 0 8px; }
   .app[data-layout="base"] .tracks.recent .tr { grid-template-columns: minmax(0, 1fr) 26px 36px 44px 32px; }
   .browse { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .top-card .fab { display: grid; opacity: 1; scale: 1; }
+  .top-card .fab { display: grid; --r: calc(var(--d) / 2); --sh: 1; opacity: 1; }
+  .top-card .fab > .pp { scale: 1; }
+  .top-card .fab > .pp path { stroke-width: var(--pp-stroke); }
 }
 @media (prefers-reduced-motion: reduce) { .st-search.st-sm.find { transition: none; } }

@@ -13,6 +13,7 @@
 //   GET  /api/devices               the devices connected here, by name (the computer watches it while its code is scanned)
 //   GET  /api/library?since=rev     what changed since rev
 //   POST /api/discover             find releases and suggestions through enabled sources
+//   GET  /api/suggestions?device=   what was found lately, looked for by the home or a computer of yours (suggestions.mjs)
 //   POST /api/recommend            rank library embeddings with a paired device’s temporary votes
 //   POST /api/changes               likes, archived songs, playlists, what a device heard, sound settings,
 //                                   shuffle memory (played, rounds, goosebumps hits: app/shuffle.js),
@@ -61,6 +62,7 @@
 
 import { discoverAtHome } from './discover.mjs';
 import { openProfile } from './profile.mjs';
+import { createSuggestions } from './suggestions.mjs';
 import { homeListening } from './listen.mjs';
 import { rankAtHome } from './recommend.mjs';
 import { PLACES_V, nameNow, takeKeeps, placesOf, seenNow } from './places.mjs';
@@ -137,6 +139,9 @@ const DRAWN = path.join(conf.data, 'drawn');
 await fsp.mkdir(path.join(DRAWN, 'thumbs'), { recursive: true });
 const DRAWN_V = 1; // what this home knows of drawings (told to devices in /api/library)
 const thumbJobs = new Map();
+// No ffmpeg on this computer (Windows brings none): said once, then covers go out
+// in full size until the next start, instead of failing for every cover and size.
+let noFfmpeg = false;
 let thumbBusy = 0;
 const thumbQueue = [];
 const thumbSlot = () => (thumbBusy < 2 ? (thumbBusy++, Promise.resolve()) : new Promise((r) => thumbQueue.push(r)));
@@ -147,6 +152,7 @@ async function thumb(id, s, dir = path.join(conf.data, 'covers'), thumbs = THUMB
   if (!i) return null;
   // A cover that is small already is sent as it is.
   if (o && o.mtimeMs >= i.mtimeMs) return o.size < i.size ? out : null;
+  if (noFfmpeg) return null;
   if (!thumbJobs.has(out)) {
     thumbJobs.set(out, (async () => {
       await thumbSlot();
@@ -161,7 +167,10 @@ async function thumb(id, s, dir = path.join(conf.data, 'covers'), thumbs = THUMB
         await fsp.rename(tmp, out);
         return (await fsp.stat(out)).size < i.size ? out : null;
       } catch (err) {
-        console.warn(`cover ${id} at ${s}: ${err.message}`);
+        if (err.code === 'ENOENT' && String(err.syscall).startsWith('spawn')) {
+          if (!noFfmpeg) console.warn('No ffmpeg on this computer: covers are sent in full size, small ones are not made.');
+          noFfmpeg = true;
+        } else console.warn(`cover ${id} at ${s}: ${err.message}`);
         await fsp.rm(tmp, { force: true });
         return null;
       } finally { thumbFree(); thumbJobs.delete(out); }
@@ -643,12 +652,24 @@ async function handle(req, res) {
   if (p === '/api/discover' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req, 4 * 1024 * 1024)).toString());
     if (!Array.isArray(body?.signals)) return send(res, 400, 'Missing song votes', cors);
-    const result = await discoverAtHome({
+    const result = suggestions.prepared() || await discoverAtHome({
       lib, sources, signals: body.signals, kept: keptSongs(),
       active: () => !res.destroyed,
     });
     if (!res.destroyed) return send(res, 200, result, cors);
     return;
+  }
+
+  if (p === '/api/suggestions') {
+    const device = url.searchParams.get('device');
+    if (req.method === 'GET') return send(res, 200, await suggestions.ask({ device, name: url.searchParams.get('name'), finds: url.searchParams.get('finds') === '1' }), cors);
+    if (req.method === 'DELETE') { await suggestions.drop(device); return send(res, 200, { ok: true }, cors); }
+    if (req.method === 'POST') {
+      let body;
+      try { body = JSON.parse(await readBody(req, 1024 * 1024)); } catch { return send(res, 400, 'Invalid suggestions', cors); }
+      const answer = body?.finder !== undefined ? await suggestions.choose(body.device, body.finder) : await suggestions.report(body?.device, body?.found);
+      return answer ? send(res, 200, answer, cors) : send(res, 409, 'Someone else looks for songs', cors);
+    }
   }
 
   if (p === '/api/profile' && req.method === 'POST') {
@@ -659,7 +680,7 @@ async function handle(req, res) {
     if (!result) return send(res, 400, 'Invalid profile', cors);
     const { changed, ...profile } = result;
     // Something new was learned on one device: the others fetch the profile at once (live line).
-    if (changed) connect.profile(body.device);
+    if (changed) { connect.profile(body.device); suggestions.look(); }
     return send(res, 200, { ...profile, ...(body.learn === true ? listen(body.words === true) : {}) }, cors);
   }
   if (p === '/api/recommend' && req.method === 'POST') {
@@ -1000,6 +1021,15 @@ plugins.onChange(() => imports.sourcesChanged());
 const connect = await createConnect({ data: conf.data, writeAtomic: writeSafe, readBody, send });
 tellRev = (rev) => connect.library(rev);
 const exchangeProfile = await openProfile(conf.data, lib, writeSafe);
+const suggestions = await createSuggestions({
+  data: conf.data, lib, kept: keptSongs, writeAtomic: writeSafe, tell: () => connect.suggestions(), ready: () => sources.list().length > 0,
+  async find({ known, active }) {
+    const { signals, artists, less } = exchangeProfile.votes();
+    // Nothing liked or played yet: nothing to go by.
+    if (!signals.some(([, w]) => w > 0)) return null;
+    return discoverAtHome({ lib, sources, signals, artists, less, known, active, kept: keptSongs() });
+  },
+});
 const listen = await homeListening(conf, lib, abs, t => { t.rev = bump(); save(); }, writeSafe);
 // A song's sound vectors come in one header with it (x-still-meta, about 16 KB): Node's own limit of
 // 16 KB for all headers turned away songs with long or non Latin names and those without a cover.
@@ -1008,7 +1038,7 @@ const server = http.createServer({ maxHeaderSize: 64 * 1024 }, (req, res) => han
 // (a song received in the last 400 ms was otherwise found again by the next scan, without its details).
 const flushDevices = () => { if (devTimer) { clearTimeout(devTimer); return writeDevices().catch(() => {}); } };
 const flushLibrary = () => { if (saveTimer) return saveNow(); };
-const leave = () => { Promise.all([plugins.close(), flushDevices(), flushLibrary(), imports.flush(), connect.flush()]).then(allWritten).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); };
+const leave = () => { suggestions.close(); Promise.all([plugins.close(), flushDevices(), flushLibrary(), imports.flush(), connect.flush()]).then(allWritten).finally(() => process.exit(0)); setTimeout(() => process.exit(0), 4000).unref(); };
 // SIGHUP: its window was closed (Windows says it that way too), SIGBREAK: Ctrl+Break there.
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', ...(process.platform === 'win32' ? ['SIGBREAK'] : [])]) process.on(sig, leave);
 if (HOSTED) { process.on('message', (m) => { if (m === 'leave') leave(); }); process.on('disconnect', leave); }

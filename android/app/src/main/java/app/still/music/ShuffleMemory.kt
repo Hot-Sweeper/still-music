@@ -5,6 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.still.music.listen.Goosebumps
+import app.still.music.listen.Mood
+import app.still.music.listen.Signals
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -14,7 +18,7 @@ import java.io.File
  * files/shuffle-memory.json, so it works without a home and against a home from before the memory; joined
  * with home's at every sync ([merge]), with only what home has not had yet going there ([outgoing], [sent]).
  *
- * Settings, Playback: Shuffle remembers (on) and Goosebumps button (off), kept under the desktop's own names.
+ * Settings, Playback: Shuffle remembers (on) and Goosebumps button (on), kept under the desktop's own names.
  */
 object ShuffleMemory {
     private val file get() = File(StillMusicApp.instance.filesDir, "shuffle-memory.json")
@@ -24,15 +28,18 @@ object ShuffleMemory {
     /** Settings, Playback, Shuffle remembers. Off: plain shuffle, one artist's songs still spread apart. */
     var remembers by mutableStateOf(true); private set
     /** Settings, Playback, Goosebumps button: the star beside the gem. */
-    var button by mutableStateOf(false); private set
+    var button by mutableStateOf(true); private set
 
     // Kept by the packs engine (Packed): a pack may change them, your own choice wins.
-    init { Packed.follow("ShuffleMemory") { remembers = Packed.bool("shuffle.memory", true); button = Packed.bool("player.goosebumps", false) } }
+    init { Packed.follow("ShuffleMemory") { remembers = Packed.bool("shuffle.memory", true); button = Packed.bool("player.goosebumps", true) } }
     /** Moves whenever a moment is kept or taken back here or elsewhere: the star follows it. */
     var version by mutableIntStateOf(0); private set
+    /** The same said to the media session, which draws nothing itself (SessionCard). */
+    @Volatile internal var onChange: (() -> Unit)? = null
+    private fun changed() { version++; onChange?.invoke() }
 
     fun useRemembers(on: Boolean) { remembers = on; Packed.set("shuffle.memory", on) }
-    fun useButton(on: Boolean) { button = on; Packed.set("player.goosebumps", on) }
+    fun useButton(on: Boolean) { button = on; Packed.set("player.goosebumps", on); onChange?.invoke() }
 
     /* ------------------------------------------------------------ the memory */
 
@@ -74,6 +81,34 @@ object ShuffleMemory {
     }
 
     fun hitsOn(): List<Hit> = held { mem.hits.filterValues { it.on }.keys.map(Shuffle::hitOf) }
+
+    /** Ways worked out for moments from before they were kept, by moment and time. */
+    private val heardTo = HashMap<String, List<String>>()
+    /**
+     * What your goosebumps moments teach the picks (app.js moments): each with the songs that led to it. A moment without
+     * them takes what was heard here just before it, else only its first song. Off the main thread.
+     */
+    fun moments(): List<Goosebumps.Moment> {
+        val hits = held { mem.hits.filterValues { it.on }.toList() }.sortedByDescending { it.second.at }.take(200)
+        var ends: List<Signals.Ended>? = null
+        return hits.mapNotNull { (key, h) ->
+            val (from, to) = Shuffle.hitOf(key)
+            val path = h.path ?: synchronized(heardTo) { heardTo.getOrPut("$key@${h.at}") {
+                val all = ends ?: Profile.core.ends().also { ends = it }
+                val before = Mood.session(all.filter { it.at < h.at && it.id != to }.map { Mood.Event(it.id, it.how, it.at) }, h.at)
+                if (from != null && before.lastOrNull()?.id == from) Goosebumps.pathOf(before, to) else listOfNotNull(from?.let { "h:$it" })
+            } }
+            if (path.isEmpty()) null else Goosebumps.Moment(Goosebumps.eventsOf(path), to)
+        }
+    }
+
+    /** The way to the moment [key] as the session stands, ending with its first song (app.js setHit). */
+    private fun wayTo(key: String): List<String>? {
+        val (from, to) = Shuffle.hitOf(key)
+        val way = Goosebumps.pathOf(MoodSession.now(), to)
+        val full = if (from != null && way.lastOrNull()?.substring(2) != from) way + "h:$from" else way
+        return Goosebumps.goodPath(full)
+    }
 
     /** The moment [key]'s word: kept or not. */
     fun isOn(key: String) = held { mem.hits[key]?.on == true }
@@ -130,7 +165,7 @@ object ShuffleMemory {
         unheard = id
         if (id == null || id == last) return
         before = last; last = id
-        version++
+        changed()
     }
 
     /** Checked both during playback and when a skip falls between two timer ticks. */
@@ -153,24 +188,26 @@ object ShuffleMemory {
         save()
     }
 
-    /** What the star keeps: the song playing ([t]) and the one that played before it here ([from], when it is in the library). */
+    /** What the star keeps: the song playing ([t]) and the one that played before it ([from], when it is in the library). */
     data class Moment(val t: Track, val from: Track?) { val key get() = Shuffle.hitKey(from?.id, t.id) }
 
-    fun moment(currentId: String?, snap: Snapshot): Moment? {
+    /** [there]: another device plays, and [beforeThere] is the song before in its queue. */
+    fun moment(currentId: String?, snap: Snapshot, there: Boolean = false, beforeThere: String? = null): Moment? {
         // A song found and kept while it plays still plays under its preview id: the moment is the kept song's.
         val t = (snap.byId[currentId ?: return null] ?: snap.keptPreview(currentId))?.takeIf { !it.preview && Shuffle.goodId(it.id) } ?: return null
-        val from = (if (last == t.id || last == currentId) before else last)?.takeIf { it != t.id && Shuffle.goodId(it) }?.let(snap.byId::get)
+        val from = (if (there) beforeThere else if (last == t.id || last == currentId) before else last)?.takeIf { it != t.id && Shuffle.goodId(it) }?.let(snap.byId::get)
         return Moment(t, from)
     }
 
     fun setHit(key: String, on: Boolean): HitWord {
+        val way = if (on) wayTo(key) else null
         val word = held {
-            val next = HitWord(on, maxOf(clock(), (mem.hits[key]?.at ?: 0L) + 1))
+            val next = HitWord(on, maxOf(clock(), (mem.hits[key]?.at ?: 0L) + 1), way)
             mem.hits[key] = next
             out.hits[key] = next
             next
         }
-        version++
+        changed()
         save(now = true)
         Sync.soon()
         return word
@@ -243,7 +280,7 @@ object ShuffleMemory {
         if (!changed) return false
         if (held { mem.hits != hitsBefore }) {
             undoSaves.keys.removeAll { key -> held { mem.hits[key] != hitsBefore[key] } }
-            version++
+            changed()
         }
         save()
         return true
@@ -259,14 +296,15 @@ object ShuffleMemory {
         times(j.optJSONObject("played"), m.played)
         times(j.optJSONObject("rounds"), m.rounds)
         j.optJSONObject("hits")?.let { o ->
-            for (k in o.keys()) o.optJSONObject(k)?.let { h -> m.hits[k] = HitWord(h.optBoolean("on"), h.optLong("at")) }
+            for (k in o.keys()) o.optJSONObject(k)?.let { h -> m.hits[k] = HitWord(h.optBoolean("on"), h.optLong("at"),
+                Goosebumps.goodPath(h.optJSONArray("path")?.let { a -> (0 until a.length()).map(a::optString) })) }
         }
         return m
     }
 
     private fun write(m: ShuffleMem): JSONObject {
         val hits = JSONObject()
-        for ((k, h) in m.hits) hits.put(k, JSONObject().put("on", h.on).put("at", h.at))
+        for ((k, h) in m.hits) hits.put(k, JSONObject().put("on", h.on).put("at", h.at).apply { h.path?.let { put("path", JSONArray(it)) } })
         return JSONObject().put("played", JSONObject(m.played as Map<*, *>)).put("rounds", JSONObject(m.rounds as Map<*, *>)).put("hits", hits)
     }
 
@@ -277,8 +315,8 @@ object ShuffleMemory {
         synchronized(marks) { marks.clear() }
         before = null; last = null; unheard = null; undoSaves.clear()
         clock = System::currentTimeMillis; random = Math::random
-        useRemembers(true); useButton(false)
-        version++
+        useRemembers(true); useButton(true)
+        changed()
         runCatching { file.delete() }
     }
 }

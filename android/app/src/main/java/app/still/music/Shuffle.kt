@@ -22,8 +22,11 @@ import kotlin.math.max
 /** A goosebumps moment: the song before ([from], null when nothing played before it) and the song that hit. */
 data class Hit(val from: String?, val to: String)
 
-/** What one device says about a moment: kept ([on]) or taken back, and when ([at], ms). The latest word wins. */
-data class HitWord(val on: Boolean, val at: Long)
+/**
+ * What one device says about a moment: kept ([on]) or taken back, and when ([at], ms). The latest word wins. [path]: the
+ * songs that led to it (listen/Goosebumps.kt), when the device that kept it knew them.
+ */
+data class HitWord(val on: Boolean, val at: Long, val path: List<String>? = null)
 
 /** The three maps every device keeps and home joins (shuffle.js mergeMemory). */
 class ShuffleMem(

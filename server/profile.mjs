@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { combine, weightOf } from '../app/shared-profile.js';
 
 const DAY = 86400000;
 // The profile's own name, shown on every device as proof they learn as one: 8 letters
@@ -118,9 +119,31 @@ export async function openProfile(dir, lib, writeAtomic) {
     const profile = codeOf(parts['@profile'].id);
     return { seq: parts[key].seq, profile, others: [...others.values()], artists: [...artists.values()], devices, changed };
   }
-  return body => {
+  /** Everything your devices learned, summed like each of them does it (app/for-you.js): { signals: [id, weight, fresh], artists, less }. */
+  function votes(now = Date.now()) {
+    const songs = new Map(), looks = new Map(), less = new Set();
+    for (const [source, p] of Object.entries(parts)) {
+      if (!source.startsWith('device:')) continue;
+      const recent = now - p.at <= 90 * DAY;
+      for (const [id, plays, skips, saves, extra, noticed] of p.rows)
+        songs.set(id, combine({ plays, skips, saves: recent ? saves : 0, extra: recent ? extra : 0, noticed: recent ? noticed : !!skips }, songs.get(id)));
+      for (const [name, interest, said] of p.artists || []) {
+        if (recent) looks.set(name, (looks.get(name) || 0) + interest);
+        if (said && now - said < 30 * DAY) less.add(name);
+      }
+    }
+    const none = { plays: 0, skips: 0, saves: 0, extra: 0, noticed: false }, signals = [];
+    for (const id of Object.keys(lib.tracks)) {
+      if (lib.archived?.[id]?.on) continue;
+      const total = songs.get(id) || none, liked = !!lib.likes?.[id]?.on, weight = weightOf(total, liked);
+      signals.push([id, weight, !liked && !total.noticed && weight === 0]);
+    }
+    return { signals, artists: [...looks], less };
+  }
+  const say = body => {
     const job = pending.then(() => exchange(body));
     pending = job.catch(() => {});
     return job;
   };
+  return Object.assign(say, { votes });
 }

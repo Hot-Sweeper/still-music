@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const { prepare, prepareFeel, radio } = await import(path.join(root, 'app/sound.js'));
 const { moodOf, session, SESSION_GAP } = await import(path.join(root, 'app/mood.js'));
+const { learned, arcOf } = await import(path.join(root, 'app/goosebumps.js'));
 
 let seed = 23;
 const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -57,7 +58,7 @@ const NOW = 1766600000000;
 const stats = {};
 tracks.forEach((t, i) => {
   if (i % 4 === 0) return;
-  stats[t.id] = { plays: Math.floor(rand() * 12), skips: Math.floor(rand() * 5), last: rand() < .3 ? NOW - Math.floor(rand() * 6 * 864e5) : 0, liked: rand() < .2 };
+  stats[t.id] = { plays: Math.floor(rand() * 12), skips: Math.floor(rand() * 5), last: rand() < .3 ? NOW - Math.floor(rand() * 6 * 864e5) : 0, liked: rand() < .2, listed: i % 7 === 1 };
 });
 const taste = (t) => stats[t.id] ?? null;
 const byId = new Map(tracks.map((t) => [t.id, t]));
@@ -119,11 +120,29 @@ for (const [name, n, dice, rs, hour] of cases) {
   walks.push({ events: name, seed: seedTrack.id, n, dice, randomSeed: rs, hour, skip, avoid, explore: name === 'long', ids });
 }
 
+// Goosebumps (goosebumps.js): a loud song after calm ones, a calm one after a skip and loud ones, and what they say in every list.
+const moments = [
+  { path: ev(ofGroup(0, 4, 4), 'heard'), to: ofGroup(4, 1, 6)[0] },
+  { path: [...ev(ofGroup(5, 2, 3), 'picked'), { id: ofGroup(2, 1, 5)[0], how: 'skipped', at: NOW }, ...ev(ofGroup(4, 1, 7), 'heard')], to: ofGroup(1, 1, 5)[0] },
+  { path: [{ id: 'missing', how: 'heard', at: NOW }], to: ofGroup(1, 1, 5)[0] },
+];
+const goosebumps = {};
+for (const [name, events] of Object.entries(lists)) {
+  const g = learned(events, moments, song), a = arcOf(events, song);
+  goosebumps[name] = { arc: a && { level: a.level, rise: a.rise, run: a.run }, learned: g && { fit: g.fit, gain: Object.fromEntries(tracks.filter((t) => t.v).map((t) => [t.id, g.gain(t)])) } };
+}
+// Song by song with what the last songs were, and the moments' worth.
+for (const [name, rs, mix] of [['drive', 21, { n: 10, liked: 3, new: 1, gem: 0 }], ['heardOnly', 22, { n: 4, liked: 0, new: 2, gem: 1 }]]) {
+  const events = lists[name], mood = moodOf(events, song), g = learned(events, moments, song), seedTrack = song(events.at(-1).id), skip = events.map((x) => x.id);
+  walks.push({ events: name, seed: seedTrack.id, n: 6, dice: .12, randomSeed: rs, hour: 15, skip, avoid: [], explore: false, mix, goosebumps: true,
+    ids: radio(seedTrack, tracks, 6, new Set(skip), { taste, affinity, hour: 15, now: NOW, random: mulberry(rs), mood, dice: .12, mix, gain: g && ((t) => .2 * g.gain(t)) }).map((t) => t.id) });
+}
+
 const arr = (v) => (v ? Array.from(v) : null);
 const ref = {
   now: NOW, gap: SESSION_GAP,
   tracks: tracks.map((t) => ({ id: t.id, artist: t.artist, title: t.title, loud: t.loud, feel: t.feel, clap: arr(t.clap), eg: arr(t.eg), name: arr(t.name), energy: t.energy ?? null })),
-  stats, affinity: Object.fromEntries(affinity), lists, sessions, moods, walks,
+  stats, affinity: Object.fromEntries(affinity), lists, sessions, moods, walks, moments, goosebumps,
 };
 const out = path.join(root, 'android/app/src/test/resources/mood-parity.json');
 fs.writeFileSync(out, JSON.stringify(ref));

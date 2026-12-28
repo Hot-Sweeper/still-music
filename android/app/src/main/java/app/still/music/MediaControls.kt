@@ -99,8 +99,19 @@ object MediaArt {
         return bytes
     }
 
-    fun encode(b: Bitmap): ByteArray {
-        val k = SIDE.toFloat() / maxOf(b.width, b.height)
+    /** The song's picture at the size of a small card (SessionCard's neighbours): about 15 KB. */
+    suspend fun small(t: Track): ByteArray? = image(t, SMALL)?.let { encode(it.asAndroidBitmap(), SMALL) }
+    private const val SMALL = 256
+
+    /** ...and as big as it comes (CoverProvider): the original where there is one, else the drawing at its largest. */
+    suspend fun large(t: Track): androidx.compose.ui.graphics.ImageBitmap? =
+        Covers.sourceOf(t)?.let { Covers.full(Covers.keyOf(t), it) } ?: image(t, 1080)
+
+    private suspend fun image(t: Track, px: Int) =
+        Covers.sourceOf(t)?.let { Covers.load(Covers.keyOf(t), it, px) } ?: ArtCovers.load(t, px)
+
+    fun encode(b: Bitmap, side: Int = SIDE): ByteArray {
+        val k = side.toFloat() / maxOf(b.width, b.height)
         val scaled = if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) else b
         return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
     }

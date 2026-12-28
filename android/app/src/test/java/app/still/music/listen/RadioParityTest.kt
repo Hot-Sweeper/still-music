@@ -2,6 +2,7 @@ package app.still.music.listen
 
 import app.still.kit.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -72,6 +73,21 @@ class RadioParityTest {
                 else SoundSpace.radio(seed, list, 30, skip, taste, (w["avoid"] as List<String>).map { byId.getValue(it) }, hour, now, random)
             assertEquals("radio from ${seed.id} at $hour:00", want, got.map { it.id })
         }
+    }
+
+    @Test fun similarMatches() {
+        val list = songs()
+        SoundSpace.prepare(list, null)
+        val byId = list.associateBy { it.id }
+        @Suppress("UNCHECKED_CAST")
+        val similars = ref["similars"] as List<Map<String, Any?>>
+        for (s in similars) {
+            val seed = byId.getValue(s["seed"] as String)
+            assertEquals("similar to ${seed.id}", s["ids"] as List<*>, SoundSpace.similar(seed, list, 8).map { it.id })
+        }
+        // The seed's sped up version sounds apart, yet never comes as a similar song.
+        for (id in listOf("s012", "s033")) assertTrue(SoundSpace.similar(byId.getValue(id), list, 40).none { it.id == id + "s" })
+        assertTrue(similars.size == 5)
     }
 
     /**

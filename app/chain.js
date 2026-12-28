@@ -1160,6 +1160,18 @@ export function createChain(decks, opts, env = {}) {
     },
     get warming() { return !!keep; },
     /**
+     * Paused a while: the context stops working. A running context renders its whole graph all the time,
+     * silence included (about 1 % of a core, and the system's audio service with it), and Chromium has
+     * closed the output after 30 s of silence anyway. Only when nothing could still sound or be timed: no
+     * deck playing, no fade, dip, crossfade or reverb tail, no output kept warm for a handover. play()
+     * and start() wake it before anything is scheduled, so a start and its fade sound as always.
+     */
+    rest() {
+      if (!ctx || env.context || ctx.state !== 'running' || keep || held || pausing || xf || dips || verbs.size || decks.some((d) => !d.paused)) return false;
+      ctx.suspend().catch(() => {});
+      return true;
+    },
+    /**
      * The context time whose sound is heard at `perf` (performance.now() ms), from the output's
      * own timestamp; without one, the reported output delay is taken off once.
      */

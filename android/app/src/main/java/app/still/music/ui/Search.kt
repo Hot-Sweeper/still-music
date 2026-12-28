@@ -715,6 +715,8 @@ internal fun WebRow(x: WebSong, found: List<WebSong>, source: String?, searched:
     val id = remember(x, snap) { Previews.idOf(x) }
     val t: Track = snap.track(id) ?: return
     val kept = !t.preview
+    // Kept while this row shows: its check is drawn in; kept from the start it is simply there.
+    val keptBefore = remember(id) { kept }
     val busy = Web.getting[id] == true
     val got = stringResource(R.string.web_got, x.title)
     val failed = stringResource(R.string.web_failed, x.title)
@@ -728,10 +730,10 @@ internal fun WebRow(x: WebSong, found: List<WebSong>, source: String?, searched:
             when {
                 kept -> {
                     val inLib = stringResource(R.string.in_library)
-                    Box(Modifier.size(48.dp).semantics { contentDescription = inLib }, contentAlignment = Alignment.Center) { GlyphIcon(StillGlyph.Check, th.c.muted, 20.dp) }
+                    Box(Modifier.size(48.dp).semantics { contentDescription = inLib }, contentAlignment = Alignment.Center) { DrawnCheck(!keptBefore, th.c.muted, 20.dp) }
                 }
                 busy -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Spinner(th.c.muted, 20.dp) }
-                else -> IconButton(stringResource(R.string.get_song), { searched(); Web.get(x) { r -> feel?.play(if (r != null) Tap.Confirm else Tap.Reject); Toasts.show(if (r != null) got else failed) } }, size = 48.dp) {
+                else -> IconButton(stringResource(R.string.get_song), { searched(); Web.get(x) { r -> feel?.play(if (r != null) Tap.Confirm else Tap.Reject); Toasts.show(if (r != null) got else failed) } }, size = 48.dp, nudgeY = 2.dp) {
                     GlyphIcon(StillGlyph.Get, th.c.text, 21.dp)
                 }
             }

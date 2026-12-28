@@ -198,6 +198,22 @@ class GemTest {
         frames.forEach { assertEquals(0, changed(it, rest, c, 13.5f, 34f)) }
     }
 
+    @Test fun anUnlikedRowsGemGetsSmallToItsCentreAndGoes() {
+        show(player = false)
+        val c = rowGem("Night Drive").center
+        rule.mainClock.autoAdvance = false
+        val before = rule.onRoot().captureToImage()
+        rule.runOnUiThread { lib.toggleLike("night-drive") }
+        rule.mainClock.advanceTimeBy(64)
+        val mid = rule.onRoot().captureToImage()
+        rule.mainClock.advanceTimeBy(400)
+        val rest = rule.onRoot().captureToImage()
+        // Half way it is still there but smaller: its middle stays, its edge has gone (17 dp stone).
+        assertTrue("still showing", changed(mid, rest, c, 0f, 4f) > 0)
+        assertTrue("got smaller", changed(before, mid, c, 5f, 9f) > 0)
+        assertEquals("never wider than it was", 0, changed(before, mid, c, 10f, 16f))
+    }
+
     @Test fun withReducedMotionNothingMoves() {
         val cr = ApplicationProvider.getApplicationContext<Context>().contentResolver
         android.provider.Settings.Global.putFloat(cr, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)

@@ -13,6 +13,8 @@
    pair together when both are in the list (the second right after the first), unless the second
    played in the last twelve hours. Autoplay plays the second after the first the same way. */
 
+import { goodPath } from './goosebumps.js';
+
 export const RECENT = 12 * 3600e3;
 /** The key of a goosebumps moment: the song before (or nothing) and the song that hit. */
 export const hitKey = (from, to) => `${from || ''}>${to}`;
@@ -90,7 +92,9 @@ export function mergeMemory(into, from) {
     if (!goodHitKey(key) || !(+h?.at)) continue;
     const have = into.hits[key];
     if (have && have.at >= +h.at) continue;
-    into.hits[key] = { on: !!h.on, at: +h.at };
+    // With the songs that led to it (goosebumps.js), when the device that kept it knew them.
+    const path = goodPath(h.path);
+    into.hits[key] = { on: !!h.on, at: +h.at, ...(path ? { path } : {}) };
     changed = true;
   }
   return changed;

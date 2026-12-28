@@ -398,6 +398,8 @@ export async function createConnect({ data, writeAtomic, readBody, send }) {
     library(rev) { broadcast('library', { rev }, null); },
     /** The shared listening profile changed on `from` (a device's installation id): the others exchange now. */
     profile(from) { broadcast('profile', {}, from ? { id: from } : null); },
+    /** New songs you might like are ready (suggestions.mjs): the devices that show them fetch them. */
+    suggestions() { broadcast('suggestions', {}); },
     /** What is still waiting to be written, written now (the home goes). */
     flush() { if (saveTimer) { clearTimeout(saveTimer); return write(); } },
     /** Answers the Connect routes; false for anything else. */

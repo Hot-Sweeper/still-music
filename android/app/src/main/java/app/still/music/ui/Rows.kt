@@ -157,7 +157,7 @@ fun BackBar(title: String, shown: Float, onMore: (() -> Unit)? = null, back: Boo
         // Back and the menu stand at the page column's edges (a wide window), clear of the camera's cutout.
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp + LocalFrame.current.side), verticalAlignment = Alignment.CenterVertically) {
             // A tab's own first page (Settings among the tabs) has nothing to go back to.
-            if (back) IconButton(stringResource(R.string.back), { if (editor?.draft != null) editor.finish(false) else ui.pop() }, size = 48.dp) { GlyphIcon(StillGlyph.Back, t.c.text, 22.dp) }
+            if (back) IconButton(stringResource(R.string.back), { if (editor?.draft != null) editor.finish(false) else ui.pop() }, size = 48.dp, nudgeX = -PressFeel.NUDGE_DP.dp) { GlyphIcon(StillGlyph.Back, t.c.text, 22.dp) }
             else Spacer(Modifier.width(16.dp))
             BasicText(title, Modifier.weight(1f).graphicsLayer { alpha = shown.coerceIn(0f, 1f) }, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = ThemeType.label.copy(color = t.c.text, fontSize = 16.sp))
@@ -365,9 +365,11 @@ fun NavRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             BasicText(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = ThemeType.body.copy(color = th.c.text, fontSize = 16.sp, fontWeight = FontWeight(560)))
-            if (subtitle != null) BasicText(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = ThemeType.small.copy(color = th.c.muted, fontSize = 13.sp))
+            // A count that changes (a like, a song kept or deleted) rolls in anew instead of blinking.
+            if (subtitle != null) RollText(subtitle, ThemeType.small.copy(color = th.c.muted, fontSize = 13.sp))
         }
-        if (trailing != null) trailing() else GlyphIcon(StillGlyph.ChevronRight, th.c.muted.copy(alpha = 0.7f), 18.dp)
+        // The chevron leans the way the row leads while the finger is on it.
+        if (trailing != null) trailing() else GlyphIcon(StillGlyph.ChevronRight, th.c.muted.copy(alpha = 0.7f), 18.dp, Modifier.pressNudge(source, x = 2.dp))
     }
 }
 
@@ -394,11 +396,13 @@ internal fun ShelfTile(
         Modifier.width(width).pressable(source, 0.97f).clip(rounded(Corners.TILE))
             .combinedClickableCompat(source, onClick, onLongClick),
     ) {
-        cover(width)
+        Box(Modifier.shelfArrival()) { cover(width) }
         Spacer(Modifier.height(ShelfSpacing.caption))
+        Column(Modifier.shelfArrival(words = true)) {
         BasicText(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = ThemeType.body.copy(color = th.c.text, fontSize = 14.sp, fontWeight = FontWeight(560)))
         Spacer(Modifier.height(ShelfSpacing.credit))
         credit()
+        }
     }
 }
 

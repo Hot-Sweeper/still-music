@@ -75,7 +75,7 @@ test('the place the home holds follows the sound heard here', async () => {
   const src = fs.readFileSync(here('../../app/app.js'), 'utf8');
   const body = src.match(/\nconst PLACE_OFF[\s\S]*?\nfunction keepPlace\(\) \{[\s\S]*?\n\}\n/)?.[0];
   assert.ok(body, 'keepPlace in app.js');
-  assert.match(src, /setInterval\(keepPlace, 50\);/);
+  assert.match(src, /whilePlaying\(keepPlace, 50\);/);
   // It only ever sends the place: no seek, no gain, no claim.
   assert.doesNotMatch(body, /currentTime\s*=|chain\.(play|pause|hand)|claim/);
   const sent = [];

@@ -17,7 +17,7 @@ function player({ songs = 3, qi = 0, away = false } = {}) {
     XF: { key: 'k', plan: null, i: -1, id: null, timer: 0, seek: null }, LS: { id: queue[qi], touches: null },
     T: { repeat: 'Repeat' }, w: (k) => STRINGS.en[k], $$: () => [b], loaded: [], calm: 0, said: [], b,
     chain: { calm: () => env.calm++ }, remote: () => away, current: () => env.S.byId.get(env.S.queue[env.S.qi]),
-    audio: { paused: false }, takeSkipPath() {}, playReady: () => false, autoplayPicks: () => [], planMode: () => '', renderSide() {},
+    audio: { paused: false }, glyphRepeat() {}, takeSkipPath() {}, playReady: () => false, autoplayPicks: () => [], planMode: () => '', renderSide() {},
     loadAt: (i) => env.loaded.push(i), tell: (a) => env.said.push(a), replanNext: () => { env.XF.key = null; env.XF.timer = 0; },
   };
   return { env, ...run(['stillThere', 'setRepeat', 'paintRepeat', 'upcoming', 'next', 'neighbour'], env) };

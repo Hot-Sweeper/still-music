@@ -1,3 +1,4 @@
+import { centreControls } from './centre.js';
 // The shared library, window.StillUI (still-ecosystem ui/): before anything here uses it.
 import './vendor/still/still-ui.global.js';
 import { elapsed } from './listening-profile.js';
@@ -9,7 +10,7 @@ import { artistNames } from './recommend.js';
 // listened to by a local model so recommendations come from how they sound.
 import { readTags } from './tags.js';
 import { readExport, buildIndex, findMatch, matchKey, versionOf, normalize } from './importers.js';
-import { matchSong, searchable, lookThrough } from './match.js';
+import { matchSong, searchable, lookThrough, songsSeen } from './match.js';
 import * as RF from './recent.js';
 import { addedOn, within, topOf } from './base.js';
 import { initGestures, initControlHaptics, bindPlaces, haptic } from './gestures.js';
@@ -20,6 +21,7 @@ import { createSpaces } from './space.js';
 import { createSpeedRow } from './speed-row.js';
 import { createFits } from './fits.js';
 import { createDiary } from './diary.js';
+import { createThumbs } from './thumbs.js';
 import { blendSettings } from './blend-settings.js';
 import { createSettings } from './settings-page.js';
 import { pluginExtras } from './plugin-extras.js';
@@ -31,10 +33,11 @@ import { createChain, measure, autoMeasure, FEEL_V, EDGES_V, BANDS as EQ_BANDS, 
 import { createSongSound, dbLabel, hzLabel } from './songsound.js';
 import { eqCurve, boostsAdjust, plainAdjust } from './adjust.js';
 import * as PG from './pageglow.js';
-import { coverOut, coverIn, coverReset, textOut, fadeIn, blocksOut, listOut, layoutOut, SETTLE, D as MOTION } from './change.js';
+import { coverOut, coverIn, coverReset, textOut, fadeIn, blocksOut, listOut, glideOut, shelfOut, tileHover, layoutOut, SETTLE, D as MOTION, EASE, EASE_OUT } from './change.js';
 import { initMorph, morphOpen, morphClose, morphSong, settleText, flying } from './morph.js';
 import { setLine, scanLines, keepLine, refitLine } from './marquee.js';
 import { initReorder } from './reorder.js';
+import { initGlyphs, glyphShuffle, glyphRepeat, glyphVolume } from './glyphs.js';
 import { initViewer } from './viewer.js';
 import { initSongDrag, draggingHere, isSongDrag } from './songdrag.js';
 import { metaOf, pictureOf, wantsFull, applyPatch, deviceIcon } from './connect-sync.js';
@@ -45,6 +48,7 @@ import { runPlan, pickBy, packLibrary, addEvent, shareOf, takeShared, fitted } f
 import { endWith, touched, seekKind, takeBack, logged, trustOf, hitRate, openingOf, PASSED, REMOVED, LEARNED, LOG_DAYS, LOG_KEPT } from './signals.js';
 import { session, searchRun, SESSION_GAP } from './mood.js';
 import { smartShuffle, hitAfter, hitKey, hitOf, mergeMemory, settleMemory } from './shuffle.js';
+import { pathOf, PATH } from './goosebumps.js';
 import { startPacks, appContract, PACKED, mutedFromPack, rowFromPack } from './packs.js';
 import { createJoin } from './join.js';
 import { createBring, canBring } from './bring.js';
@@ -136,16 +140,32 @@ function patch(el, html) {
   morph(el, t.content);
 }
 const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-id') ?? n.getAttribute('data-key') : null);
+/* A row on its way out (change.js leaves it a moment to fade, .swap-ghost) is no part of the page: it
+   is never taken for a row that stays, and it goes when its fade ends, not here. */
+const isGhost = (n) => n?.nodeType === 1 && n.classList.contains('swap-ghost');
+const pastGhosts = (n) => { while (isGhost(n)) n = n.nextSibling; return n; };
 function morph(to, from) {
   const keyed = new Map();
-  for (const c of to.children) { const k = keyOf(c); if (k != null) keyed.has(k) ? keyed.get(k).push(c) : keyed.set(k, [c]); }
-  let cur = to.firstChild;
-  for (const n of [...from.childNodes]) {
+  for (const c of to.children) { const k = isGhost(c) ? null : keyOf(c); if (k != null) keyed.has(k) ? keyed.get(k).push(c) : keyed.set(k, [c]); }
+  let cur = pastGhosts(to.firstChild);
+  for (let n of [...from.childNodes]) {
     const k = keyOf(n);
     let o = k != null ? keyed.get(k)?.shift() : cur && keyOf(cur) == null ? cur : null;
     if (o && (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName)) o = null;
+    // A row of a long list stands in for itself (ROWKEEP): the same as on screen, it only moves and
+    // takes its new place number; otherwise it is read now and compared like any other.
+    const job = n.nodeType === 1 && n.hasAttribute('data-keep') ? ROWKEEP.jobs[n.getAttribute('data-keep')] : null;
+    if (job) {
+      if (o && o._sig === job.sig) {
+        if (o === cur) cur = pastGhosts(cur.nextSibling); else to.insertBefore(o, cur);
+        keepAt(o, job);
+        continue;
+      }
+      n = rowNode(job);
+    }
     if (!o) { to.insertBefore(n, cur); continue; }
-    if (o === cur) cur = cur.nextSibling; else to.insertBefore(o, cur);
+    if (o === cur) cur = pastGhosts(cur.nextSibling); else to.insertBefore(o, cur);
+    if (job) o._sig = job.sig;
     if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; continue; }
     if (o.tagName === 'INPUT') {
       if (o.type === 'checkbox' || o.type === 'radio') o.checked = n.hasAttribute('checked');
@@ -153,7 +173,7 @@ function morph(to, from) {
     }
     if (o.isEqualNode(n) || keepLine(o, n)) continue;
     const art = o.getAttribute('data-art');
-    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name)) o.removeAttribute(name);
+    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && !['data-shelf-moving', 'data-hover'].includes(name) && !(name === 'style' && o.matches('.tile,.quick,.top-card'))) o.removeAttribute(name);
     for (const { name, value } of n.attributes) {
       // Asked back for the picture it shows: a swap still on its way is called off.
       if (o.getAttribute(name) === value) { if (name === 'src') o._next = null; continue; }
@@ -166,7 +186,34 @@ function morph(to, from) {
     if (o.hasAttribute('data-art') && o.getAttribute('data-art') !== art) artMoved(o);
     if (o.tagName === 'SELECT') { const pick = n.querySelector('option[selected]'); if (pick) o.value = pick.value; }
   }
-  while (cur) { const next = cur.nextSibling; cur.remove(); cur = next; }
+  while (cur) { const next = pastGhosts(cur.nextSibling); cur.remove(); cur = next; }
+}
+/* Long lists change cheaply (December 2026: one song unliked on a page of 3,000 redrew every row,
+   110 to 250 ms). A page drawn again (render, not a new page) hands patch() a stand-in for every row
+   of a long list: a row whose markup is what was drawn last time (its signature, without its place
+   number) keeps its element as it is, so only rows that changed are read and compared. Rows keep
+   their keys, so order, gliding (change.js glideOut), drag and keys work on the same elements. */
+const ROWKEEP = { on: false, rec: false, jobs: [], lists: [], t: document.createElement('template') };
+/** A row's markup without its place in the list. */
+const rowSig = (html) => html.replace(/ data-idx="\d+"/, '').replace(/<span class="num">[^<]*<\/span>/, '<span class="num"></span>');
+function rowNode(job) {
+  ROWKEEP.t.innerHTML = job.html;
+  const el = ROWKEEP.t.content.firstElementChild;
+  el._sig = job.sig;
+  return el;
+}
+/** A kept row at its new place: its index and number. */
+function keepAt(o, job) {
+  if (job.idx != null && o.getAttribute('data-idx') !== job.idx) o.setAttribute('data-idx', job.idx);
+  const num = o.firstElementChild?.firstElementChild;
+  if (num?.classList.contains('num') && num.textContent !== job.num) num.textContent = job.num;
+}
+/** Rows drawn whole (a new page, or added later by fillRows) learn what they were drawn from. */
+function rowSigs(ol, htmls, from = 0) {
+  let i = 0, el = ol.firstElementChild;
+  for (; el && isGhost(el); el = el.nextElementSibling);
+  for (let k = 0; k < from && el; k++) do el = el.nextElementSibling; while (el && isGhost(el));
+  for (; el && i < htmls.length; i++) { el._sig = rowSig(htmls[i]); do el = el.nextElementSibling; while (el && isGhost(el)); }
 }
 /** A picture on screen changes to another only once that one is decoded: no empty frame between
     (a playlist's cover after its first songs were reordered blinked for a frame). */
@@ -279,6 +326,7 @@ const deskMissing = (err) => /No handler registered/i.test(String(err?.message |
   matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', watchDpr, { once: true });
 })();
 if (DESK) document.documentElement.classList.add('desk');
+centreControls(DESK);
 /** Nothing of this app was ever kept in this browser or profile: its first start, so nothing is new yet (updates-ui.js). */
 // The packs this app uses, from the folder every Still app shares (or this browser): their look is
 // on the page before anything paints, the layout and settings are read from here on.
@@ -317,7 +365,7 @@ const isHere = SP.isHere;
 /** The top bar's state (see BAR below search): its leave timer, and whether the pointer is on it. */
 const BAR = { timer: 0, over: false, items: [] };
 const MARK = '<svg class="mark" viewBox="0 0 30 22" aria-hidden="true"><rect x="0" y="7" width="4" height="8" rx="2"/><rect x="6.5" y="3" width="4" height="16" rx="2"/><rect x="13" y="0" width="4" height="22" rx="2"/><rect x="19.5" y="3" width="4" height="16" rx="2"/><rect x="26" y="7" width="4" height="8" rx="2"/></svg>';
-const icon = (id) => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const icon = (id) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 /** Play and pause as one glyph: two halves of the triangle that morph into the two bars. */
 const PP = '<svg class="ic pp" viewBox="0 0 24 24" aria-hidden="true"><path class="pp-a"/><path class="pp-b"/></svg>';
 const attr = (o) => esc(JSON.stringify(o));
@@ -438,7 +486,9 @@ const putAll = (name, items) => new Promise((res, rej) => {
   items.forEach((i) => tx.objectStore(name).put(i));
   settle(tx, res, rej);
 });
-const [CAT_SAVED, ART_SAVED] = await Promise.all([all('catalog').catch(() => []), all('art').catch(() => [])]);
+// Rows show songs' own pictures from small copies (thumbs.js), made when the page has time.
+const THUMBS = createThumbs({ px: 128, idle: (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 200)) });
+const [CAT_SAVED, ART_SAVED] = await Promise.all([all('catalog').catch(() => []), all('art').catch(() => []), THUMBS.ready()]);
 const AHEAD = { timer: 0, asked: 0 }; // artists asked ahead, see askAhead
 const remove = (name, id) => new Promise((res, rej) => {
   const tx = db.transaction(name, 'readwrite');
@@ -487,6 +537,8 @@ async function load() {
   S.tracks = S.every.filter((t) => !S.archived.has(t.id));
   S.byId = new Map(S.every.map((t) => [t.id, t]));
   for (const t of PREVIEWS.values()) S.byId.set(t.id, t);
+  clearTimeout(THUMBS.timer);
+  THUMBS.timer = setTimeout(() => THUMBS.keepOnly(new Set(S.every.map((t) => t.id))), 10000);
   S.playlists = (await all('playlists')).sort((a, b) => a.created - b.created);
   S.index = buildIndex(S.every);
   // A big first sync is not an arrival; a few new songs are.
@@ -516,7 +568,17 @@ const whenSame = (item, t) => (t && sameLength(item, t) ? t : null);
 // The name is looked up only for a row whose own song is not there: this runs over every list on every draw.
 const resolve = (pl) => pl.items.map((item) => ({ item, track: whenSame(item, item.trackId && S.byId.get(item.trackId)) || whenSame(item, findMatch(item, S.index)) }));
 const likedTracks = () => S.likes.map((id) => S.byId.get(id)).filter(Boolean);
-const isLiked = (id) => S.likes.includes(id);
+/* Whether a song is liked, from a set made once per task (and again when the likes change): a list of
+   3,000 rows asked the whole list of likes for each of its hearts (December 2026). */
+const LIKED = { of: null, n: -1, set: null };
+const likesChanged = () => { LIKED.set = null; };
+function isLiked(id) {
+  if (!LIKED.set || LIKED.of !== S.likes || LIKED.n !== S.likes.length) {
+    Object.assign(LIKED, { of: S.likes, n: S.likes.length, set: new Set(S.likes) });
+    queueMicrotask(likesChanged);
+  }
+  return LIKED.set.has(id);
+}
 
 function missingAll() {
   const seen = new Map();
@@ -540,10 +602,12 @@ function coverUrl(t, px) {
     if (!t?.remote || !t.hasCover) return null;
     return home.connected ? home.coverUrl(t.id, px) : null;
   }
+  if (px === 128) { const thumb = THUMBS.url(t); if (thumb) return thumb; }
   if (!coverUrls.has(t.id)) coverUrls.set(t.id, URL.createObjectURL(t.cover));
   return coverUrls.get(t.id);
 }
-const letter = (s) => esc((s || '?').trim().charAt(0).toUpperCase() || '?');
+// Row initials already carry their cap-height box, so alignment never walks their DOM.
+const letter = (s) => `<span class="st-ink-label">${esc((s || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
 // No artwork: the song's own loudness over time, drawn as Still's bars.
 function wave(peaks, bars) {
   const step = peaks.length / bars;
@@ -1511,7 +1575,7 @@ function listenHTML() {
   if (!A.show) return '';
   const dl = getting(), p = dl ? LF.have / LF.total : A.total ? A.done / A.total : 1;
   return `<div class="listen" style="--p:${p.toFixed(3)}">
-    <span class="listen-t">${esc(dl ? LISTEN.getting(mb(LF.have), mb(LF.total)) : T.listening(A.done, A.total))}</span>${dl ? `<button class="listen-stop" type="button" data-listen-set="listen-stop">${esc(T.cancel)}</button>` : ''}
+    <span class="listen-t${dl || A.running ? ' shimmer' : ''}">${esc(dl ? LISTEN.getting(mb(LF.have), mb(LF.total)) : T.listening(A.done, A.total))}</span>${dl ? `<button class="listen-stop" type="button" data-listen-set="listen-stop">${esc(T.cancel)}</button>` : ''}
     <span class="listen-bar"><i></i></span></div>`;
 }
 /** Kept in place, so the bar fills smoothly and a render in between replays nothing. */
@@ -1604,6 +1668,10 @@ const chain = createChain(decks, {
   spaceSoon: () => { askReverb(); return SPEED.now.shown; },
 });
 onAudio('play', () => chain.start());
+// A minute paused, the sound chain rests (chain.rest): nothing renders silence all evening.
+const CHAIN_REST = { timer: 0 };
+onAudio('pause', () => { clearTimeout(CHAIN_REST.timer); CHAIN_REST.timer = setTimeout(() => decks.every((d) => d.paused) && chain.rest(), 60000); });
+onAudio('play', () => clearTimeout(CHAIN_REST.timer));
 
 /* Speed and reverb in the player (speed.js): the media element does the speed, each deck's place in the
    chain the reverb. What a song sounds at is set when a deck is pointed at it (cue); a hand on a slider
@@ -2072,14 +2140,27 @@ const exploring = () => Date.now() < EXPLORE.until;
 const knownSong = (id, st) => isLiked(id) || st[0] >= 3 || (st[0] >= 1 && Date.now() - (st[2] || 0) < KNOWN_DAYS * 864e5);
 const taste = (t) => {
   const st = STATS[t.id];
-  return { plays: st?.[0] || 0, skips: st?.[1] || 0, last: st?.[2] || 0, liked: isLiked(t.id), tired: TIRED[t.id]?.[0] || 0 };
+  return { plays: st?.[0] || 0, skips: st?.[1] || 0, last: st?.[2] || 0, liked: isLiked(t.id), tired: TIRED[t.id]?.[0] || 0, listed: listed().has(t.id) };
 };
+/** The songs in your playlists: not liked and long not heard, they are old gems to Still's picks (sound.js kindOf). */
+const LISTED = { set: new Set(), at: -1e9, key: '' };
+function listed() {
+  // Looked through again at most every ten seconds, and only when a list or the library changed.
+  if (performance.now() - LISTED.at < 10000) return LISTED.set;
+  LISTED.at = performance.now();
+  const key = `${S.tracks.length}|${S.playlists.map((p) => `${p.id}:${p.items.length}`).join()}`;
+  if (key !== LISTED.key) {
+    LISTED.key = key;
+    LISTED.set = new Set(S.playlists.flatMap((p) => resolve(p).map((r) => r.track?.id)).filter(Boolean));
+  }
+  return LISTED.set;
+}
 const extras = pluginExtras({ home, store, root: document.documentElement, learning: () => rec.enabled,
   changed: () => rec.refresh(), failed: () => failed(T.savedSoundsFailed) });
 const rec = forYou({ store, home, mixJob, context: extras.matches, tracks: () => S.tracks, taste, kept: x => !!mineOf(x), vibes: () => S.sound.mixes,
   // The shared profile (docs/profile-sync.md): this installation's Connect id and name, and the
   // mood words from home when this computer has not worked them out itself.
-  device: () => ({ id: ME, name: C.name || 'Computer' }), sounds: (t) => vibesOf(t),
+  device: () => ({ id: ME, name: C.name || 'Computer' }), finds: !!DESK, sounds: (t) => vibesOf(t),
   words: { needed: () => store.get('vibe-words')?.sig !== vibeSig(), accept: acceptVibeWords },
   changed() {
     if (['', '#/', '#/home'].includes(location.hash) || location.hash.startsWith('#/settings')) render();
@@ -2105,6 +2186,23 @@ function playedTimes() {
   return m;
 }
 const hitsOn = () => Object.entries(MEM.hits).filter(([, h]) => h.on).map(([k]) => hitOf(k));
+/** What your goosebumps moments teach the picks (goosebumps.js): each with the songs that led to it. A moment
+    from before those were kept takes them from what was heard here just before it, else only its first song. */
+const HEARD_TO = new Map();
+function moments() {
+  let ends = null;
+  return Object.entries(MEM.hits).filter(([k, h]) => h.on && S.byId.get(hitOf(k).to)?.v).sort(([, a], [, b]) => b.at - a.at).slice(0, 200).map(([k, h]) => {
+    const { from, to } = hitOf(k);
+    if (h.path) return { to, path: h.path };
+    const key = `${k}@${h.at}`;
+    if (!HEARD_TO.has(key)) {
+      ends ||= rec.profile.ends();
+      const before = session(ends.filter((e) => e.at < h.at && e.id !== to), h.at);
+      HEARD_TO.set(key, before.at(-1)?.id === from ? pathOf(before, to) : from ? [`h:${from}`] : []);
+    }
+    return { to, path: HEARD_TO.get(key) };
+  }).filter((m) => m.path.length);
+}
 /** A song heard for a few seconds counts as played (a skip too: it had its turn this round). */
 function markPlayed(id) {
   const t = S.byId.get(id);
@@ -2131,28 +2229,35 @@ function shuffleOrder(ids, first = null) {
    moment. Pressed again, the moment is taken back. It also counts as a save for what you like. */
 // undo: per moment, what takes its save back (two moments close together each undo their own).
 const HIT = { before: null, last: null, undo: new Map() };
-const hitHere = () => store.get('hits-button', false);
+const hitHere = () => store.get('hits-button', true);
 function momentNow() {
   const t = current();
   if (!t || !memId(t.id) || t.preview || t.web) return null;
-  const from = HIT.last === t.id ? HIT.before : HIT.last;
+  // Another device plays: the song before is the one before it in that device's queue.
+  const from = remote() ? S.queue[S.qi - 1] : HIT.last === t.id ? HIT.before : HIT.last;
   return { t, from: memId(from) && from !== t.id && S.byId.get(from) ? from : null };
 }
 function paintHit() {
-  const show = hitHere() && !remote();
+  const show = hitHere();
   const m = show ? momentNow() : null;
   const on = !!(m && MEM.hits[hitKey(m.from, m.t.id)]?.on);
   for (const b of $$('#pHit, #npHit')) {
     b.hidden = !show;
+    b.disabled = !m; // a song only listened to has no moment to keep
     b.setAttribute('aria-pressed', on);
     b.querySelector('use').setAttribute('href', on ? '#i-star-filled' : '#i-star');
   }
   $('#np')?.classList.toggle('hits', show);
 }
 function setHit(key, on) {
-  MEM.hits[key] = MEM_OUT.hits[key] = { on, at: Date.now() };
+  // The songs that led to it go along: the picks learn from the whole way there, not only the pair.
+  const { from, to } = hitOf(key), way = on ? pathOf(moodEvents(), to) : [];
+  if (from && way.length && way.at(-1).slice(2) !== from) way.push(`h:${from}`);
+  const path = way.length ? way.slice(-PATH) : from ? [`h:${from}`] : null;
+  MEM.hits[key] = MEM_OUT.hits[key] = { on, at: Date.now(), ...(on && path ? { path } : {}) };
   memSave(true);
   paintHit();
+  planSoon(600);
   soonSync();
 }
 function toggleHit() {
@@ -2446,7 +2551,7 @@ const freeplayDeny = () => {
   const blocked = rec.profile.blockedIds();
   return S.tracks.filter((t) => t.preview || t.web || !(isHere(t) || home.connected) || blocked.has(t.id)).map((t) => t.id);
 };
-const tasteRows = () => S.tracks.map((t) => { const m = taste(t); return m.plays || m.skips || m.last || m.liked || m.tired ? [t.id, m.plays, m.skips, m.last, m.liked ? 1 : 0, m.tired] : null; }).filter(Boolean);
+const tasteRows = () => S.tracks.map((t) => { const m = taste(t); return m.plays || m.skips || m.last || m.liked || m.tired || m.listed ? [t.id, m.plays, m.skips, m.last, m.liked ? 1 : 0, m.tired, m.listed ? 1 : 0] : null; }).filter(Boolean);
 /** The plan's question in plain data. `n`: at most this many of Still's places (a quick answer here). */
 function planQuestion(n = null, paths = ['heard', 'skipped'], here = false) {
   const t = current(), mode = planMode();
@@ -2460,7 +2565,7 @@ function planQuestion(n = null, paths = ['heard', 'skipped'], here = false) {
     skip: [...PLAN.removed], recent: [...S.queue.slice(Math.max(0, S.qi - 40), S.qi + 1).reverse(), ...S.history.slice(0, 30)],
     deny: S.ctx?.key === 'freeplay' ? freeplayDeny() : [],
     avoid: S.skipped.filter((x) => Date.now() - x.at < 1800000).map((x) => x.id),
-    explore: exploring(), hour: new Date().getHours(), now: Date.now(), history: S.history.slice(0, 40),
+    explore: exploring(), hour: new Date().getHours(), now: Date.now(), history: S.history.slice(0, 40), moments: moments(),
     ...(here ? {} : { taste: tasteRows(), affinity: [...(rec.scores || [])] }), n, paths,
   };
 }
@@ -2589,7 +2694,7 @@ function picksNow(n) {
   const events = [...moodEvents(), { id: t.id, how: LS.picked ? 'picked' : 'heard' }, ...S.queue.slice(S.qi + 1).map((id, k) => ({ id, how: kindAt(S.qi + 1 + k) === 'mine' ? 'picked' : 'heard' }))];
   const skip = new Set([...S.queue.slice(S.qi), ...PLAN.removed]);
   return pickBy(events, n, { tracks: S.tracks, byId: S.byId, taste, affinity: rec.scores || new Map() }, {
-    pool: deny ? S.tracks.filter((x) => !deny.has(x.id)) : S.tracks, skip, recent: [...S.queue.slice(0, S.qi).reverse(), ...S.history.slice(0, 20)], avoid: radioOpts().avoid, explore: exploring(), history: S.history,
+    pool: deny ? S.tracks.filter((x) => !deny.has(x.id)) : S.tracks, skip, recent: [...S.queue.slice(0, S.qi).reverse(), ...S.history.slice(0, 20)], avoid: radioOpts().avoid, explore: exploring(), history: S.history, moments: moments(),
   }).ids.map((id) => S.byId.get(id)).filter(Boolean);
 }
 function startFreeplay() {
@@ -2603,7 +2708,7 @@ function startFreeplay() {
   MOOD.opening = own.length ? null : openingOf(rec.profile.ends()).filter((e) => S.byId.get(e.id)?.v);
   const events = own.length ? own : MOOD.opening;
   const first = pool.length === 1 ? pool : events.length
-    ? pickBy(events, 1, { tracks: S.tracks, byId: S.byId, taste, affinity: rec.scores || new Map() }, { pool, recent: S.history.slice(0, 30), avoid: radioOpts().avoid, explore: exploring(), history: S.history }).ids.map((id) => S.byId.get(id))
+    ? pickBy(events, 1, { tracks: S.tracks, byId: S.byId, taste, affinity: rec.scores || new Map() }, { pool, recent: S.history.slice(0, 30), avoid: radioOpts().avoid, explore: exploring(), history: S.history, moments: moments() }).ids.map((id) => S.byId.get(id))
     : freeplay(pool, S.history, 1, radioOpts());
   if (!first.length) return failed(T.noFreeplay);
   S.shuffle = S.repeat = false;
@@ -2703,10 +2808,9 @@ function moveInPlaylist(id, from, to, { undo = true } = {}) {
   pl.items.splice(to, 0, it);
   pl.updated = Date.now();
   const ol = $(`#view [data-plorder="${CSS.escape(id)}"]`);
+  // The rows glide from where they show, the held one too (render, pageGlide).
   PLORDER.release(ol);
-  const slide = listOut(ol, ':scope > li[data-key]');
   render();
-  slide?.();
   // Sent at once (not after soonSync's pause): the other devices hear of it over the live line.
   putAll('playlists', [pl]).then(() => syncHome(), (err) => failed(String(err?.message || err)));
   if (!undo) return;
@@ -2903,7 +3007,16 @@ function fireCross() {
   S.qi = XF.i;
   arrived(b);
 }
-setInterval(crossTick, 100);
+/** A timer that matters only while music plays here: any deck starting starts it, and it ends
+    itself once every deck is paused (a paused player woke 30 times a second for nothing). */
+function whilePlaying(fn, ms) {
+  let id = 0;
+  const tick = () => { fn(); if (decks.every((d) => d.paused)) { clearInterval(id); id = 0; } };
+  const go = () => { if (!id) id = setInterval(tick, ms); };
+  for (const d of decks) d.addEventListener('play', go);
+  if (decks.some((d) => !d.paused)) go();
+}
+whilePlaying(crossTick, 100);
 if (store.get('debug')) Object.assign(window, { __XF: XF, __decks: decks });
 /** A song ended: the next one takes over from the spare deck when it is waiting there, or loads now. */
 function ended() {
@@ -3099,6 +3212,7 @@ function barsRest() {
   html.classList.toggle('bars-rest', rest);
   html.classList.toggle('bars-cover', BARS.cover);
   if (!rest && viz.ctx && !viz.raf && (html.classList.contains('live') || html.classList.contains('live-mark'))) viz.raf = requestAnimationFrame(vizFrame);
+  if (!rest) beatWake();
 }
 /** Watches the bars of the playing rows, so ones scrolled out of view stop. */
 function barsWatch() {
@@ -3165,10 +3279,26 @@ function seekPos() {
   SEEKCLK.pos = pos; SEEKCLK.at = now;
   return pos;
 }
+/* The seek line runs to a new place (another song, an arrow key's skip, another device's jump) on
+   the strip spring (omega 22, critically damped) instead of blinking over. Only the distance left
+   moves on the spring, so a song playing on meanwhile is followed exactly. A step smaller than
+   1 % is playback and is followed 1:1; after a pause in drawing (a hidden window) it is simply
+   right. `R` holds what runs; returns where the line shows now (0 to 1). */
+const SEEKRUN = { last: null, at: 0, off: 0, v: 0, t0: 0 };
+function seekRun(R, p, now, calm = false) {
+  const w = 22, t = (now - R.t0) / 1000;
+  // Where the distance left is now, and how fast it closes.
+  const e = Math.exp(-w * t), off = R.off ? (R.off + (R.v + w * R.off) * t) * e : 0, v = R.off ? (R.v - w * (R.v + w * R.off) * t) * e : 0;
+  const jump = R.last != null && Math.abs(p - R.last) > .01 && now - R.at < 250 && !calm;
+  if (jump) Object.assign(R, { off: off + R.last - p, v, t0: now });
+  else if (Math.abs(off) < .0005 || now - R.at >= 250 || calm) Object.assign(R, { off: 0, v: 0 });
+  R.last = p; R.at = now;
+  return R.off ? Math.min(1, Math.max(0, p + (jump ? R.off : off))) : p;
+}
 function paintSeek() {
   const d = playDur();
-  const p = d ? Math.min(1, seekPos() / d) : 0;
   const now = performance.now(), due = now - seekAt > 250;
+  const p = scrubbing ? (SEEKRUN.last = d ? Math.min(1, seekPos() / d) : 0) : seekRun(SEEKRUN, d ? Math.min(1, seekPos() / d) : 0, now, still.matches);
   if (due) seekAt = now;
   if (!scrubbing) for (const r of SEEKS) {
     if (!seen(r)) continue;
@@ -3176,19 +3306,54 @@ function paintSeek() {
     if (due || r.matches(':hover, :focus-visible')) r.value = p * 1000;
   }
   if (PHONE.matches && seen($('#pLine'))) $('#pLine').style.setProperty('--p', p);
+  // Paused, a run still needs its frames until it has arrived.
+  if (!SEEKRUN.off || document.hidden) return;
+  // A run just begun does not wait for the slow timer of a line that only follows the song.
+  if (seekLate) { clearTimeout(seekRaf); seekRaf = 0; seekLate = false; }
+  if (!seekRaf) seekRaf = requestAnimationFrame(seekFrame);
 }
-let seekRaf = 0;
+/* The line is drawn as often as it moves half a pixel of the screen, every frame at most: a
+   four-minute song moves a 500 px line by 0.03 px a frame, and was drawn 60 times a second
+   (December 2026). Under the pointer (the knob shows) every frame. */
+const SEEKW = new WeakMap();
+const seekSize = new ResizeObserver((es) => { for (const e of es) SEEKW.set(e.target, e.contentRect.width); });
+for (const r of [...SEEKS, $('#pLine')]) if (r) seekSize.observe(r);
+function seekGap() {
+  if (SEEKRUN.off) return 0; // a run glides every frame
+  const d = playDur(), rate = remote() ? rateOf(C.session?.rate) : audio.playbackRate || 1;
+  let w = 0;
+  for (const r of SEEKS) {
+    if (!seen(r)) continue;
+    if (r.matches(':hover, :focus-visible')) return 0;
+    w = Math.max(w, SEEKW.get(r) || 0);
+  }
+  if (PHONE.matches && seen($('#pLine'))) w = Math.max(w, SEEKW.get($('#pLine')) || 0);
+  const px = d ? (w * devicePixelRatio * rate) / d : 0;
+  // At least five times a second: the line's clock and its runs count a call older than 250 ms as a jump.
+  return px > 0 ? Math.min(200, 500 / px) : 200;
+}
+/** A frame or a timer, whichever the line needs next. */
+const paced = (fn) => { const gap = seekGap(); return gap < 34 ? requestAnimationFrame(fn) : setTimeout(fn, gap); };
+let seekRaf = 0, seekLate = false; // seekLate: what waits is a timer, not a frame
+function seekSoon() {
+  seekLate = seekGap() >= 34;
+  seekRaf = paced(seekFrame);
+}
 function seekFrame() {
-  // Nothing to see (window hidden or minimized): no frames until seeWake().
-  if (document.hidden || BARS.win) { seekRaf = 0; return; }
+  seekRaf = 0;
+  seekLate = false;
+  // Nothing to see (window hidden or minimized): nothing drawn until seeWake().
+  if (document.hidden || BARS.win) return;
   paintSeek();
-  seekRaf = audio.paused ? 0 : requestAnimationFrame(seekFrame);
+  // Paused, a run (seekRun) still needs its frames until it has arrived.
+  if (!seekRaf && (!audio.paused || SEEKRUN.off)) seekSoon();
 }
-onAudio('playing', () => { if (!seekRaf) seekRaf = requestAnimationFrame(seekFrame); });
+onAudio('playing', () => { if (!seekRaf) seekSoon(); });
 /** Something came into sight (the window, the player, the full view): it shows the time now. */
 function seeWake() {
   updateTime();
-  if (!audio.paused && !seekRaf) seekRaf = requestAnimationFrame(seekFrame);
+  if (!audio.paused && !seekRaf) seekSoon();
+  if (!C.raf && remote() && C.session?.playing) C.raf = paced(remoteFrame);
 }
 // Only a changed text is written: the clock moves once a second, timeupdate
 // fires four times, and every write laid the page out again.
@@ -3227,7 +3392,9 @@ function paintVol(v = audio.volume) {
   setRange(vol, v * 100);
   SLOTS?.soon();
   $('#muteBtn use').setAttribute('href', v === 0 ? '#i-volume-mute' : v < .5 ? '#i-volume-low' : '#i-volume-high');
+  glyphVolume($('#muteBtn'), v);
 }
+initGlyphs();
 paintVol();
 // Every way the level changes (slider, mute, another device's volume keys) goes through here, and the
 // player tells the home the settled level soon after (docs/connect-volume.md).
@@ -3271,7 +3438,8 @@ function volFrame(now = performance.now()) {
   if (VOLG.on) { VOLG.raf = requestAnimationFrame(volFrame); VOLG.late = setTimeout(volFrame, 40); }
 }
 vol.addEventListener('input', () => setVolume(vol.value / 100));
-function mute() { setVolume(audio.volume ? 0 : lastVol); }
+// It glides like a level from another device, so the speaker's waves fold in before its cross is drawn.
+function mute() { setVolume(volNow() ? 0 : lastVol, true); }
 
 /* The page header's Play pill (icon and word, centred): "Pause" is longer than "Play", so the icon
    would jump sideways when it turns (December 2026: "it confuses my head"). It glides there on
@@ -3295,6 +3463,7 @@ function pillGlide(b) {
 function updatePlaying() {
   SLOTS?.soon();
   const playing = isPlaying();
+  if (playing) beatWake();
   const app = $('#app'), html = document.documentElement;
   // The looping logo (no live analyser) would snap upright when the loop stops:
   // each bar eases from where it was back into the logo's own shape instead.
@@ -3405,6 +3574,13 @@ function paintRepeat() {
     b.setAttribute('aria-label', one ? w('repeat.one') : T.repeat);
     b.querySelector('use')?.setAttribute('href', one ? '#i-repeat-one' : '#i-repeat');
   }
+  glyphRepeat($$('[data-cmd="repeat"]'), one ? 'one' : S.repeat ? 'all' : false);
+}
+/** Shuffle's buttons: on or off (here, or there while another device plays). */
+function paintShuffle() {
+  const bs = $$('[data-cmd="shuffle"]');
+  for (const b of bs) b.setAttribute('aria-pressed', !!S.shuffle);
+  glyphShuffle(bs, S.shuffle);
 }
 function updateNow() {
   const t = current();
@@ -3414,7 +3590,7 @@ function updateNow() {
   askAhead();
   $('#app').classList.toggle('has-song', !!t);
   paintHit();
-  $$('[data-cmd="shuffle"]').forEach((b) => b.setAttribute('aria-pressed', S.shuffle));
+  paintShuffle();
   paintRepeat();
   if (t) {
     const artist = t.artist || T.unknownArtist;
@@ -3489,6 +3665,7 @@ function updateNow() {
   renderSide();
   updatePlaying();
   connectSoon();
+  paintRecentShelf();
 }
 
 if ('mediaSession' in navigator) {
@@ -3530,6 +3707,12 @@ function popHeart(id, on = true, also = null) {
     b.append(fx);
     setTimeout(() => fx.remove(), 760);
   }
+  // The Liked songs row takes the song in a moment later: its gem gives one small beat (8 %), no turn.
+  const kept = on && !still.matches ? $('#libRows [data-key="liked"] .cover .ic') : null;
+  if (kept?.getClientRects().length) {
+    for (const a of kept.getAnimations()) a.cancel();
+    kept.animate([{ scale: 1 }, { scale: 1.08, offset: .4 }, { scale: 1 }], { duration: 360, delay: 260, easing: EASE });
+  }
 }
 function toggleLike(id, btn, quiet = false) {
   if (isFoundId(id)) {
@@ -3548,6 +3731,7 @@ function toggleLike(id, btn, quiet = false) {
   const at = S.likes.indexOf(id);
   if (at >= 0) S.likes.splice(at, 1);
   else S.likes.unshift(id);
+  likesChanged();
   store.set('likes', S.likes);
   // The listening profile hears it too: a like taken back and given again soon after is
   // the song wanted now (listening-profile.js), not only a song liked once.
@@ -3860,7 +4044,7 @@ function openNp(follow) {
     // The big cover lands at rest and eases into the bounce from there (beatStart); the
     // side cover flies from where its bounce has it, then rests under the flight.
     cancelAnimationFrame(BEAT.raf); BEAT.raf = 0;
-    $('.np-beat').style.scale = '';
+    Object.assign($('.np-beat').style, { scale: '', willChange: '' });
     document.body.classList.add('np-up');
     np.hidden = false;
     np.classList.add('open');
@@ -3959,7 +4143,7 @@ new ResizeObserver(() => { if (!np.hidden) fitNp(); }).observe(np);
    December 2026, and taken out: only the bounce moves it.) */
 const BEAT = {
   raf: 0, id: null, data: null, worker: null, jobs: new Map(), cache: new Map(), mod: null,
-  x: 0, v: 0, k: 0, last: 0, bgSrc: null, bgTick: 0, layer: 0,
+  x: 0, v: 0, k: 0, last: 0, bgSrc: null, bgTick: 0, layer: 0, on: false,
 };
 const beatMod = () => (BEAT.mod ||= import('./impacts.js'));
 function beatWorker() {
@@ -4025,10 +4209,12 @@ function beatSong(t) {
   // Another device playing: its song is analysed here all the same, and the cover follows
   // that device's place (December 2026: the big view bounces whichever device plays).
   if (still.matches || !bounceGain()) return;
-  impactsOf(t).then((d) => { if (BEAT.id === t.id) BEAT.data = d; });
+  impactsOf(t).then((d) => { if (BEAT.id === t.id) { BEAT.data = d; beatWake(); } });
 }
 function beatStart() {
-  if (BEAT.raf || still.matches || !(BEAT.g = bounceGain())) return;
+  if (still.matches || !(BEAT.g = bounceGain())) return;
+  BEAT.on = true;
+  if (BEAT.raf) return;
   // From rest every time it starts (a cover that just landed, here or in the side panel): the motion
   // eases in over most of a second instead of picking up mid bounce (December 2026).
   BEAT.x = BEAT.v = BEAT.k = 0;
@@ -4040,14 +4226,28 @@ function beatStart() {
    transform, so its paused rest (scale .91, app.css) stays its own. */
 const sideBeatCover = () => (sideOpen() && S.panel === 'np' ? $('#side .side-cover > .cover:not(.swap-old)') : null);
 function syncBeat() {
-  if (!$('#np').hidden || sideBeatCover()) { beatSong(current()); beatStart(); } else beatStop();
+  if (!$('#np').hidden || sideBeatCover()) {
+    beatSong(current());
+    beatStart();
+    // The loop may rest (paused, settled): the backdrop follows the song all the same.
+    if (!BEAT.raf && !$('#np').hidden) beatBackdrop();
+  } else beatStop();
+}
+/* The loop asks for frames only while the cover can move: while the music plays, or settles after
+   it stopped, in a window in sight. Then it rests, and costs nothing, until the music starts again
+   (updatePlaying) or the window comes back (barsRest). */
+function beatWake() {
+  if (!BEAT.on || BEAT.raf || barsResting()) return;
+  BEAT.last = performance.now();
+  BEAT.raf = requestAnimationFrame(beatFrame);
 }
 function beatStop() {
+  BEAT.on = false;
   cancelAnimationFrame(BEAT.raf);
   BEAT.raf = 0;
   BEAT.x = BEAT.v = BEAT.k = 0;
-  $('.np-beat').style.scale = '';
-  for (const c of $$('#side .side-cover > .cover')) c.style.transform = '';
+  Object.assign($('.np-beat').style, { scale: '', willChange: '' });
+  for (const c of $$('#side .side-cover > .cover')) Object.assign(c.style, { transform: '', willChange: '' });
   for (const i of $$('.np-bg i')) i.style.scale = '';
   $('.np-halo').style.opacity = '';
 }
@@ -4058,12 +4258,12 @@ function beatTarget(t) {
 }
 beatMod().then((m) => { BEAT.modReady = m; }, () => {});
 if (store.get('debug')) Object.assign(window, { __BEAT: BEAT, __chain: chain, __S: S, __remote: () => remote(), __picks: () => autoplayPicks(),
-  __PLAN: PLAN, __MOOD: MOOD, __LS: LS, __next: () => next(), __playNext: (id) => playNext(id), __deck: () => audio });
+  __PLAN: PLAN, __MOOD: MOOD, __LS: LS, __next: () => next(), __playNext: (id) => playNext(id), __deck: () => audio, __render: () => render() });
 function beatFrame(now) {
-  BEAT.raf = requestAnimationFrame(beatFrame);
-  const dt = Math.min(.05, (now - BEAT.last) / 1000);
+  BEAT.raf = 0;
+  if (barsResting()) return; // out of sight: beatWake() when it shows again
+  const dt = Math.min(.05, Math.max(0, now - BEAT.last) / 1000);
   BEAT.last = now;
-  if (document.hidden) return;
   // The place heard now (heardPos; another device's from its reports, its output delay is its
   // own), sampled ahead by the song's measured lead (peakLead), so the spring peaks on the hit.
   // A soft song's spring is slower (down to ω 26), so its swells are rounder.
@@ -4089,14 +4289,23 @@ function beatFrame(now) {
   // Settings, "Cover bounce": `g` scales the motion (0 to 2, 1 as made).
   const x = BEAT.x * BEAT.g;
   const sc = (1 + x * .095).toFixed(4);
-  (BEAT.el ||= $('.np-beat')).style.scale = sc;
+  Object.assign((BEAT.el ||= $('.np-beat')).style, { willChange: 'scale', scale: sc });
   // The side cover: the one in the frame now (a new song brings a new one).
-  if (!BEAT.side?.isConnected || BEAT.side.classList.contains('swap-old')) BEAT.side = sideBeatCover();
-  if (BEAT.side) BEAT.side.style.transform = `scale(${sc})`;
+  if (!BEAT.side?.isConnected || BEAT.side.classList.contains('swap-old')) {
+    BEAT.side = sideBeatCover();
+  }
+  // Its own layer while it moves, so each frame only moves it and never paints the picture again.
+  if (BEAT.side) Object.assign(BEAT.side.style, { willChange: 'transform', transform: `scale(${sc})` });
   const bs = (1 + Math.max(0, x) * .018).toFixed(4);
   for (const i of (BEAT.bgs ||= $$('.np-bg i'))) i.style.scale = bs;
   (BEAT.halo ||= $('.np-halo')).style.opacity = (BEAT.k * (.2 + Math.max(0, x) * .45)).toFixed(3);
   if (!np.hidden && ++BEAT.bgTick % 20 === 1) beatBackdrop();
+  if (on || BEAT.k > .001 || Math.abs(BEAT.x) > .0005 || Math.abs(BEAT.v) > .005) BEAT.raf = requestAnimationFrame(beatFrame);
+  // Settled: no layer is kept for a cover that stands still.
+  else {
+    Object.assign(BEAT.el.style, { willChange: '', scale: '' });
+    if (BEAT.side) Object.assign(BEAT.side.style, { willChange: '', transform: '' });
+  }
 }
 /* Settings, "Cover bounce": how far the cover moves with the beat, from Off
    to Strong (0 to 200 %, the strength it was made with in the middle). Kept
@@ -4359,7 +4568,7 @@ function renderLib(route, page = phone()) {
   if (!f && !find) {
     items.push(libItem({ href: '#/liked', key: 'liked', cov: iconCover('gem-filled', 'ms', 'liked'), name: T.liked, sub: kind(T.kindPlaylist, T.songsCount(likedTracks().length)), route }));
     items.push(libItem({ href: '#/songs', key: 'all', cov: iconCover('songs', 'ms'), name: T.all, sub: [T.songsCount(S.tracks.length), bytes(S.tracks)].filter(Boolean).join(' · '), route }));
-    if (miss && store.get('lib-missing', true)) items.push(libItem({ href: '#/wanted', cov: iconCover('missing', 'ms'), name: T.wanted, sub: T.missingSummary(miss).split(' ').slice(0, 2).join(' '), route }));
+    if (miss && store.get('lib-missing', true)) items.push(libItem({ href: '#/wanted', key: 'wanted', cov: iconCover('missing', 'ms'), name: T.wanted, sub: T.missingSummary(miss).split(' ').slice(0, 2).join(' '), route }));
     const arch = archivedTracks().length;
     if (arch) items.push(libItem({ href: '#/archived', key: 'archived', cov: iconCover('archive', 'ms'), name: T.archived, sub: T.songsCount(arch), route }));
   }
@@ -4367,7 +4576,7 @@ function renderLib(route, page = phone()) {
     for (const p of found(sortedLists(), (p) => [p.name])) items.push(libItem({ href: '#/playlist/' + p.id, key: 'playlist:' + p.id, cov: listCover(p, 'ms'), name: p.name, sub: kind(T.kindPlaylist, T.songsCount(p.items.length)), route }));
   }
   // Create closes the playlists, a row like theirs (its menu: a new playlist, music, imports).
-  if (!base && (!f || f === 'playlists')) items.push(`<button class="li li-add" data-cmd="create" aria-haspopup="menu"${libMini() ? ` title="${esc(T.newPlaylist)}"` : ''}>${iconCover('plus', 'ms')}<span class="li-tt"><span class="li-t">${esc(T.newPlaylist)}</span></span></button>`);
+  if (!base && (!f || f === 'playlists')) items.push(`<button class="li li-add" data-key="create" data-cmd="create" aria-haspopup="menu"${libMini() ? ` title="${esc(T.newPlaylist)}"` : ''}>${iconCover('plus', 'ms')}<span class="li-tt"><span class="li-t">${esc(T.newPlaylist)}</span></span></button>`);
   if (f === 'albums' || (find && !f && libShows('albums'))) {
     for (const a of find ? lookThrough(lookIn().albums, find) : albums()) items.push(libItem({ href: '#/album/' + encodeURIComponent(a.key), key: 'album:' + a.key, cov: cover(a.tracks[0], 'ms', a.name), name: a.name, sub: `${T.kindAlbum} · ${a.artist || T.unknownArtist}`, route }));
   }
@@ -4392,8 +4601,36 @@ function renderLib(route, page = phone()) {
 function paintLib(route = location.hash || '#/') {
   const [head, rows] = renderLib(route);
   patch($('#libHead'), head);
+  // A playlist made, deleted, sorted or pinned, or another chip: the rows glide (change.js glideOut). While
+  // one is held the list stays under the hand; dropped, it lands from where it was held (LIBORDER).
+  const list = $('#libRows .lib-list');
+  const glide = list && !LIBORDER.held() ? glideOut(list, '[data-key]', list) : null;
+  const counts = list ? libCounts(list) : null;
   patch($('#libRows'), rows);
+  glide?.();
+  if (counts) countsIn(counts);
   SLOTS?.soon();
+}
+/* A count in the library ("12 songs") that changed comes in anew: from below when songs came, from
+   above when they went. A row whose words changed otherwise (a new name) just shows them. */
+const countOf = (s) => { const m = /\d[\d.,\s]*/.exec(s); return m ? +m[0].replace(/\D/g, '') : null; };
+function libCounts(list) {
+  const was = new Map();
+  for (const el of list.querySelectorAll(':scope > [data-key] .li-sub')) was.set(el, el.textContent);
+  return was;
+}
+function countsIn(was) {
+  for (const [el, text] of was) {
+    if (!el.isConnected || el.textContent === text) continue;
+    const a = countOf(text), b = countOf(el.textContent);
+    if (a == null || b == null || a === b) continue;
+    for (const x of el.getAnimations()) x.cancel();
+    // The fade and a short blur are done in the first part; the 6 px settle on the spring.
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still.matches ? 150 : 120, easing: EASE_OUT });
+    if (still.matches) continue;
+    el.animate([{ filter: 'blur(3px)' }, { filter: 'blur(0)' }], { duration: 160, easing: EASE_OUT });
+    el.animate([{ transform: `translateY(${b > a ? 6 : -6}px)` }, { transform: 'none' }], SETTLE);
+  }
 }
 
 /* The theme you chose (System, Light, Dark or OLED) is the kit's: its picker in Settings saves it and
@@ -4467,6 +4704,10 @@ const REC = words('rec', {
   plays: ['n'],
   saves: ['n'],
   skips: ['n'],
+  finderHome: ['n'],
+  finderAway: ['n'],
+  finderHere: ['n'],
+  finderOther: ['d', 'n'],
   profileCode: ['c'],
   profileShared: ['n'],
   thisOne: ['n'],
@@ -4490,7 +4731,17 @@ function recommendationRows() {
   if (!rec.enabled) return [learn];
   return [learn,
     { key: 'rec-explore', kind: 'switch', title: REC.explore, note: home.connected ? REC.sources : REC.pair + ' ' + REC.sources, on: rec.explore, set: (on) => { rec.configure('explore', on); render(); } },
+    finderRow(),
     setAction('taste', REC.profile, home.connected ? REC.together : REC.profileNote, () => { rec.shared.sync(); openSettings('taste'); })];
+}
+/** Who looks for new songs ahead of time: the home, or one of your computers. Not there with a home from before this. */
+function finderRow() {
+  if (!rec.explore || !home.connected || !rec.finder || !(DESK || rec.finders.length)) return null;
+  const others = rec.finders.filter((d) => d.id !== ME && d.name), at = rec.finder, there = others.find((d) => d.id === at);
+  return { key: 'rec-finder', kind: 'chips', title: REC.finder, value: at === ME || there ? at : 'home',
+    note: at === ME ? REC.finderHere(homeName()) : there ? REC.finderOther(there.name, homeName()) : REC.finderHome(homeName()),
+    choices: [{ value: 'home', title: homeName() }, ...(DESK ? [{ value: ME, title: T.thisComputer }] : []), ...others.map((d) => ({ value: d.id, title: d.name }))],
+    set: async (v) => { if (!await rec.choose(v)) toast(REC.finderAway(homeName())); } };
 }
 /** The proof that every device learns as one (December 2026: "not training three different
     algorithms"): the home's profile code, the same on every device paired with it. */
@@ -4557,31 +4808,49 @@ function whereRows() {
       if (!remote) analyze();
     } }];
 }
+/** One version of each song in a row put together from two. */
+function songsOnce(list) {
+  const seen = songsSeen();
+  return list.filter((x) => !seen.has(x) && (seen.add(x), true));
+}
+/** How many tiles Home's rows were filled for; 0 when none of them depends on it. */
+const LINE_FILL = { room: 0 };
 /** Home's three sections of what to play next: { foryou, releases, discover }. withReleases: New has a place of its own on Home. */
 function recommendations(row, withReleases = true) {
-  const tracks = rec.picks.filter(id => !rec.profile.blocked(id)).map(id => S.byId.get(id)).filter(t => t && !isArchived(t.id));
-  const ids = tracks.map(t => t.id);
+  const picks = rec.picks.filter(id => !rec.profile.blocked(id)).map(id => S.byId.get(id)).filter(t => t && !isArchived(t.id));
+  // The whole page shows everything; Home's row as much as the widest window holds.
+  const whole = row === 'shelf whole', most = whole ? Infinity : phone() ? 12 : 24;
+  const room = phone() ? 6 : Math.min(most, Math.max(1, tileRoom($('#view').clientWidth)));
+  LINE_FILL.room = 0;
+  const tracks = picks.slice(0, most), ids = tracks.map(t => t.id);
   const ctx = { name: REC.picks, key: 'for-you' };
   // Found songs play as previews; their tile opens the album they come from. Kept ones drop out.
-  const visible = x => !mineOf(x) && !rec.profile.blocked(foundId(x)) && !rec.profile.restPreview(foundId(x));
-  const found = (title, key, list) => {
+  const visible = x => !mineOf(x) && !rec.known(x) && !rec.profile.blocked(foundId(x)) && !rec.profile.restPreview(foundId(x));
+  const found = (title, key, list, more = []) => {
     const songs = list.filter(visible).sort((a,b) =>
-      Number(!!rec.profile.downranked(a.artist)) - Number(!!rec.profile.downranked(b.artist)));
+      Number(!!rec.profile.downranked(a.artist)) - Number(!!rec.profile.downranked(b.artist))).slice(0, most);
     if (!songs.length) return '';
     for (const x of songs) WEB.songs.set(x.id, x);
-    const play = songs.map(x => previewOf(x).id);
-    return homeShelf(title, songs.map((x, start) => tile({
+    const play = [...songs.map(x => previewOf(x).id), ...more.map(t => t.id)], from = { name: title, key };
+    return homeShelf(title, [...songs.map((x, start) => tile({
       href: x.albumId ? '#/release/' + encodeURIComponent(x.albumId) : '#/album/' + encodeURIComponent(`${x.album || x.title}|${x.artist || ''}`),
-      preview: true, play: { ids: play, start, ctx: { name: title, key } }, cov: imgCover(x.cover, 'md'), t: x.title, a: x.artist || T.unknownArtist })), row, key === 'explore' ? 'discover' : key);
+      preview: true, play: { ids: play, start, ctx: from }, cov: imgCover(x.cover, 'md'), t: x.title, a: x.artist || T.unknownArtist })),
+    ...more.map((t, i) => tile({ play: { ids: play, start: songs.length + i, ctx: from }, cov: cover(t, 'md'), t: t.title, a: t.artist || T.unknownArtist }))], row, key === 'explore' ? 'discover' : key);
   };
   const newOnes = rec.releases.filter(visible);
-  // One or two new songs do not get a row of their own: they lead Discover instead.
-  const apart = withReleases && newOnes.length >= 3;
+  // New songs that do not fill a row of their own lead Discover instead.
+  const apart = withReleases && newOnes.length >= (whole ? 1 : room);
+  const next = whole ? [...newOnes, ...rec.suggestions] : songsOnce(apart || !withReleases ? rec.suggestions : [...newOnes, ...rec.suggestions]);
+  // Too few found for the line: the next of your own picks, which For you has no room for, finish it.
+  const have = next.filter(visible).length, short = whole ? 0 : room - have;
+  const more = short > 0 && short < room ? picks.slice(room, room + short) : [];
+  // Drawn anew for another room whenever a wider or narrower window would fill these rows otherwise.
+  if (!whole && ((have && have < most && picks.length > room) || (withReleases && newOnes.length))) LINE_FILL.room = room;
   return {
     foryou: homeShelf(REC.picks, tracks.map((t, start) =>
       tile({ play: { ids, start, ctx }, cov: cover(t, 'md'), t: t.title, a: t.artist || T.unknownArtist })), row, 'foryou'),
     releases: apart ? found(REC.releases, 'releases', newOnes) : '',
-    discover: found(REC.discover, 'explore', apart || !withReleases ? rec.suggestions : [...newOnes, ...rec.suggestions]),
+    discover: found(REC.discover, 'explore', next, more),
   };
 }
 const SETP = words('page', {
@@ -4598,6 +4867,7 @@ function mainSettings() {
       { id: 'playback', title: SET.playback, rows: () => [
         { key: 'autoplay', kind: 'switch', title: SET.autoplay, note: SET.autoplayNote, on: S.autoplay, set: setAutoplay },
         setSwitch('shuffle-memory', true, SET.shufMem, SET.shufMemNote),
+        setSwitch('hits-button', true, SET.hits, SET.hitsNote),
         setAction('sound', SETP.sound, SETP.blend(eq, store.get('xfade', true)), () => openSettings('sound')),
       ] },
       { id: 'library', title: SETP.library, rows: () => [
@@ -4663,7 +4933,6 @@ const SETTING_PAGES = {
       ] : []) },
       { id: 'playing', title: SETP.playing, rows: () => [
         ...(desk ? [{ ...setSwitch('side-from', false, SET.sideFrom, SET.sideFromNote), on: shows('side-from') }, setSwitch('side-details', false, SET.sideDetails, SET.sideDetailsNote)] : []),
-        setSwitch('hits-button', false, SET.hits, SET.hitsNote),
       ] },
     ] };
   },
@@ -5095,6 +5364,7 @@ async function syncHome() {
       if (!l.on && likes.has(id)) { S.likes.splice(S.likes.indexOf(id), 1); likes.delete(id); changed = true; flips.push([id, false]); }
     }
     for (const [id] of fresh.sort((a, b) => a[1] - b[1])) S.likes.unshift(id);
+    likesChanged();
     store.set('likes', S.likes);
     store.set('like-seen', likeSeen);
     if (rec.unavailable) rec.refresh();
@@ -5173,13 +5443,10 @@ async function learnLengths() {
   HS.lengths = false;
   if (got) { redrawSynced(); soonSync(); }
 }
-/** The page again after a sync brought changes; an open playlist's rows glide to their new places. */
+/** The page again after a sync brought changes; its rows glide to their new places (render, pageGlide). */
 function redrawSynced() {
   if (location.hash.startsWith('#/settings') || PLORDER.held()) return;
-  const ol = $('#view [data-plorder]');
-  const slide = ol && listOut(ol, ':scope > li[data-key]');
   render();
-  slide?.();
 }
 /** A song deleted at home, or here: out of the library; a copy made by the mirror is deleted too. */
 async function forgetTrack(t) {
@@ -5412,7 +5679,8 @@ async function mirrorPass() {
         await putAll('tracks', [now]);
         MR.copied++;
         // Its rows lose the mark where they stand (no redraw under the pointer).
-        $$(`.tr[data-id="${CSS.escape(t.id)}"] .away`).forEach((el) => el.remove());
+        // Changed by hand, so the next draw compares the row again (ROWKEEP).
+        $$(`.tr[data-id="${CSS.escape(t.id)}"] .away`).forEach((el) => { el.closest('.tr')._sig = null; el.remove(); });
       } catch (err) {
         // Paused, or a stream needed the line: the .part stays and the loop decides.
         if (aborted(err)) continue;
@@ -5962,7 +6230,7 @@ function trackRows(rows, { ctx, showAlbum = true, numbered = true, getting = fal
     const n = `<span class="n"><span class="num">${numbered ? i + 1 : ''}</span>${t ? `<span class="eq"><i></i><i></i><i></i></span>${icon('play')}` : ''}</span>`;
     // A missing song says what its sources answered, under its name (always in sight, whatever the columns).
     const note = t ? null : wantNote(it);
-    const xp = (t ? t.explicit : note?.song?.explicit) ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}">E</span>` : '';
+    const xp = (t ? t.explicit : note?.song?.explicit) ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}"><span class="st-ink-label">E</span></span>` : '';
     // Only the exception is marked: a song that streams from home. Kept songs show nothing extra.
     const away = t && SP.streams(t) ? awayMark() : '';
     const why = !note ? '' : note.why === 'adult' ? T.wantAdult : note.why === 'none' ? T.wantNone : note.why === 'failed' ? T.wantFailed : note.why === 'check' ? T.wantCheck : T.wantFound;
@@ -5989,7 +6257,19 @@ function trackRows(rows, { ctx, showAlbum = true, numbered = true, getting = fal
     FILL.push(job);
     fill = ` data-fill="${job.id}" style="padding-bottom:${later * rowHeight()}px"`;
   }
-  return `${head}<ol class="tracks ${showAlbum ? '' : 'noalbum'}"${arrange ? ` data-plorder="${esc(arrange)}"` : ''} data-ctx='${attr(ctx || {})}' data-ids="${playable.join(',')}"${fill}>${(later ? rows.slice(0, rowCap) : rows).map(row).join('')}</ol>`;
+  // A long list drawn by render: drawn whole, its rows' markup is noted (ROWKEEP.lists); drawn again,
+  // each keyed row is a stand-in (ROWKEEP.jobs).
+  const list = ROWKEEP.rec && rows.length > 60 ? ROWKEEP.lists.push([]) - 1 : -1;
+  const out = list < 0 ? row : (r, i) => {
+    const html = row(r, i);
+    if (!ROWKEEP.on) { ROWKEEP.lists[list].push(html); return html; }
+    const open = /^<li\b[^>]*>/.exec(html)?.[0] || '';
+    const id = / data-id="([^"]*)"/.exec(open)?.[1], key = / data-key="([^"]*)"/.exec(open)?.[1];
+    if (id == null && key == null) return html;
+    const n = ROWKEEP.jobs.push({ html, sig: rowSig(html), idx: / data-idx="(\d+)"/.exec(open)?.[1] ?? null, num: /<span class="num">([^<]*)<\/span>/.exec(html)?.[1] ?? '' }) - 1;
+    return `<li${id != null ? ` data-id="${id}"` : ''}${key != null ? ` data-key="${key}"` : ''} data-keep="${n}"></li>`;
+  };
+  return `${head}<ol class="tracks ${showAlbum ? '' : 'noalbum'}"${arrange ? ` data-plorder="${esc(arrange)}"` : ''}${list < 0 ? '' : ` data-rows="${list}"`} data-ctx='${attr(ctx || {})}' data-ids="${playable.join(',')}"${fill}>${(later ? rows.slice(0, rowCap) : rows).map(out).join('')}</ol>`;
 }
 /** Keys for a playlist's rows: its own entry id when it has one, else the song, counted on for copies. */
 function arrangeKeys(rows) {
@@ -6010,7 +6290,9 @@ function fillRows(jobs, route) {
       const ol = $(`#view ol[data-fill="${job.id}"]`);
       if (!ol || job.at >= job.rows.length) continue;
       const end = Math.min(job.rows.length, job.at + 60);
-      ol.insertAdjacentHTML('beforeend', job.rows.slice(job.at, end).map((r, k) => job.row(r, job.at + k)).join(''));
+      const htmls = job.rows.slice(job.at, end).map((r, k) => job.row(r, job.at + k));
+      ol.insertAdjacentHTML('beforeend', htmls.join(''));
+      rowSigs(ol, htmls, job.at);
       job.at = end;
       const left = job.rows.length - end;
       if (left) { ol.style.paddingBottom = `${left * rowHeight()}px`; more = true; }
@@ -6541,7 +6823,7 @@ function tile({ href, play, cov, t, a, round, preview, listed }) {
   const tagged = song && isNew(song) ? tag.replace('class="tile', `data-arrive="${esc(song)}" class="tile arrive`) : tag;
   // A song's artists each lead to their page, its title to where it comes from (the tile's own link).
   const words = `<span class="t">${esc(t)}</span><span class="a">${song && href ? tileArtists(a) : esc(a)}</span>`;
-  return `<${tagged}><span class="tile-cov">${cov}${song ? likeBtn(song, 'tlike', 'span') : ''}${fab}</span>${words}</${href ? 'a' : 'button'}>`;
+  return `<${tagged} data-key="${esc(song ? 'song:' + song : href || t)}"><span class="tile-cov">${cov}${song ? likeBtn(song, 'tlike', 'span') : ''}${fab}</span>${words}</${href ? 'a' : 'button'}>`;
 }
 /** artistLinks for inside a tile: the tile is a link already and links cannot nest, so each
     name is a span that goes to its artist (the click listener under [data-artist-link]; the kit's own
@@ -6638,19 +6920,46 @@ function tilesFound(q, room) {
 }
 /** How many tiles one row of a page this wide holds (app.css .shelf: 168 px and a gap of 4, the row 12 px narrower than its page). */
 const tileRoom = (page) => Math.floor((page - 12 + 4) / (168 + 4));
-/** The page got wider or narrower (the panel opened, the window's edge): search's row is drawn for its new room. */
-const refitTiles = () => { if (!phone() && $('#view .search-tiles') && tileRoom($('#view').clientWidth) !== SEARCH.room) render(); };
+/** The page got wider or narrower (the panel opened, the window's edge): search's row, and Home's rows filled to the end of the line, are drawn for their new room. */
+const refitTiles = () => {
+  if (phone()) return;
+  const room = tileRoom($('#view').clientWidth);
+  if ($('#view .search-tiles') ? room !== SEARCH.room : LINE_FILL.room && $('#view .shelf.one') && Math.min(24, Math.max(1, room)) !== LINE_FILL.room) render();
+};
 const mixTile = (m) => tile({ href: '#/mix/' + m.id, play: mixPlay(m), cov: mixCover(m, 'md'), t: titleCase(m.name), a: T.songsCount(m.tracks.length) });
 /** One of Home's rows. In Base its name leads to all of it (`key`: its page, home/<key>), where it is the whole page. */
 function homeShelf(title, tiles, row, key, under = '', ids = null) {
   if (!tiles.length) return '';
   const all = isBase() && key, open = all && row === 'shelf whole';
-  return `${open ? `<h1 class="page">${esc(title)}</h1>` : all ? secHead(title, '#/home/' + key) : `<h2 class="sec">${esc(title)}</h2>`}${under}<div class="${row}"${ids ? ` data-ids="${ids.join(',')}"` : ''}>${tiles.join('')}</div>`;
+  return `${open ? `<h1 class="page">${esc(title)}</h1>` : all ? secHead(title, '#/home/' + key) : `<h2 class="sec">${esc(title)}</h2>`}${under}<div class="${row}" data-key="shelf:${esc(key)}"${ids ? ` data-ids="${ids.join(',')}"` : ''}>${tiles.join('')}</div>`;
 }
 /** A row of songs, each of which plays on through the row. */
 function songShelf(title, songs, row, key, from) {
   const ids = songs.map((t) => t.id);
   return homeShelf(title, songs.map((t, start) => tile({ listed: true, play: { ids, start, ctx: { name: title, key: from } }, cov: cover(t, 'md'), t: t.title, a: t.artist || T.unknownArtist })), row, key, '', ids);
+}
+/** Playing updates only Recently played, not the recommendation rows beside it. */
+function paintRecentShelf() {
+  if (!['', '#/', '#/home', '#/home/recent'].includes(location.hash)) return;
+  const box = $('#view [data-key="shelf:recent"]');
+  if (!box) {
+    if ($('#view .v-home') && (LAYOUT.options['home.sections'] || HOME).includes('recent')
+      && S.history.some(id => S.byId.has(id) && !isArchived(id))) render();
+    return;
+  }
+  const songs = S.history.map(id => S.byId.get(id)).filter(t => t && !isArchived(t.id)).slice(0, box.classList.contains('whole') ? Infinity : phone() ? 16 : 24);
+  const ids = songs.map(t => t.id).join(',');
+  if (box.dataset.ids === ids) return;
+  const glide = shelfOut(box, $('#view'));
+  const template = document.createElement('template');
+  template.innerHTML = songShelf(T.recentPlayed, songs, box.className, 'recent', 'played');
+  const fresh = template.content.querySelector('.shelf');
+  box.dataset.ids = ids;
+  patch(box, fresh.innerHTML);
+  paintPictures('home');
+  fitShelves();
+  updatePlaying();
+  glide?.();
 }
 /** Base: Home's chips, the kinds of music there are here, each a page of its own. */
 function homeChips(at) {
@@ -6662,7 +6971,7 @@ const VIEWS = {
     if (!S.tracks.length && !S.playlists.length) return emptyState();
     const miss = missingAll().length;
     if (!isBase()) section = '';
-    const some = section ? Infinity : 16; // a row's worth, or its whole page (Base)
+    const some = section ? Infinity : phone() ? 16 : 24; // a row's worth, or its whole page (Base)
     const recent = S.tracks.slice(0, section ? 500 : some); // the newest: the page of all songs has the rest
     const played = S.history.map((id) => S.byId.get(id)).filter((t) => t && !isArchived(t.id)).slice(0, some);
     const liked = likedTracks();
@@ -6948,7 +7257,7 @@ function recentFinds() {
     const words = (a) => `<span class="tt"><span class="t">${esc(name)}</span><span class="a">${a}</span></span>`;
     const away = `<button class="get" type="button" data-find-off="${esc(RF.keyOf(e))}" title="${esc(FOUND.remove)}" aria-label="${esc(`${FOUND.remove}: ${name}`)}">${icon('close')}</button>`;
     if (!t) return `<li class="tr go" data-key="${esc(RF.keyOf(e))}"><a class="main" href="#/${e.k}/${encodeURIComponent(e.id)}">${cov}${words(esc(sub))}</a><span></span><span></span><span></span>${away}</li>`;
-    const mark = (SP.streams(t) ? awayMark() : '') + (t.explicit || e.raw?.explicit ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}">E</span>` : '');
+    const mark = (SP.streams(t) ? awayMark() : '') + (t.explicit || e.raw?.explicit ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}"><span class="st-ink-label">E</span></span>` : '');
     return `<li class="tr ${t.id === cur ? 'current' : ''}" data-id="${esc(t.id)}" tabindex="0"><span class="main">${cover(t, 'ms')}${words(mark + artistLinks(t.artist))}</span><span class="n"><span class="eq"><i></i><i></i><i></i></span></span>${likeBtn(t.id, '')}<span class="d">${fmt(t.duration)}</span>${away}</li>`;
   }).join('')}</ol>`;
 }
@@ -7136,7 +7445,7 @@ function webRow(x, i, { showAlbum = true, away = false } = {}) {
   const mine = mineOf(x);
   const small = mine && coverUrl(mine) ? null : x.cover?.replace(/=w1200-h1200/, '=w120-h120');
   const art = mine && coverUrl(mine) ? cover(mine, 'ms') : small ? `<span class="cover ms"><img src="${esc(small)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="cover ms">${letter(x.title)}</span>`;
-  const xp = x.explicit ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}">E</span>` : '';
+  const xp = x.explicit ? `<span class="xp" title="${esc(T.explicit)}" aria-label="${esc(T.explicit)}"><span class="st-ink-label">E</span></span>` : '';
   const cur = current()?.id;
   const album = !showAlbum ? '' : x.albumId && away ? `<span class="al"><a href="#/release/${esc(x.albumId)}">${esc(x.album)}</a></span>` : `<span class="al">${esc(x.album)}</span>`;
   const busy = !mine && WEB.getting.has(x.id);
@@ -7712,6 +8021,16 @@ async function getAll(items, btn) {
 
 const scrollMemo = new Map();
 let lastRoute = null;
+/* Songs that go, come or change places on a page already showing (unliked on Liked songs, taken out
+   of a playlist, sorted, deleted, a sync) glide there instead of jumping (change.js glideOut). Not on
+   search, which answers while you type, nor while a field has the focus. */
+function pageGlide(v, view) {
+  if (view === 'search' || document.activeElement?.matches?.('input:not([type="range"]), textarea, [contenteditable="true"]')) return null;
+  const runs = [];
+  for (const shelf of v.querySelectorAll('.shelf:not(.sk-shelf), .quicks')) { const r = shelfOut(shelf, v); if (r) runs.push(r); }
+  for (const ol of v.querySelectorAll('ol.tracks:not(.sk-list)')) { const r = glideOut(ol, 'li', v); if (r) runs.push(r); }
+  return runs.length ? () => runs.forEach((r) => r()) : null;
+}
 function render() {
   const route = location.hash || '#/';
   const [, name = '', arg = ''] = route.match(/^#\/([^/]*)\/?(.*)$/) || [];
@@ -7735,7 +8054,8 @@ function render() {
   if (fresh) LISTQ.key = null;
   if (view !== 'search') SEARCH.kind = null;
   let body;
-  try { body = VIEWS[view](arg); } finally { CAT.reading = false; }
+  Object.assign(ROWKEEP, { on: !fresh, rec: true, jobs: [], lists: [] });
+  try { body = VIEWS[view](arg); } finally { CAT.reading = false; ROWKEEP.rec = false; }
   const html = `<div class="view-page v-${view}">${body}</div>`;
   warmPage();
   rowCap = Infinity;
@@ -7746,8 +8066,11 @@ function render() {
     ? v.querySelector('[data-key="search-pill"]')?.getBoundingClientRect() : null;
   if (fresh) note('page', null, placeNow());
   if (fresh) GLOW_WAS = v.scrollTop; // where the old page's light stood, for its fade (paintGlow)
+  const glide = fresh ? null : pageGlide(v, view);
   if (!fresh) patch(v, html);
-  else v.innerHTML = html.replace('class="view-page ', `class="view-page ${pillFrom ? 'glide-in' : 'page-in'} `);
+  if (fresh) v.innerHTML = html.replace('class="view-page ', `class="view-page ${pillFrom ? 'glide-in' : 'page-in'} `);
+  if (fresh) for (const ol of v.querySelectorAll('ol[data-rows]')) rowSigs(ol, ROWKEEP.lists[+ol.dataset.rows] || []);
+  Object.assign(ROWKEEP, { on: false, jobs: [], lists: [] });
   // The rest of a long list, once the first rows are on screen.
   if (FILL.length) fillRows(FILL.slice(), route);
   const app = $('#app');
@@ -7777,10 +8100,12 @@ function render() {
   if (view === 'settings' && $('#app').classList.contains('gear-keep')) { markSettingsSeen(); $('#app').classList.remove('gear-keep'); }
   if (view === 'settings') SETTINGS.mount(arg); else window.StillUI?.settings.forget();
   const sections = tabsShown();
-  TABS.own.innerHTML = sections
+  const tabsHtml = sections
     .map(([k, href, label]) => (k === 'settings' // a button: it opens Settings, and pressed again leaves them
       ? `<button type="button" data-cmd="settings" ${tab === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${esc(label)}</span></button>`
       : `<a href="${href}" ${tab === k ? 'aria-current="page"' : ''}>${icon(k)}<span>${esc(label)}</span></a>`)).join('');
+  // Written only when it changed: a new tab bar is a change of the page, and every change costs a restyle.
+  if (TABS.html !== tabsHtml || !TABS.own.firstChild) { TABS.html = tabsHtml; TABS.own.innerHTML = tabsHtml; }
   paintBand(tab);
   paintLogo();
   paintPictures(view);
@@ -7803,6 +8128,7 @@ function render() {
   paintListen();
   fitHero();
   fitShelves();
+  glide?.();
   alignTurns();
   requestAnimationFrame(markStuck);
   showSpot();
@@ -7817,7 +8143,7 @@ function paintSearchField(view, arg) {
 function fitShelves() {
   if (phone()) return;
   const rows = $$('#view :is(.shelf.one, .shelf.faces)').map((shelf) => {
-    const tiles = [...shelf.children], top = tiles[0]?.offsetTop;
+    const tiles = [...shelf.children].filter(t => !t.classList?.contains('swap-ghost')), top = tiles[0]?.offsetTop;
     return { head: shelf.previousElementSibling, tiles: tiles.map((t) => [t, t.offsetTop > top]) };
   });
   for (const { head, tiles } of rows) {
@@ -8558,12 +8884,14 @@ function keepPlace() {
 const WARM_LINGER = 120000, WARM_ASK = 5000;
 let warmUntil = 0, warmAway = false, warmAsked = -Infinity;
 function warmOutput() {
-  if (DESK?.idleState && Date.now() - warmAsked >= WARM_ASK) {
+  const s = C.session;
+  const could = home.connected && s?.playing && s.device && !isMe(s.device) && s.handoffV === 1 && (DESK || navigator.userActivation?.hasBeenActive);
+  // The system is asked only while it matters: no music elsewhere, no question to the main process.
+  if (could && DESK?.idleState && Date.now() - warmAsked >= WARM_ASK) {
     warmAsked = Date.now();
     DESK.idleState().then((st) => { warmAway = st === 'idle' || st === 'locked'; }, () => {});
   }
-  const s = C.session;
-  if (!warmAway && home.connected && s?.playing && s.device && !isMe(s.device) && s.handoffV === 1 && (DESK || navigator.userActivation?.hasBeenActive)) warmUntil = Date.now() + WARM_LINGER;
+  if (!warmAway && could) warmUntil = Date.now() + WARM_LINGER;
   chain.warm(!warmAway && Date.now() < warmUntil);
 }
 /** The whole session again, when a change from the home was missed or does not fit (connect-sync.js). */
@@ -8683,11 +9011,13 @@ function paintConnect() {
   b.title = d ? T.playingOn(d.name) : T.devices;
   updatePlaying();
   updateTime();
-  if (d && C.session.playing && !C.raf) C.raf = requestAnimationFrame(remoteFrame);
+  if (d && C.session.playing && !C.raf) C.raf = paced(remoteFrame);
 }
 function remoteFrame() {
+  C.raf = 0;
+  if (document.hidden || BARS.win) return; // seeWake() when it shows again
   if (!scrubbing) updateTime();
-  C.raf = remote() && C.session.playing ? requestAnimationFrame(remoteFrame) : 0;
+  if (remote() && C.session.playing) C.raf = paced(remoteFrame);
 }
 
 /** Asks the device that plays to do something (from its remote: this one). */
@@ -8933,7 +9263,7 @@ async function remoteMode(action, on) {
   const d = C.session?.device;
   if (!d?.id) return;
   if (action === 'shuffle') S.shuffle = on; else S.repeat = on && (S.repeat || 'all');
-  $$('[data-cmd="shuffle"]').forEach((b) => b.setAttribute('aria-pressed', S.shuffle));
+  paintShuffle();
   paintRepeat();
   await home.call('/api/command', { method: 'POST', body: { to: d.id, run: d.run, action, value: on ? 1 : 0, from: ME } }).catch(() => {});
 }
@@ -9098,6 +9428,8 @@ function openLive() {
   es.addEventListener('library', (e) => newerAtHome(data(e).rev));
   // Another device learned something (a play, a skip, an artist looked at): one profile, fetched now.
   es.addEventListener('profile', () => { if (rec.enabled) rec.shared.sync(); });
+  // The home (or the computer that looks for new songs) found some: Home's row is there before it is opened.
+  es.addEventListener('suggestions', () => rec.pull());
   es.addEventListener('command', (e) => { const d = fresh(e); if (d) onCommand(d); });
   es.addEventListener('open', () => { C.retry = 0; startClock(); });
   es.addEventListener('error', () => {
@@ -9139,7 +9471,7 @@ async function startConnect() {
   onAudio('pause', () => connectReport({ force: true }));
   onAudio('seeked', () => connectReport({ force: true }));
   setInterval(() => { if (!audio.paused) connectReport(); }, 10000);
-  setInterval(keepPlace, 50);
+  whilePlaying(keepPlace, 50);
   setInterval(warmOutput, 1000);
   addEventListener('pagehide', () => saveHere(true));
   addEventListener('beforeunload', () => saveHere(true));
@@ -9587,7 +9919,7 @@ function startSlots() {
   SLOTS.set('still-music.full', $('#npBody'));
   SLOTS.set('still-music.panel', $('#side'));
   SLOTS.set('still-music.library', $('#libTop'));
-  setInterval(() => { if (isPlaying()) SLOTS.soon(); }, 1000);
+  setInterval(() => { if (isPlaying() && !barsResting()) SLOTS.soon(); }, 1000); // what cannot be seen waits
 }
 function lessItem(id, artist) {
   if (rec.enabled && rec.profile.blocked(id)) return [];
@@ -10275,3 +10607,5 @@ if (seed && !S.tracks.length && !S.playlists.length) {
 }
 // What's new once after an update, and the Updates group's state (updates-ui.js).
 UPD.init();
+
+tileHover(document);

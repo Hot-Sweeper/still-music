@@ -30,6 +30,17 @@ The response contains the accepted sequence and the sum of **other** contributor
 
 The home reuses the desktop decode and embedding workers. Install the desktop runtime dependencies beside the workers, put ffmpeg on PATH and point `STILL_MUSIC_MODELS` at the folder with the listening files (without it the home looks in the same places as the desktop app). Remote model loading is disabled for this worker. Sync requests trigger background analysis. Missing dependencies leave existing vectors and ranking available. The response reports `waiting`, `listening`, `ready` or `unavailable`. No client should treat the library sync timestamp as a successful profile exchange.
 
+## Suggestions
+
+The home looks for new songs before a device asks (`server/suggestions.mjs`). It sums every device's contribution as each device does, asks the enabled sources like `app/discovery.js` and keeps the result in `suggestions.json`.
+
+- `GET /api/suggestions?device=ID&name=NAME&finds=1` says that this device has **Discover new music** on, and returns `{ v, at, finder, finders, looking, releases, suggestions }`. `finds=1`: this device could look itself. `looking`: ask again in half a minute, or wait for the live line.
+- `POST /api/suggestions { device, finder }` chooses who looks: `home` or the ID of a computer that said `finds=1`.
+- `POST /api/suggestions { device, found: { releases, suggestions } }` is the chosen computer's result. Any other device gets a 409.
+- `DELETE /api/suggestions?device=ID` when the setting is turned off or the device leaves. With no device left, the home stops looking and forgets what it found.
+
+The home looks every four hours, tries again after half an hour when no source answered, and takes over when a chosen computer has sent nothing for a day. Nothing runs when no device has asked for 30 days. The live line says `suggestions` when there is something new. `POST /api/discover` answers with the prepared songs while they are recent, so older apps profit too.
+
 ## One profile you can see (December 2026)
 
 Every device paired with the same home already adds to one profile. These rules make that visible and cover the signals that used to stay on one device.

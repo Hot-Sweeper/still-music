@@ -1,5 +1,6 @@
 package app.still.music
 
+import app.still.music.listen.Goosebumps
 import app.still.music.listen.ListenMeter
 import app.still.music.listen.Listening
 import app.still.music.listen.ListeningProfile.Companion.DAY
@@ -52,10 +53,10 @@ object Stats {
         HashMap<String, Long>(all.size).apply { for ((id, st) in all) if (st[2] > 0) put(id, st[2]) }
     }
 
-    fun taste(id: String, liked: Boolean): SoundSpace.Taste = synchronized(lock) {
+    fun taste(id: String, liked: Boolean, listed: Boolean = false): SoundSpace.Taste = synchronized(lock) {
         val st = all[id]
         SoundSpace.Taste((st?.get(0) ?: 0).toInt(), (st?.get(1) ?: 0).toInt(), st?.get(2) ?: 0L,
-            liked, tired[id]?.get(0) ?: 0L)
+            liked, tired[id]?.get(0) ?: 0L, listed)
     }
 
     // Only the most recent known skip is needed to detect a pair. This session never leaves memory.
@@ -81,12 +82,15 @@ object Stats {
 
     /**
      * The walk with the mood (docs/mood.md): the same local signals, through the mood ([SoundSpace.radio] `mood`); the
-     * session's skips speak through the mood's own "away", so no `avoid` here. [pool]: the songs it may pick from.
+     * session's skips speak through the mood's own "away", so no `avoid` here. [pool]: the songs it may pick from. [mix]
+     * and [learned]: what the last songs were and what your goosebumps moments say here, for songs Still chooses.
      */
     fun moodRadio(snap: Snapshot, pool: List<SoundSpace.Song>, from: SoundSpace.Song, mood: app.still.music.listen.Mood, count: Int,
-                  keep: Set<String>, dice: Double, random: () -> Double = { Math.random() }): List<String> =
+                  keep: Set<String>, dice: Double, random: () -> Double = { Math.random() },
+                  mix: SoundSpace.Mix = SoundSpace.Mix(), learned: Goosebumps.Learned? = null): List<String> =
         SoundSpace.radio(from, pool, count, keep, tasteOf(snap), emptyList(), now = Profile.clock(), random = random,
-            affinity = Recommendations.result.scores, explore = exploring, mood = mood, dice = dice).map { it.id }
+            affinity = Recommendations.result.scores, explore = exploring, mood = mood, dice = dice, mix = mix,
+            gain = learned?.let { l -> { t -> Goosebumps.GAIN * l.gain(t) } }).map { it.id }
 
     /** A walk without the mood over [pool] (a probe's: songs just off the mood's energy), with the same local signals. */
     fun plainRadio(snap: Snapshot, pool: List<SoundSpace.Song>, from: SoundSpace.Song, count: Int, keep: Set<String>): List<String> =
@@ -99,7 +103,7 @@ object Stats {
             affinity = Recommendations.result.scores, explore = exploring).map { it.id }.filter { it in snap.byId }
 
     /** radioOpts: this device's taste, and the last eight songs skipped this session. */
-    fun tasteOf(lib: Snapshot): (SoundSpace.Song) -> SoundSpace.Taste = { t -> taste(t.id, t.id in lib.liked) }
+    fun tasteOf(lib: Snapshot): (SoundSpace.Song) -> SoundSpace.Taste = { t -> taste(t.id, t.id in lib.liked, t.id in lib.listed) }
     fun avoid(space: Listening.Space): List<SoundSpace.Song> = avoidIds().mapNotNull { space.byId[it] }
     fun avoidIds(): Set<String> = synchronized(lock) {
         val now = Profile.clock()

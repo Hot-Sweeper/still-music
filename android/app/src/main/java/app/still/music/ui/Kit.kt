@@ -425,7 +425,7 @@ internal fun SongCover(
         } else if (t?.peaks?.isNotEmpty() == true) {
             Waveform(t.peaks!!, th.c.text.copy(alpha = 0.55f), Modifier.fillMaxSize())
         } else {
-            BasicText((t?.title ?: "").trim().take(1).uppercase(), style = ThemeType.heading.copy(color = th.c.muted, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight(600)))
+            InkLetter((t?.title ?: "").trim().take(1).uppercase(), style = ThemeType.heading.copy(color = th.c.muted, fontSize = (size.value * 0.36f).sp, fontWeight = FontWeight(600)))
         }
         overlay()
     }
@@ -517,10 +517,12 @@ fun PlaylistCover(pl: Playlist, tracks: List<Track>, size: Dp, modifier: Modifie
 
 /** A quiet tile with a glyph: Liked songs, All songs, Albums. */
 @Composable
-fun GlyphTile(glyph: StillGlyph, size: Dp, modifier: Modifier = Modifier, radius: Dp = 7.dp, fill: Color? = null, tint: Color? = null) {
+fun GlyphTile(glyph: StillGlyph, size: Dp, modifier: Modifier = Modifier, radius: Dp = 7.dp, fill: Color? = null, tint: Color? = null,
+    /** Around the glyph alone (Liked songs' gem taking a like in). */
+    glyphModifier: Modifier = Modifier) {
     val th = LocalStill.current
     Box(modifier.size(size).clip(rounded(radius)).background(fill ?: th.c.text.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-        TileGlyph(glyph, tint ?: th.c.text, size * glyphShare(glyph))
+        TileGlyph(glyph, tint ?: th.c.text, size * glyphShare(glyph), glyphModifier)
     }
 }
 
@@ -532,12 +534,12 @@ private val tileParsed = HashMap<StillGlyph, Path>()
  * stroke width is the tile's; the glyph is the shared one.
  */
 @Composable
-private fun TileGlyph(glyph: StillGlyph, color: Color, size: Dp) {
+private fun TileGlyph(glyph: StillGlyph, color: Color, size: Dp, modifier: Modifier = Modifier) {
     val stroke = tileStroke(glyph)
     val fade = glyphFade(color, glyph.fill && stroke > 0f)
     val ink = if (fade < 1f) color.copy(alpha = 1f) else color
     Spacer(
-        Modifier.size(size).faded(fade).drawWithCache {
+        modifier.size(size).faded(fade).drawWithCache {
             val u = this.size.width / 24f
             val p = Path().apply {
                 addPath(tileParsed.getOrPut(glyph) { PathParser().parsePathString(glyph.path).toPath() })
@@ -569,14 +571,20 @@ internal fun tileStroke(glyph: StillGlyph) = when (glyph) {
 
 /** A round icon button: clipped round so its touch light is round, presses to 0.93. */
 @Composable
-fun IconButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, enabled: Boolean = true, press: StillPress = StillRipple, content: @Composable BoxScope.() -> Unit) {
+fun IconButton(description: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, enabled: Boolean = true, press: StillPress = StillRipple,
+    /** The glyph travels briefly this way per press, then returns even while held (back left, the save arrow down). */
+    nudgeX: Dp = 0.dp, nudgeY: Dp = 0.dp,
+    content: @Composable BoxScope.() -> Unit) {
     val source = remember { MutableInteractionSource() }
     Box(
         modifier.size(size).pressable(source, StillTokens.pressScale).clip(CircleShape)
             .clickable(source, press, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center, content = content,
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        if (nudgeX == 0.dp && nudgeY == 0.dp) content()
+        else Box(Modifier.pressNudge(source, nudgeX, nudgeY), contentAlignment = Alignment.Center, content = content)
+    }
 }
 
 /**

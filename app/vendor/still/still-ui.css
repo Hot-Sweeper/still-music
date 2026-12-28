@@ -240,7 +240,7 @@
 .st-wc-max.st-restore .st-wc-back { opacity: 1; transform: none; }
 .st-wc-max.st-restore:hover .st-wc-front { transform: translate(-2px, 2px) scale(.82); }
 .st-wc-max.st-restore:hover .st-wc-back { transform: translate(.7px, -.7px); }
-.st-wc-utility .st-wc-stage { position: relative; width: calc(21px * var(--st-unzoom)); height: calc(21px * var(--st-unzoom)); display: grid; place-items: center; transition: transform var(--still-dur-press-out) var(--still-ease-out-strong); }
+.st-wc-utility .st-wc-stage { position: relative; width: calc(20px * var(--st-unzoom)); height: calc(20px * var(--st-unzoom)); display: grid; place-items: center; transition: transform var(--still-dur-press-out) var(--still-ease-out-strong); }
 .st-wc-utility .st-wc-stage svg { width: calc(20px * var(--st-unzoom)); height: calc(20px * var(--st-unzoom)); }
 .st-wc-utility:hover .st-wc-stage { transform: scale(1.08); }
 
@@ -250,22 +250,26 @@
    sits in is the control: put aria-checked on the row (or the switch). */
 @property --st-k { syntax: '<number>'; inherits: true; initial-value: 0; }
 .st-switch {
+  --st-px: var(--st-layout-zoom, 1);
+  --st-dw: calc(round(var(--st-switch-w) * var(--st-px), 1px) / var(--st-px));
+  --st-dh: calc(round(var(--st-switch-h) * var(--st-px), 1px) / var(--st-px));
+  --st-dgap: calc(round(2px * var(--st-px), 1px) / var(--st-px));
   --st-k: 0;
   --st-grow: 0px;
   position: relative; flex: none;
-  width: var(--st-switch-w); height: var(--st-switch-h);
+  width: var(--st-dw); height: var(--st-dh);
   border-radius: calc(var(--st-switch-h) / 2);
   background: color-mix(in srgb, var(--still-switch-on) clamp(0%, calc(var(--st-k) * 100%), 100%), var(--st-track));
   transition: --st-k var(--still-dur-segment-slide) var(--still-ease-overshoot);
   touch-action: pan-y;
 }
 .st-switch-knob {
-  position: absolute; top: 2px; left: 2px;
-  width: calc(var(--st-switch-h) - 4px + var(--st-grow)); height: calc(var(--st-switch-h) - 4px);
+  position: absolute; top: var(--st-dgap); left: var(--st-dgap);
+  width: calc(var(--st-dh) - 2 * var(--st-dgap) + var(--st-grow)); height: calc(var(--st-dh) - 2 * var(--st-dgap));
   border-radius: calc(var(--st-switch-h) / 2);
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-  translate: calc(var(--st-k) * (var(--st-switch-w) - var(--st-switch-h) - var(--st-grow))) 0;
+  translate: calc(var(--st-k) * (var(--st-dw) - var(--st-dh) - var(--st-grow))) 0;
   transition: width var(--still-dur-peek-exit) var(--still-ease-out);
 }
 :is([aria-checked="true"] > .st-switch, .st-switch[aria-checked="true"]) { --st-k: 1; }
@@ -976,17 +980,20 @@ div.st-settings-row.st-device:active { scale: 1; }
    so it moves by p * k - k/2 (a percentage in translate is of the knob). */
 .st-range {
   --p: 0%; --r: 2px; --k: 12px;
+  --st-slider-line: calc(round(4px * var(--st-layout-zoom, 1), 2px) / var(--st-layout-zoom, 1));
+  --st-slider-frame: calc(round(up, var(--k) * var(--st-layout-zoom, 1), 2px) / var(--st-layout-zoom, 1));
+  --st-slider-aa: calc(.5px / var(--st-pixel-ratio, 1));
   --fill: color-mix(in srgb, var(--still-text) 86%, var(--still-canvas));
   --played: radial-gradient(circle var(--r) at calc(var(--p) - var(--r)) 50%, var(--fill) calc(var(--r) - .6px), transparent var(--r)),
     linear-gradient(90deg, var(--fill) calc(var(--p) - var(--r)), var(--st-track) calc(var(--p) - var(--r)));
   width: 100%; min-width: 0; height: 22px; margin: 0;
   appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; touch-action: pan-y;
 }
-.st-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--played); }
+.st-range::-webkit-slider-runnable-track { height: var(--st-slider-line); border-radius: 2px; background: var(--played); }
 .st-range:hover { --fill: var(--still-text); }
 .st-range::-webkit-slider-thumb {
-  -webkit-appearance: none; width: var(--k); height: var(--k); margin-top: calc(2px - var(--k) / 2); border-radius: 50%;
-  background: var(--still-text); translate: calc(var(--p) - var(--k) / 2) 0;
+  -webkit-appearance: none; width: var(--st-slider-frame); height: var(--st-slider-frame); margin-top: calc((var(--st-slider-line) - var(--st-slider-frame)) / 2); border-radius: 50%;
+  background: radial-gradient(circle at center, var(--still-text) calc(var(--k) / 2 - var(--st-slider-aa)), transparent calc(var(--k) / 2 + var(--st-slider-aa))); translate: calc(var(--p) - var(--st-slider-frame) / 2) 0;
   transition: scale var(--still-dur-press-out) var(--still-ease-out-strong);
 }
 .st-range:active::-webkit-slider-thumb { scale: 1.2; transition-duration: var(--still-dur-press-in); }
@@ -1342,3 +1349,8 @@ div.st-settings-row.st-device:active { scale: 1; }
   /* Nothing hides there: a scrollbar stands as long as there is something to scroll. */
   :is([data-still-bars] :is(.st-scroll, .st-scroll-bar, .st-scroll-bar *), .st-scroll, .st-scroll-bar)::-webkit-scrollbar-thumb { forced-color-adjust: none; background-color: CanvasText; }
 }
+
+/* Short words share a visual middle, independent of empty font leading. */
+.st-ink-label { display: block; position: relative; left: var(--st-ink-x, 0px); text-box-trim: trim-both; text-box-edge: cap alphabetic; }
+.st-ink-label[data-lower] { text-box-edge: ex alphabetic; }
+

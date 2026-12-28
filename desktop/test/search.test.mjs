@@ -99,12 +99,37 @@ test('no tile is found that the row has no room for: Tab would land on one nobod
 });
 
 test('the row is drawn anew when the page has room for more or fewer tiles, and only then', () => {
-  const env = { phone: () => env.narrow, SEARCH: { room: 6 }, tiles: {}, drawn: 0, render: () => env.drawn++ };
-  env.$ = (s) => (s === '#view' ? { clientWidth: env.width } : env.tiles);
+  const env = { phone: () => env.narrow, SEARCH: { room: 6 }, LINE_FILL: { room: 0 }, tiles: {}, drawn: 0, render: () => env.drawn++ };
+  env.$ = (s) => (s === '#view' ? { clientWidth: env.width } : s === '#view .shelf.one' ? env.shelf : env.tiles);
   const { refitTiles } = run(['tileRoom', 'refitTiles'], env);
   const at = (width, more) => { Object.assign(env, { width, drawn: 0, narrow: false, tiles: {} }, more); refitTiles(); return env.drawn; };
   assert.deepEqual([at(1191), at(1100), at(765), at(1500)], [0, 0, 1, 1]);
   assert.deepEqual([at(765, { tiles: null }), at(765, { narrow: true })], [0, 0], 'no such row on this page, or the phone\'s layout');
+  // Home's rows filled to the end of the line: drawn anew for another room, never when none depends on it.
+  const home = (width, room, shelf = {}) => at(width, { tiles: null, shelf, LINE_FILL: { room } });
+  assert.deepEqual([home(1191, 6), home(1500, 6), home(1500, 0), home(1500, 6, null), home(9000, 24)], [0, 1, 0, 0, 0]);
   const page = fs.readFileSync(new URL('../../app/app.js', import.meta.url), 'utf8');
   assert.match(page, /new ResizeObserver\(\(\) => \{ fitHero\(\); refitTiles\(\); fitShelves\(\); \}\)\.observe\(\$\('#view'\)\)/);
+});
+
+test('Home\'s rows of found songs say they depend on the room whenever another width would fill them otherwise', async () => {
+  const { songsSeen } = await import('../../app/match.js');
+  const song = (id) => ({ id, title: 'Song ' + id, artist: 'Artist ' + id });
+  const own = Array.from({ length: 30 }, (_, i) => song('own' + i));
+  const env = {
+    LINE_FILL: { room: 0 }, songsSeen, phone: () => false, width: 1007, $: () => ({ clientWidth: env.width }),
+    S: { byId: new Map(own.map((t) => [t.id, t])) }, isArchived: () => false, mineOf: () => null, foundId: (x) => 'web:' + x.id,
+    rec: { picks: own.map((t) => t.id), suggestions: [], releases: [], known: () => false, profile: { blocked: () => false, restPreview: () => false, downranked: () => false } },
+    WEB: { songs: new Map() }, previewOf: (x) => ({ id: 'web:' + x.id }), imgCover: () => '', cover: () => '', T: {}, REC: { picks: 'For you', releases: 'New', discover: 'Might like' },
+    tile: (o) => o.t, homeShelf: (title, tiles) => tiles,
+  };
+  const { recommendations, tileRoom } = run(['tileRoom', 'songsOnce', 'recommendations'], env);
+  const at = (width, found) => { Object.assign(env, { width }); env.rec.suggestions = found; const r = recommendations('shelf one'); return [env.LINE_FILL.room, r.discover.length]; };
+  const found = (n) => Array.from({ length: n }, (_, i) => song('f' + i));
+  assert.equal(tileRoom(1007), 5);
+  // Six found in a row of five: full now, yet a wider window needs the next own picks.
+  assert.deepEqual(at(1007, found(6)), [5, 6]);
+  assert.deepEqual(at(1600, found(6)), [9, 9]);
+  assert.deepEqual(at(1600, found(24)), [0, 24], 'a full 24 fills every width');
+  assert.deepEqual(at(1600, []), [0, 0], 'nothing found, no row');
 });

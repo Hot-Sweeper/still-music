@@ -199,7 +199,7 @@ class NowFeelTest {
         rule.mainClock.autoAdvance = true
         // The press spoke as the finger landed; lifting adds nothing (still-ecosystem DESIGN.md: a tap on press).
         assertEquals(listOf("Tick"), haptics().drop(before))
-        assertEquals(2.5f, PressFeel.NUDGE_DP, 0f)
+        assertEquals(1.5f, PressFeel.NUDGE_DP, 0f)
         assertTrue(PressFeel.SQUASH_SMALL < 1f && PressFeel.SQUASH_SMALL > 0.8f)
     }
 

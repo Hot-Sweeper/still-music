@@ -18,7 +18,8 @@ test('skip resistance, bounded repeats and multiple artists', () => {
     { id: 'other', v: [0,1], fresh: true },
   ];
   const result = recommend(rows);
-  assert.deepEqual(result.picks, ['a','b','near']);
+  // Two by one artist first; the third only fills the row.
+  assert.deepEqual(result.picks, ['a','b','near','c']);
   assert.ok(Math.abs(new Map(result.scores).get('a') - Math.SQRT1_2) < 1e-6);
   assert.deepEqual(recommend(rows.slice(1)).scores, []);
   assert.deepEqual(recommend([]).picks, []);

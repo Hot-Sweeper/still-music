@@ -219,18 +219,22 @@ class QueueMoodTest {
     }
 
     @Test fun freeplayContinuesFromTheLastManualEntry() {
-        Playback.startHere(listOf("A0", "A1", "A2"), 0, "Freeplay", free = true, shuffle = false)
-        until { ids() == listOf("A0", "A1", "A2") }
+        // Three ahead. Still may put its own picks in their place as soon as the song begins: whichever stand there then.
+        Playback.startHere(listOf("A0", "A1", "A2", "A3"), 0, "Freeplay", free = true, shuffle = false)
+        until { ids().size == 4 && ids().first() == "A0" && MoodTree.tree?.entry == keys().first() }
+        advance(100)
+        val start = ids().drop(1)
+        val old = keys().drop(1)
         Playback.addToQueue("B0")
-        until { player.mediaItemCount == 4 }
+        until { player.mediaItemCount == 5 }
         advance(400)
         Playback.addToQueue("B1")
-        until { player.mediaItemCount == 5 }
+        until { player.mediaItemCount == 6 }
         advance(599)
-        assertEquals(listOf("A0", "B0", "B1", "A1", "A2"), ids())
+        assertEquals(listOf("A0", "B0", "B1") + start, ids())
         // Then Freeplay's songs after yours are picked again from where yours leave off: three ahead, all of their sound.
         advance(1)
-        until { ids().size == 6 && ids().take(3) == listOf("A0", "B0", "B1") && "A1" !in ids() }
+        until { ids().size == 6 && ids().take(3) == listOf("A0", "B0", "B1") && keys().none { it in old } }
         assertTrue(ids().drop(3).all { it.startsWith("B") })
         advance(100)
         assertEquals(ids().drop(1), Playback.upNext.map { it.id })

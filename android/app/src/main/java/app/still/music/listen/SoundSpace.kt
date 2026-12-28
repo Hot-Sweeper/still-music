@@ -60,10 +60,10 @@ object SoundSpace {
         /** 0 calm to 1 intense, this song's place in the library (prepareFeel); null without a feel. */
         var energy: Double? = null; internal set
         /** songKey and firstArtist, worked out once: a radio asks for them tens of thousands of times. */
-        internal val key: String by lazy(LazyThreadSafetyMode.PUBLICATION) { "${firstArtist(artist)}|${app.still.music.Match.normalize(title)}" }
+        internal val key: String by lazy(LazyThreadSafetyMode.PUBLICATION) { "${firstArtist(artist)}|${app.still.music.SongMatch.songName(title)}" }
         internal val first: String by lazy(LazyThreadSafetyMode.PUBLICATION) { firstArtist(artist) }
-        /** Its title as songKey folds it (sound.js plainText), for [SAME_SOUND]. */
-        internal val plainTitle: String by lazy(LazyThreadSafetyMode.PUBLICATION) { app.still.music.Match.normalize(title) }
+        /** Its name whatever its version (sound.js songName), for [SAME_SOUND]. */
+        internal val plainTitle: String by lazy(LazyThreadSafetyMode.PUBLICATION) { app.still.music.SongMatch.songName(title) }
     }
 
     fun dot(a: FloatArray, b: FloatArray): Double { var s = 0.0; for (i in a.indices) s += a[i].toDouble() * b[i]; return s }
@@ -94,15 +94,17 @@ object SoundSpace {
     /** Two files of the same recording (an mp3 and a wav, a re-render). */
     private fun sameSong(a: Song, b: Song) = dot(a.v!!, b.v!!) > 0.93
 
-    /** Closest songs, without near duplicates. */
+    /** Closest songs, without near duplicates and other versions of one song. */
     fun similar(seed0: Song?, tracks: List<Song>, n: Int = 6): List<Song> {
         val seed = seed0 ?: return emptyList()
         val sv = seed.v ?: return emptyList()
         val ranked = tracks.filter { it.id != seed.id && it.v != null }.map { it to dot(sv, it.v!!) }.sortedByDescending { it.second }
         val out = ArrayList<Song>()
+        val seen = app.still.music.SongMatch.Seen().apply { add(seed.title, seed.artist) }
         for ((t) in ranked) {
-            if (sameSong(t, seed) || out.any { sameSong(it, t) }) continue
+            if (seen.has(t.title, t.artist) || sameSong(t, seed) || out.any { sameSong(it, t) }) continue
             out += t
+            seen.add(t.title, t.artist)
             if (out.size >= n) break
         }
         return out
@@ -143,11 +145,34 @@ object SoundSpace {
     /** One song whatever its version: "Limousine" and "Limousine (Slowed)" are one. */
     fun songKey(t: Song) = t.key
 
-    /** How this device listens to a song (app.js taste): plays, skips, when it last played (ms), liked. */
-    class Taste(val plays: Int, val skips: Int, val last: Long, val liked: Boolean, val tired: Long = 0)
+    /** How this device listens to a song (app.js taste): plays, skips, when it last played (ms), liked, in a playlist of yours. */
+    class Taste(val plays: Int, val skips: Int, val last: Long, val liked: Boolean, val tired: Long = 0, val listed: Boolean = false)
 
-    // Liked songs help shape the profile. After about two in five picks they need a better fit to win.
-    private const val LIKED_SHARE = .4
+    /** What a song is to you (sound.js kindOf): never heard here, an old gem (yours, not liked, long not heard), liked or known. */
+    enum class Kind { New, Gem, Liked, Known }
+    private const val NEW_SHARE = .3
+    private const val GEM_SHARE = .2
+    private const val GEM_REST = 21 * 86_400_000L
+    /** What a new song or an old gem is worth while its share is not reached. */
+    private const val WANT = .12
+    internal fun kindOf(me: Taste?, now: Long): Kind = when {
+        me?.liked == true -> Kind.Liked
+        me != null && (me.listed || me.plays > 0) -> if (now - me.last > GEM_REST) Kind.Gem else Kind.Known
+        else -> Kind.New
+    }
+    /** What the songs before were, so the shares hold over a session and not only within one plan. */
+    class Mix(val n: Int = 0, val liked: Int = 0, val new: Int = 0, val gem: Int = 0)
+    /** The last ten of [songs], newest last (sound.js mixOf): taste tells it after they played, so one played once was new. */
+    internal fun mixOf(songs: List<Song>, taste: (Song) -> Taste?): Mix {
+        val kinds = songs.takeLast(10).map { t ->
+            val me = taste(t)
+            if (me?.liked == true) Kind.Liked else if ((me?.plays ?: 0) > 1) Kind.Known else if (me?.listed == true) Kind.Gem else Kind.New
+        }
+        return Mix(kinds.size, kinds.count { it == Kind.Liked }, kinds.count { it == Kind.New }, kinds.count { it == Kind.Gem })
+    }
+
+    // Liked songs help shape the profile. After about three in ten picks they need a far better fit to win.
+    private const val LIKED_SHARE = .3
     private const val EXPLORE_LIKED = .15
     internal fun likedRoom(liked: Int, picked: Int, explore: Boolean = false): Boolean {
         val share = if (explore) EXPLORE_LIKED else LIKED_SHARE
@@ -164,8 +189,9 @@ object SoundSpace {
      *  - Continuity: each song sounds like the seed and the one before it; the seed's pull fades (4 % a song).
      *  - Small steps (the iso principle): energy follows a path from the seed's over six songs to the seed's
      *    energy nudged by the hour; neighbours rarely differ by more than 0.15; tempos that fit are preferred.
-     *  - Familiar with some new: about 7 in 10 songs you know, 3 in 10 barely heard; a song heard today or in
-     *    the last days waits; songs skipped early often come less, liked ones a little more up to [LIKED_SHARE].
+     *  - Familiar with some new: three in ten never heard here, two in ten old gems ([kindOf]); a song heard today or in
+     *    the last days waits; songs skipped early often come less, liked ones a little more up to [LIKED_SHARE]. [mix]
+     *    says what the last songs were, so these shares hold over a session (mostly only a plan's first song ever plays).
      *  - Variety: no other version of a song already in, the same artist not within two songs, and away from
      *    what was skipped this session.
      * `taste` gives how this device listens to a song, `avoid` the songs skipped this session.
@@ -182,7 +208,7 @@ object SoundSpace {
         hour: Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY),
         now: Long = System.currentTimeMillis(), random: () -> Double = { Math.random() },
         affinity: Map<String, Double> = emptyMap(), explore: Boolean = false,
-        mood: Mood? = null, dice: Double? = null,
+        mood: Mood? = null, dice: Double? = null, mix: Mix = Mix(), gain: ((Song) -> Double)? = null,
     ): List<Song> {
         val seed = seed0 ?: return emptyList()
         val sv = seed.v ?: return emptyList()
@@ -204,13 +230,15 @@ object SoundSpace {
         // The same title by another name is the same song when it sounds the same (one upload credited twice).
         val titles = HashMap<String, FloatArray>().apply { put(seed.plainTitle, sv) }
         val out = ArrayList<Song>()
-        var prev = seed; var fresh = 0; var liked = 0
+        var prev = seed; var fresh = mix.new; var liked = mix.liked; var gems = mix.gem
         while (out.size < n && pool.isNotEmpty()) {
             val k = out.size; val pull = .6 * .96.pow(k)
             // The energy path: from the seed to the goal over six songs, then held there.
             val target = if (goal == null) null else if (mood != null) goal else seed.energy!! + (goal - seed.energy!!) * min(1.0, (k + 1) / 6.0)
-            val wantNew = fresh < Math.round((k + 1) * (if (explore) .7 else .3))
-            val roomLiked = likedRoom(liked, k, explore)
+            val far = mix.n + k
+            val wantNew = fresh < Math.round((far + 1) * (if (explore) .7 else NEW_SHARE))
+            val wantGem = gems < Math.round((far + 1) * GEM_SHARE)
+            val roomLiked = likedRoom(liked, far, explore)
             val pv = prev.v!!
             var best = -1; var bestScore = Double.NEGATIVE_INFINITY; var bestTier = 3
             for (i in pool.indices) {
@@ -230,22 +258,19 @@ object SoundSpace {
                 val pe = prev.energy
                 if (pe != null && te != null) s -= .4 * max(0.0, abs(te - pe) - .15)
                 s += .20 * (affinity[t.id] ?: 0.0)
+                if (gain != null) s += gain(t)
                 val me = taste(t)
-                val isNew = me == null || (me.plays == 0 && !me.liked)
+                val kind = kindOf(me, now)
                 if (me != null) {
                     if (t.id !in affinity) s -= .2 * ((me.skips + .5) / (me.plays + me.skips + 2) - .25)
-                    if (me.liked) s += if (roomLiked) .05 else -.15
+                    if (me.liked) s += if (roomLiked) .1 else -.3
                     val days = if (me.last != 0L) (now - me.last) / 864e5 else Double.POSITIVE_INFINITY
                     if (days < 1) s -= .12 else if (days < 3) s -= .05
                     s -= .3 * tiredFor(me.tired, now)
                     if (explore && me.plays >= 3) s -= .06
                 }
-                s += when {
-                    isNew && wantNew -> if (explore) .1 else .04
-                    isNew -> -.02
-                    wantNew -> 0.0
-                    else -> .02
-                }
+                if (kind == Kind.New) s += if (wantNew) WANT else -.02
+                else if (kind == Kind.Gem && wantGem) s += WANT
                 val a = t.first
                 if (a.isNotEmpty()) {
                     val back = artists.lastIndexOf(a)
@@ -262,9 +287,7 @@ object SoundSpace {
             songs += songKey(prev)
             if (prev.plainTitle.isNotEmpty()) titles[prev.plainTitle] = prev.v!!
             artists += prev.first
-            val me = taste(prev)
-            if (me == null || (me.plays == 0 && !me.liked)) fresh++
-            if (me?.liked == true) liked++
+            when (kindOf(taste(prev), now)) { Kind.New -> fresh++; Kind.Gem -> gems++; Kind.Liked -> liked++; Kind.Known -> {} }
         }
         return out
     }

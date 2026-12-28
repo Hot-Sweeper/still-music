@@ -570,6 +570,12 @@ object Sync {
     /** A song's drawn cover at home (no artwork: drawn once by a computer, the same picture on every device); `at` names the drawing, so a new one is fetched anew. */
     fun drawnUrl(id: String, at: Long) = "${base}/api/songs/${Home.enc(id)}/drawn?a=$at&t=${Home.enc(token.orEmpty())}"
 
-    /** For screenshot tests: a connected home without any network. */
-    fun pretend(n: String, songs: Int, at: String = "https://home.invalid", key: String = "test") { base = at; name = n; token = key; homeSongs = songs; syncedAt = System.currentTimeMillis() - 120_000 }
+    /**
+     * For tests: a connected home without any network, with nothing in flight. A request an earlier test left
+     * open never answers (its reply went to a main looper that was reset), so it must not keep this one busy.
+     */
+    fun pretend(n: String, songs: Int, at: String = "https://home.invalid", key: String = "test") {
+        base = at; name = n; token = key; homeSongs = songs; syncedAt = System.currentTimeMillis() - 120_000
+        exchanging = false; pulling = false; sending = 0; again = false; pendingRevision = 0L
+    }
 }

@@ -9,6 +9,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import app.still.music.listen.Goosebumps
 import app.still.music.listen.Listening
 import app.still.music.listen.Mood
 import app.still.music.listen.Mood.How
@@ -137,7 +138,9 @@ internal class Tree(val entry: String, val id: String, val skip: List<MediaItem>
 /** What a skip plays now, for every way to skip and for the screens (the cover's peek). On the main thread. */
 internal object MoodTree {
     @Volatile var tree: Tree? = null
-        internal set(v) { field = v; alt = v?.first }
+        internal set(v) { field = v; alt = v?.first; onChange?.invoke() }
+    /** The skip path changed: the media session names the song Next really brings (SessionCard). */
+    @Volatile internal var onChange: (() -> Unit)? = null
     /** The skip path's first song (its cover is fetched with the next one's). */
     var alt by mutableStateOf<String?>(null); private set
     /** The song the screens showed for the press under way (a cover or the pill let go), and when. */
@@ -457,15 +460,20 @@ internal class QueuePicks(private val current: () -> ExoPlayer?) {
             val pool = poolOf(snap, space, mode == Mode.Free)
             val keep = (kept.takeLast(40) + snap.history.take(30)).toSet()
             val n = window.size + extra
-            val probe = mode != Mode.Ordered && branches && ahead.isEmpty() && MoodSession.probeAllowed(heardEvents, curProbe) && Math.random() < MoodNumbers.PROBE_CHANCE
-            fun path(ev: List<Mood.Event>, safest: Boolean, probe: Boolean): List<MediaItem> =
+            val moments = if (mode == Mode.Ordered) emptyList() else ShuffleMemory.moments()
+            val may = mode != Mode.Ordered && branches && ahead.isEmpty() && MoodSession.probeAllowed(heardEvents, curProbe)
+            // It stands here as it stood before a moment that gave goosebumps: a song that does what that one did.
+            val leap = may && moments.isNotEmpty() && Math.random() < Goosebumps.LEAP_CHANCE &&
+                (Goosebumps.Learned.of(heardEvents, moments) { space.byId[it] }?.fit ?: 0.0) >= Goosebumps.LEAP_FROM
+            val probe = may && !leap && Math.random() < MoodNumbers.PROBE_CHANCE
+            fun path(ev: List<Mood.Event>, safest: Boolean, probe: Boolean, leap: Boolean = false): List<MediaItem> =
                 if (mode == Mode.Ordered) reorder(snap, space, ev, windowItems, cur)
-                else walk(snap, space, pool, ev, n, keep, cur, kept, mode, safest, probe).let { (ids, risky) ->
+                else walk(snap, space, pool, ev, n, keep, cur, kept, mode, safest, probe, moments, leap).let { (ids, risky) ->
                     ids.mapIndexedNotNull { i, id ->
                         PlaybackService.resolve(app, PlaybackService.item(id, auto = (mode == Mode.Auto || (mode == Mode.Radio && i >= radioCount)), probe = i == 0 && id == risky))
                     }
                 }
-            val heard = path(heardEvents, safest = false, probe = probe)
+            val heard = path(heardEvents, safest = false, probe = probe, leap = leap)
             val skip = if (branches) path(skipEvents, safest = curProbe, probe = false) else emptyList()
             Perf.log("mood plan ${android.os.SystemClock.uptimeMillis() - t0}ms: ${pool.size} songs, $n ahead, two paths $branches")
             app.main.post {
@@ -527,7 +535,8 @@ internal class QueuePicks(private val current: () -> ExoPlayer?) {
      * radio from the song before.
      */
     private fun walk(snap: Snapshot, space: Listening.Space, pool: List<SoundSpace.Song>, events: List<Mood.Event>, n: Int, keep: Set<String>,
-                     cur: String, kept: List<String>, mode: Mode, safest: Boolean, probe: Boolean): Pair<List<String>, String?> {
+                     cur: String, kept: List<String>, mode: Mode, safest: Boolean, probe: Boolean,
+                     moments: List<Goosebumps.Moment>, leap: Boolean): Pair<List<String>, String?> {
         if (n <= 0) return emptyList<String>() to null
         val mood = Mood.of(events) { space.byId[it] }
         if (mood == null) {
@@ -538,8 +547,10 @@ internal class QueuePicks(private val current: () -> ExoPlayer?) {
         val seed = events.lastOrNull { it.how != How.Skipped && space.byId[it.id]?.v != null }?.let { space.byId[it.id] }
             ?: space.byId[cur]?.takeIf { it.v != null } ?: return emptyList<String>() to null
         val skip = keep + events.map { it.id } + cur
-        val lib = MoodPick.Lib({ space.byId[it] }, Stats.tasteOf(snap), Recommendations.result.scores, Stats.exploring, Profile.clock())
-        return MoodPick.pick(events, n, mood, seed, pool, lib, skip, setOf(cur) + listOfNotNull(events.lastOrNull()?.id), safest, probe)
+        val taste = Stats.tasteOf(snap)
+        val lib = MoodPick.Lib({ space.byId[it] }, taste, Recommendations.result.scores, Stats.exploring, Profile.clock(),
+            Goosebumps.Learned.of(events, moments) { space.byId[it] }, SoundSpace.mixOf(events.mapNotNull { space.byId[it.id] }, taste))
+        return MoodPick.pick(events, n, mood, seed, pool, lib, skip, setOf(cur) + listOfNotNull(events.lastOrNull()?.id), safest, probe, leap = leap)
     }
 
     /**

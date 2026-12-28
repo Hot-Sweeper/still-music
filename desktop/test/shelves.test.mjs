@@ -30,3 +30,12 @@ test('Show all is there only where a row has more', () => {
   fit([row([0, 220], all), row([0, 0], few)], { base: true });
   assert.deepEqual([all.hidden, few.hidden], [false, true]);
 });
+
+test('a cover fading out stays outside keyboard focus while shelves are fitted again', () => {
+  const shelf = row([0, 0, 220]);
+  const leaving = { offsetTop: 0, inert: true, classList: { contains: c => c === 'swap-ghost' } };
+  shelf.children.splice(1, 0, leaving);
+  fit([shelf]);
+  assert.equal(leaving.inert, true);
+  assert.deepEqual(shelf.children.filter(t => t !== leaving).map(t => t.inert), [false, false, true]);
+});

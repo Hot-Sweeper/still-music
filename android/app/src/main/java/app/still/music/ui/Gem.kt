@@ -17,6 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -151,6 +152,34 @@ fun Modifier.gemRing(play: GemPlay, color: Color, box: Dp? = null): Modifier = d
     drawCircle(color, r, center, alpha = alpha, style = Stroke(line))
 }
 
+/** Liked songs' gem taking a like in: a moment after the like's own gem, it grows a little and settles. */
+internal object TakenMotion {
+    /** The like's own gem leads; this one follows this much later (ms). */
+    const val DELAY_MS = 120L
+    /** It grows to this in [GROW_MS], uniformly (the gem never squashes), then settles on the tear spring. */
+    const val SCALE = 1.08f
+    const val GROW_MS = 120
+}
+
+/**
+ * Library's Liked songs gem takes in every like given (here, from the notification or another device): a small
+ * grow and settle, read in the layer. Nothing on an unlike (its count rolls down) and nothing with less motion.
+ */
+@Composable
+fun Modifier.takesLikes(library: Library): Modifier {
+    val reduced = reducedMotion()
+    val k = remember { Animatable(1f) }
+    LaunchedEffect(library, reduced) {
+        if (reduced) return@LaunchedEffect
+        library.likeMoments.filter { it.on }.collectLatest {
+            kotlinx.coroutines.delay(TakenMotion.DELAY_MS)
+            k.animateTo(TakenMotion.SCALE, tween(TakenMotion.GROW_MS, easing = StillTokens.easeOut))
+            k.animateTo(1f, StillTokens.tearSpring.spec())
+        }
+    }
+    return graphicsLayer { scaleX = k.value; scaleY = k.value }
+}
+
 /** Both the player button and the sheet tile press the stone itself. */
 @Composable
 internal fun GemPress(play: GemPlay, source: MutableInteractionSource) {
@@ -194,9 +223,21 @@ fun RowGem(id: String, modifier: Modifier = Modifier) {
     val play = rememberGemPlay(id, ui.library, "row")
     // Only the gem follows the like; the row around it is not recomposed.
     val liked by remember(id, ui.library) { derivedStateOf { ui.library.isLiked(id) } }
-    if (!liked) return
+    // Unliked, it keeps its shape and gets small to its centre (never back to a dot), then goes.
+    val reduced = reducedMotion()
+    val stay = remember(id) { Animatable(if (liked) 1f else 0f) }
+    var gone by remember(id) { mutableStateOf(!liked) }
+    LaunchedEffect(liked, reduced) {
+        if (liked) { stay.snapTo(1f); gone = false; return@LaunchedEffect }
+        if (!gone) stay.animateTo(0f, if (reduced) tween(GlyphMotion.FADE_MS, easing = StillTokens.easeOut) else tween(GlyphMotion.DISC_CLOSE_MS, easing = StillTokens.easeOut))
+        gone = true
+    }
+    if (gone) return
     val label = stringResource(R.string.liked)
-    Box(modifier.size(24.dp, 48.dp).gemRing(play, th.c.text, box = 30.dp).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        GemGlyph(true, th.c.text, 17.dp, play)
+    Box(modifier.size(24.dp, 48.dp).gemRing(play, th.c.text, box = 30.dp).semantics { if (liked) contentDescription = label }, contentAlignment = Alignment.Center) {
+        GemGlyph(true, th.c.text, 17.dp, play, Modifier.graphicsLayer {
+            val k = stay.value
+            if (reduced) alpha = k else { scaleX = k; scaleY = k; alpha = (k * 3f).coerceAtMost(1f) }
+        })
     }
 }

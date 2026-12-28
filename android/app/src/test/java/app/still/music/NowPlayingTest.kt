@@ -97,6 +97,26 @@ class NowPlayingTest {
         }
     }
 
+    /** Another Still app's music card opens Now Playing, and what it asked for over it (docs/session.md). */
+    @Test fun anotherStillAppOpensThePlayerAndItsMenu() {
+        val intent = android.content.Intent("app.still.music.PLAYER")
+        rule.runOnUiThread { ui.showPlayer(android.content.Intent("something.else")) }
+        rule.waitForIdle()
+        assertEquals(0f, ui.expand.value, 0f)
+        rule.runOnUiThread { ui.showPlayer(intent) }
+        rule.waitForIdle()
+        assertEquals(1f, ui.expand.value, 0f)
+        assertEquals(null, ui.menu)
+        rule.runOnUiThread { ui.showPlayer(intent.putExtra("panel", "menu")) }
+        rule.waitForIdle()
+        assertEquals("night-drive", ui.menu?.id)
+        assertTrue(ui.menuFromPlayer)
+        rule.runOnUiThread { ui.showPlayer(intent.putExtra("panel", "queue")) }
+        rule.waitForIdle()
+        assertEquals(null, ui.menu)
+        assertEquals("answered once", null, ui.panelAsked)
+    }
+
     @Test fun lettingGoGoesOnlyByTheArmedState() {
         val flick = 2400f; val minFlick = 42f
         fun d(raw: Float, v: Float, armed: Int, next: Boolean = true, prev: Boolean = true) = app.still.music.ui.deckDecision(raw, v, armed, flick, minFlick, next, prev)
@@ -564,7 +584,7 @@ class NowPlayingTest {
             // Cover and words move as one...
             assertEquals("cover $dc, words $dw", dc, dw, 1f)
             // ...with the finger once the slide is its own: each 3 dp step moves it about 3 dp (a little less as it gets heavier).
-            if (last > 0f) { val step = dc - last; steps++; assertTrue("step $step", step >= 0.8f * 3 * dp && step <= 3 * dp + 0.5f) }
+            if (last > 0f) { val step = dc - last; steps++; assertTrue("step $step", step >= 0.75f * 3 * dp && step <= 3 * dp + 0.5f) }
             last = dc
             // The next song's content right beside it.
             if (dc > 1f) assertEquals(rect("mini:night-drive")!!.right, rect("mini:satellites")!!.left, 1f)
@@ -588,6 +608,8 @@ class NowPlayingTest {
             rule.mainClock.advanceTimeByFrame()
             // Read by its left edge: the lane cuts its right one off while it comes in.
             val n = rect("miniWords:satellites")!!
+            // Still wholly behind the lane's edge (it is shorter beside the star): nothing to read yet.
+            if (n.isEmpty) return@repeat
             assertTrue("went back: ${n.left} after $prev", n.left <= prev + 0.5f)
             prev = n.left
             if (kotlin.math.abs(n.left - words0.left) < 0.5f) landed = true

@@ -9,15 +9,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 
-/** A home in a throwaway folder. `again`: the folder of one stopped before, started a second time. */
-export async function startHome(t, seed, { again } = {}) {
+/** A home in a throwaway folder. `again`: the folder of one stopped before, started a second time. `env`: more for its environment. */
+export async function startHome(t, seed, { again, env } = {}) {
   const dir = again || await fsp.mkdtemp(path.join(os.tmpdir(), 'still-home-'));
   const music = path.join(dir, 'music'), data = path.join(dir, 'data');
   await fsp.mkdir(music, { recursive: true });
   await seed?.(music, data);
   const port = await freePort();
   const child = spawn(process.execPath, [path.join(HERE, '..', 'home.mjs')], {
-    env: { ...process.env, STILL_MUSIC_DATA: data, STILL_MUSIC_LIBRARY: music, STILL_MUSIC_PORT: String(port), STILL_MUSIC_NAME: 'Test home', STILL_MUSIC_OWNER: 'owner@example.com', STILL_MUSIC_MODELS: path.join(dir, 'models') },
+    env: { ...process.env, STILL_MUSIC_DATA: data, STILL_MUSIC_LIBRARY: music, STILL_MUSIC_PORT: String(port), STILL_MUSIC_NAME: 'Test home', STILL_MUSIC_OWNER: 'owner@example.com', STILL_MUSIC_MODELS: path.join(dir, 'models'), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';

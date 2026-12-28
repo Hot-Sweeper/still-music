@@ -137,6 +137,7 @@ import app.still.music.Covers
 import app.still.music.Previews
 import app.still.music.Snapshot
 import app.still.music.Track
+import androidx.lifecycle.repeatOnLifecycle
 import app.still.music.Web
 import app.still.music.track
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +151,34 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 private enum class Panel { None, Queue, Lyrics }
+
+/**
+ * Says when Now Playing is really on the screen (PlayerShown, docs/session.md): fully open, the activity in front, its
+ * cover there (a slow one is not waited for long) and a frame with all of it handed to the screen.
+ */
+@Composable
+private fun ShownPlayer(full: Boolean, t: Track, px: Int, view: View) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val song by androidx.compose.runtime.rememberUpdatedState(t)
+    LaunchedEffect(full, lifecycle) {
+        // Again after every pause, also the short one a new intent brings.
+        if (full) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { try {
+            kotlinx.coroutines.withTimeoutOrNull(400) { preloadCovers(listOf(song), px) }
+            // One frame takes the picture in; the next one that reaches the screen has it.
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.withTimeoutOrNull(100) {
+                kotlinx.coroutines.suspendCancellableCoroutine { c ->
+                    val done = Runnable { view.post { if (c.isActive) c.resumeWith(Result.success(Unit)) } }
+                    view.viewTreeObserver.registerFrameCommitCallback(done)
+                    c.invokeOnCancellation { if (view.viewTreeObserver.isAlive) view.viewTreeObserver.unregisterFrameCommitCallback(done) }
+                    view.invalidate()
+                }
+            }
+            app.still.music.PlayerShown.open = true
+            kotlinx.coroutines.awaitCancellation()
+        } finally { app.still.music.PlayerShown.open = false } }
+    }
+}
 
 /** Now Playing held upright is at most this wide (dp), centred: a tablet held upright gets a phone's player, not a stretched one. */
 private const val UPRIGHT_MAX = 560f
@@ -191,6 +220,15 @@ fun PlayerLayer(ui: Ui) {
     val motion = remember { PanelMotion(panelK, ui.scope, view) }
     motion.onOpen = { open -> panel = if (open) Panel.Queue else Panel.None }
     LaunchedEffect(panel) { motion.glideTo(if (panel == Panel.None) 0f else 1f) }
+    LaunchedEffect(ui.panelAsked) {
+        val asked = ui.panelAsked ?: return@LaunchedEffect
+        when (asked) {
+            "queue" -> panel = Panel.Queue
+            "lyrics" -> panel = Panel.Lyrics
+            else -> { panel = Panel.None; if (asked == "menu") ui.openPlayerMenu(cur) else if (asked == "device" && deck.canConnect) ui.devices = true }
+        }
+        ui.panelAsked = null
+    }
     // Sliding the cover skips: a deck of covers in Now Playing and another in the mini player's pill (CoverDeck.kt).
     val blend = remember { CoverBlend(ui.scope, ui.reduced) }
     val bigDeck = remember { CoverDeck(ui.scope, view, blend) }
@@ -340,6 +378,7 @@ fun PlayerLayer(ui: Ui) {
                 val near = listOfNotNull(now.track(deck.currentId), deck.upNext.firstOrNull()?.let { now.track(it.id) }, now.track(deck.previousId), deck.upNext.getOrNull(1)?.let { now.track(it.id) }, now.track(deck.altNext))
                 preloadCovers(near, bigPx)
             }
+            ShownPlayer(full, cur, bigPx, view)
             // The backdrop's pictures: the playing song's and the ones a slide can uncover, made once each.
             if (behind) LaunchedEffect(look, deck.currentId, deck.upNext.firstOrNull()?.id, deck.previousId, deck.altNext, bigPx, app.still.music.listen.Listening.version) {
                 val now = ui.library.now
@@ -429,8 +468,9 @@ fun PlayerLayer(ui: Ui) {
                 Modifier.offset { IntOffset(0, miniTop.roundToInt()) }.fillMaxWidth().height(Chrome.mini).padding(start = miniStart, end = miniEnd)
                     .graphicsLayer {
                         val e = ui.expand.value
-                        translationY = topAt(e) - miniTop
                         alpha = (1f - e * 6f).coerceIn(0f, 1f)
+                        // Faded out it is out of reach too: its unseen star, gem and buttons never take the finger that catches the growing player.
+                        translationY = if (alpha == 0f) frame.height.toPx() * 2 else topAt(e) - miniTop
                     }
             ) {
                 MiniPlayer(ui, cur, miniDeck, open, with(d) { big.toDp() })
@@ -856,7 +896,8 @@ private fun MiniSlot(ui: Ui, card: CoverDeck.Card, covers: CoverDeck, lk: CoverD
             val on = deck.playingOn
             if (live && on != null) PlayingOn(on, 13.sp)
             else MarqueeLine(song.id, still) {
-                BasicText(if (live && deck.loading) stringResource(R.string.loading) else song.artist.ifBlank { stringResource(R.string.unknown_artist) }, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
+                // While a song arrives the line says so, with a soft light running through it.
+                BasicText(if (live && deck.loading) stringResource(R.string.loading) else song.artist.ifBlank { stringResource(R.string.unknown_artist) }, Modifier.shimmer(live && deck.loading), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                     style = ThemeType.small.copy(color = th.c.muted, fontSize = 13.sp, lineHeight = 17.sp))
             }
         }
@@ -971,7 +1012,8 @@ private fun DeviceControl(ui: Ui) {
         if (on == null && !deviceRestBefore) OutputIcon(null, words.copy(alpha = words.alpha * lerp(DEVICE_GLYPH_REST, 1f, lift)), lerp(DEVICE_GLYPH_DP, 17f, k).dp, glyphMorph)
         else OutputIcon(on, words, 17.dp, glyphMorph)
         Spacer(Modifier.width(if (on == null && !deviceRestBefore) 5.dp else 6.dp))
-        BasicText(outputName, Modifier.weight(1f, fill = false).deviceMorph(morph, DEVICE_MORPH_LAG_MS), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        // Handing over to another device, its name carries a soft light until the music is there.
+        BasicText(outputName, Modifier.weight(1f, fill = false).deviceMorph(morph, DEVICE_MORPH_LAG_MS).shimmer(ui.deck.switching), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = ThemeType.label.copy(color = words, fontSize = 14.sp, fontWeight = FontWeight(if (on == null) 500 else 600)))
         key(on ?: local) { DeviceVolume(volume, percent, slot, th.c.text, reduced) }
     }
@@ -1018,6 +1060,9 @@ private fun DeviceVolume(value: Int?, percent: java.text.NumberFormat, slot: Dp,
             Modifier.fillMaxWidth().testTag("deviceVolume"), maxLines = 1, style = volumeStyle.copy(color = color))
     }
 }
+
+/** The scrubber's first look at the place after it opens is never a run (ms). */
+private const val SEEK_SETTLE_MS = 250L
 
 /** In the light theme a waiting cover fades toward the page by this share of the dark themes' scrim. */
 private const val LIGHT_SCRIM = 0.8f
@@ -1351,7 +1396,34 @@ private fun Scrubber(deck: Deck, t: Track, pos: () -> Long) {
         scrub.held = f
         deck.seek((f * currentDur).toLong())
     }
-    LaunchedEffect(t.id) { if (scrub.meet.value != 0f) scrub.meet.snapTo(0f) }
+    // Another song, a skip or another device's jump: the line runs from where it showed to its new place on the
+    // strip spring instead of blinking there (as on the computer). Under the finger and after a seek of its own it
+    // stays as it is; with less motion it is simply there. Only the line's drawing reads the run.
+    val reducedNow = reducedMotion()
+    val lineWidth = remember { floatArrayOf(0f) }
+    LaunchedEffect(reducedNow) {
+        var last = -1f
+        var lastAt = 0L
+        val started = android.os.SystemClock.uptimeMillis()
+        androidx.compose.runtime.snapshotFlow { pos().toFloat() / currentDur }.collect { raw ->
+            val now = raw.coerceIn(0f, 1f)
+            val at = android.os.SystemClock.uptimeMillis()
+            // Paused, the place is looked at only when it changes: nothing could have played meanwhile.
+            val played = if (deck.playing) at - lastAt else 0L
+            val jumped = last >= 0f && at - started > SEEK_SETTLE_MS && scrub.at == null && scrub.held == null &&
+                GlyphMotion.seekJumped(last, now, currentDur, played, lineWidth[0])
+            if (jumped && reducedNow) { if (scrub.meet.value != 0f) scrub.meet.snapTo(0f) }
+            else if (jumped) {
+                val shown = (last + scrub.meet.value).coerceIn(0f, 1f)
+                scope.launch {
+                    scrub.meet.snapTo(shown - now)
+                    scrub.meet.animateTo(0f, StillTokens.stripSpring.spec())
+                }
+            }
+            last = now
+            lastAt = at
+        }
+    }
     LaunchedEffect(scrub.held, t.id) {
         val target = scrub.held ?: return@LaunchedEffect
         // Another song meanwhile (the next one came in, a crossfade handed over): its own place, at once.
@@ -1373,6 +1445,7 @@ private fun Scrubber(deck: Deck, t: Track, pos: () -> Long) {
         Box(Modifier.fillMaxWidth().height(24.dp)) {
             Canvas(Modifier.fillMaxSize()) {
                 val h = scrub.hold.value
+                lineWidth[0] = size.width
                 val line = lerp(NowMath.SCRUB_LINE_DP, NowMath.SCRUB_LINE_HELD_DP, h).dp.toPx()
                 val y = (size.height - line) / 2f
                 val r = CornerRadius(line / 2f)
@@ -1404,7 +1477,7 @@ private fun Scrubber(deck: Deck, t: Track, pos: () -> Long) {
             val tone = if (held) th.c.text else th.c.muted
             BasicText(clock(at), style = ThemeType.small.copy(color = tone, fontSize = 12.sp))
             Spacer(Modifier.weight(1f))
-            if (deck.loading) BasicText(stringResource(R.string.loading), style = ThemeType.small.copy(color = th.c.muted, fontSize = 12.sp))
+            if (deck.loading) BasicText(stringResource(R.string.loading), Modifier.shimmer(true), style = ThemeType.small.copy(color = th.c.muted, fontSize = 12.sp))
             else SpeedCue(deck)
             Spacer(Modifier.weight(1f))
             BasicText(if (known > 0) "-" + clock((known - at).coerceAtLeast(0L)) else "", style = ThemeType.small.copy(color = tone, fontSize = 12.sp))
@@ -1455,14 +1528,14 @@ private fun Controls(ui: Ui, covers: CoverDeck, height: Dp = NowLayout.CONTROLS.
     Row(Modifier.fillMaxWidth().height(height).testTag("transport")
         .deckSwipe(covers, enabled = { ui.expand.value >= 1f }) { deckSongs(ui, covers) }
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        ModeButton(stringResource(R.string.shuffle), StillGlyph.Shuffle, deck.shuffle, reduced) { deck.shuffleTo(!deck.shuffle) }
+        ModeButton(stringResource(R.string.shuffle), deck.shuffle, reduced, { c -> ShuffleGlyph(deck.shuffle, c, 22.dp, reduced) }) { deck.shuffleTo(!deck.shuffle) }
         SkipButton(stringResource(R.string.previous), -1, true, reduced) { deck.previous() }
         PlayButton(deck, reduced)
         val canNext = canSkip(deck)
         SkipButton(stringResource(R.string.next), 1, canNext, reduced) { deck.next() }
         val one = deck.repeat == Player.REPEAT_MODE_ONE
-        ModeButton(stringResource(if (one) R.string.repeat_one else R.string.repeat),
-            if (one) StillGlyph.RepeatOne else StillGlyph.Repeat, deck.repeat != Player.REPEAT_MODE_OFF, reduced) { deck.cycleRepeat() }
+        ModeButton(stringResource(if (one) R.string.repeat_one else R.string.repeat), deck.repeat != Player.REPEAT_MODE_OFF, reduced,
+            { c -> RepeatGlyph(repeatMode(deck.repeat), c, 22.dp, reduced) }) { deck.cycleRepeat() }
     }
 }
 
@@ -1472,17 +1545,33 @@ private val modeDisc = 40.dp
 private val modeInset = (modeTarget - modeDisc) / 2
 private val modePress = StillPress(modeInset, modeInset, modeDisc / 2)
 
+/**
+ * Shuffle or repeat: turned on, its disc opens from the centre as a circle whose radius grows (solid from the
+ * start, a few percent past and back on the tear spring), and the glyph lights with the edge; turned off, the
+ * radius closes back to the centre in 120 ms. The glyph moves on its own ([glyph], ShuffleGlyph and RepeatGlyph).
+ * The radius and the glyph's colour are read while drawing, so nothing recomposes per frame. Less motion: a fade.
+ */
 @Composable
-private fun ModeButton(name: String, glyph: StillGlyph, on: Boolean, reduced: Boolean, click: () -> Unit) {
+private fun ModeButton(name: String, on: Boolean, reduced: Boolean, glyph: @Composable (() -> Color) -> Unit, click: () -> Unit) {
     val th = LocalStill.current
     val c = th.c
-    val k by animateFloatAsState(if (on) 1f else 0f, tween(StillTokens.sendPopMs, easing = StillTokens.ease), label = name)
+    val disc = remember { Animatable(if (on) 1f else 0f) }
+    LaunchedEffect(on, reduced) {
+        val to = if (on) 1f else 0f
+        when {
+            reduced -> disc.animateTo(to, tween(GlyphMotion.FADE_MS, easing = StillTokens.easeOut))
+            on -> disc.animateTo(to, StillTokens.tearSpring.spec())
+            else -> disc.animateTo(to, tween(GlyphMotion.DISC_CLOSE_MS, easing = StillTokens.easeOut))
+        }
+    }
     IconButton(stringResource(if (on) R.string.mode_on else R.string.mode_off, name), click, size = modeTarget, press = modePress) {
         Box(Modifier.size(modeDisc).drawBehind {
-            val scale = if (reduced) 1f else lerp(0.8f, 1f, k)
-            drawCircle(MusicFill.press(th.dark), radius = size.minDimension * 0.5f * scale, alpha = k)
+            val k = disc.value
+            if (k <= 0f) return@drawBehind
+            if (reduced) drawCircle(MusicFill.press(th.dark), radius = size.minDimension * 0.5f, alpha = k.coerceIn(0f, 1f))
+            else drawCircle(MusicFill.press(th.dark), radius = size.minDimension * 0.5f * k)
         }, contentAlignment = Alignment.Center) {
-            GlyphIcon(glyph, lerp(c.muted, c.text, k), 22.dp)
+            glyph { lerp(c.muted, c.text, disc.value.coerceIn(0f, 1f)) }
         }
     }
 }
@@ -1516,7 +1605,7 @@ private fun DeckTitles(ui: Ui, covers: CoverDeck, t: Track, modifier: Modifier, 
             val id = covers.sideId(side) ?: continue
             val song = snap.keptPreview(id) ?: snap.track(id) ?: continue
             if (id == top.id) continue
-            key(id) { TitleWords(song, ui.library.isLiked(id), app.still.music.ShuffleMemory.button && ui.deck.playingOn == null, Modifier.fillMaxSize().slid(id).clearAndSetSemantics { }) }
+            key(id) { TitleWords(song, ui.library.isLiked(id), app.still.music.ShuffleMemory.button, Modifier.fillMaxSize().slid(id).clearAndSetSemantics { }) }
         }
         // A swipe has already animated both rows. Discard its outgoing transition entirely,
         // keeping AnimatedContent's crossfade for buttons, autoplay and reduced motion.

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -45,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
@@ -183,12 +183,10 @@ fun HomeScreen() {
             "playlists" -> if (snap.playlists.isNotEmpty()) {
                 item(key = "lists-h") { Box(col) { HomeHeading(listsName, onMore = { ui.select(Page.Library) }) } }
                 item(key = "lists") {
-                    LazyRow(Modifier.padding(bottom = ShelfSpacing.section), contentPadding = PaddingValues(horizontal = 20.dp + side)) {
-                        itemsIndexed(snap.playlists, key = { _, pl -> pl.id }) { i, pl ->
-                            val ts = remember(pl, snap) { snap.resolve(pl).mapNotNull { it.track } }
-                            Box(Modifier.playlistFold(ui, pl.id, tile = true).padding(end = if (i == snap.playlists.lastIndex) 0.dp else 14.dp)) {
-                                ShelfCard(pl.name, songsText(pl.items.size), onClick = { ui.push(Route.Playlist(pl.id)) }, onLongClick = { ui.playlistMenu = pl }) { PlaylistCover(pl, ts, it, radius = Corners.TILE) }
-                            }
+                    Shelf(snap.playlists, Modifier.padding(bottom = ShelfSpacing.section)) { _, pl ->
+                        val ts = remember(pl, snap) { snap.resolve(pl).mapNotNull { it.track } }
+                        Box(Modifier.playlistFold(ui, pl.id, tile = true)) {
+                            ShelfCard(pl.name, songsText(pl.items.size), onClick = { ui.push(Route.Playlist(pl.id)) }, onLongClick = { ui.playlistMenu = pl }) { PlaylistCover(pl, ts, it, radius = Corners.TILE) }
                         }
                     }
                 }
@@ -359,12 +357,77 @@ private fun FoundShelf(list: List<app.still.music.WebSong>, name: String) {
     }
 }
 
+/** Stable identity is shared by placement, arrival and scroll anchoring. */
+internal fun shelfKey(x: Any?): String = when (x) {
+    is Track -> "song:" + x.id
+    is app.still.music.WebSong -> "found:" + x.id
+    is app.still.music.Playlist -> "playlist:" + x.id
+    is app.still.music.Mix -> "mix:" + x.id
+    is app.still.music.Album -> "album:" + x.key
+    is app.still.music.Artist -> "artist:" + x.name
+    else -> error("A shelf needs a stable key")
+}
+
+internal fun shelfAtStart(keys: List<String>, previous: List<String>, index: Int, offset: Int): Boolean =
+    keys != previous && index == 0 && offset == 0
+
 @Composable
-private fun <T> Shelf(list: List<T>, card: @Composable (Int, T) -> Unit) {
-    // Its first card lines up with the page's column; scrolled, the cards run on to the window's edges.
+private fun <T> Shelf(list: List<T>, modifier: Modifier = Modifier, card: @Composable (Int, T) -> Unit) {
     val side = LocalFrame.current.side
-    LazyRow(contentPadding = PaddingValues(horizontal = 20.dp + side), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(list) { i, x -> card(i, x) }
+    val reduced = reducedMotion()
+    val state = rememberLazyListState()
+    // The same thing twice in a row is drawn twice: LazyRow stops the app on a repeated key.
+    val seen = HashMap<String, Int>()
+    val keys = list.map { x -> shelfKey(x).let { k -> val n = seen.merge(k, 1, Int::plus)!!; if (n == 1) k else "$k#$n" } }
+    val previous = remember { mutableStateOf(keys) }
+    val moves = remember(keys) { shelfMovePlan(previous.value, keys) }
+    // Capture before the parent SideEffect: LazyRow composes children later, during measure.
+    val incomingKeys = remember(keys) {
+        val last = state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+        keys.filterIndexed { i, k -> k !in previous.value && i in state.firstVisibleItemIndex..(last + 1) }.toSet()
+    }
+    // LazyRow normally anchors by key, which hides a new first song. At the start we anchor
+    // by position instead, before measurement; an intentionally scrolled row keeps its key.
+    if (shelfAtStart(keys, previous.value, state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)) state.requestScrollToItem(0)
+    androidx.compose.runtime.SideEffect {
+        previous.value = keys
+    }
+    LazyRow(modifier, state = state, contentPadding = PaddingValues(horizontal = 20.dp + side), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        itemsIndexed(list, key = { i, _ -> keys[i] }) { i, x ->
+            val incoming = remember { keys[i] in incomingKeys }
+            val flight = remember { ShelfFlight() }
+            val move = moves[keys[i]]
+            val placement = remember(keys, reduced) { if (reduced) null else ShelfPlacement(move ?: ShelfMove(false, 341, 0), flight) }
+            val caption = remember(keys) {
+                if (reduced || move?.travel != true && flight.wordAlpha >= .999f) null
+                else ShelfCaption({ 0f }, flight, if (move != null) maxOf(move.duration * .84f + 40f, 430f) else 0f,
+                    flight.wordAlpha, flight.captionX, flight.captionY, move != null)
+            }
+            val captionClock = remember(keys) { androidx.compose.animation.core.Animatable(0f) }
+            var captionDone by remember(keys) { mutableStateOf(caption == null) }
+            androidx.compose.runtime.LaunchedEffect(keys) {
+                if (caption != null) {
+                    val end = (caption.returnAt + 100f).toInt()
+                    captionClock.animateTo(end.toFloat(), androidx.compose.animation.core.tween(end, easing = androidx.compose.animation.core.LinearEasing))
+                    captionDone = true
+                }
+            }
+            val appear = remember { androidx.compose.animation.core.Animatable(if (incoming) 0f else 1f) }
+            var finished by remember { mutableStateOf(!incoming) }
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (incoming) {
+                    appear.animateTo(1f, androidx.compose.animation.core.tween(if (reduced) 150 else 430, easing = androidx.compose.animation.core.LinearEasing))
+                    finished = true
+                }
+            }
+            Box(Modifier.animateItem(fadeInSpec = null, placementSpec = placement, fadeOutSpec = androidx.compose.animation.core.tween(150))
+                .zIndex(if (i == 0) 1f else 0f)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalShelfArrival provides if (finished) null else ShelfArrival({ appear.value }, reduced),
+                    LocalShelfCaption provides if (captionDone || caption == null) null else ShelfCaption({ captionClock.value }, flight, caption.returnAt, caption.fromAlpha, caption.fromX, caption.fromY, caption.fadeOut),
+                ) { card(i, x) }
+            }
+        }
     }
 }
 
@@ -398,7 +461,7 @@ private fun ConnectCard() = Column {
         BasicText(stringResource(R.string.pair_how), style = ThemeType.body.copy(color = th.c.muted, fontSize = 14.5.sp))
         Spacer(Modifier.height(16.dp))
         if (Sync.finding) Row(verticalAlignment = Alignment.CenterVertically) {
-            Spinner(th.c.muted, 18.dp); Spacer(Modifier.width(10.dp)); BasicText(stringResource(R.string.connecting), style = ThemeType.small.copy(color = th.c.muted, fontSize = 14.sp))
+            Spinner(th.c.muted, 18.dp); Spacer(Modifier.width(10.dp)); BasicText(stringResource(R.string.connecting), Modifier.shimmer(true), style = ThemeType.small.copy(color = th.c.muted, fontSize = 14.sp))
         } else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionPill(stringResource(R.string.open_settings), { ui.openSettings() })
             // Without a home the phone is enough on its own: the first songs come from here.
@@ -482,7 +545,7 @@ fun LibraryScreen() {
         }
         item(key = "liked") {
             NavRow(stringResource(R.string.liked), songsText(snap.likedTracks().size), { ui.push(Route.Liked) }) {
-                GlyphTile(StillGlyph.GemFilled, 58.dp, radius = Corners.LIBRARY, fill = th.c.text.copy(alpha = 0.16f), tint = th.c.text)
+                GlyphTile(StillGlyph.GemFilled, 58.dp, radius = Corners.LIBRARY, fill = th.c.text.copy(alpha = 0.16f), tint = th.c.text, glyphModifier = Modifier.takesLikes(ui.library))
             }
         }
         item(key = "all") { NavRow(stringResource(R.string.all_songs), allSongsLine(snap.shown), { ui.push(Route.AllSongs) }) { GlyphTile(StillGlyph.Songs, 58.dp, radius = Corners.LIBRARY) } }
@@ -612,7 +675,7 @@ private fun SortButton() {
     ) {
         BasicText(label, style = ThemeType.small.copy(color = th.c.muted, fontSize = 13.5.sp))
         Spacer(Modifier.width(4.dp))
-        GlyphIcon(StillGlyph.ChevronsUpDown, th.c.muted, 18.dp)
+        SortChevrons(Arrange.sorting, th.c.muted, 18.dp)
     }
 }
 
@@ -832,11 +895,17 @@ private fun CollectionPageWide(
     }
 }
 
-/** Songs of a list, each playing the list from itself. */
+/**
+ * Songs of a list, each playing the list from itself. Keyed by the song (a repeat gets its own key), so on a page
+ * already showing a song that goes fades out while the rest glide up, and one that comes or moves glides in
+ * (songGlide); with less motion they are simply in their places.
+ */
 private fun LazyListScope.songRows(tracks: List<Track>, from: String, numbered: Boolean = false, note: (@Composable (Track) -> String?)? = null, deck: () -> app.still.music.Deck) {
-    itemsIndexed(tracks, key = { i, t -> "$i:${t.id}" }, contentType = { _, _ -> "song" }) { i, t ->
+    val keys = app.still.music.uniqueKeys(tracks.map { it.id })
+    itemsIndexed(tracks, key = { i, _ -> "s:" + keys[i] }, contentType = { _, _ -> "song" }) { i, t ->
         val list = LocalListKey.current
-        SongRow(t, { app.still.music.ShuffleMemory.mark(from, list); deck().play(tracks.ids(), i, from) }, number = if (numbered) i + 1 else null, subtitle = note?.invoke(t))
+        SongRow(t, { app.still.music.ShuffleMemory.mark(from, list); deck().play(tracks.ids(), i, from) }, number = if (numbered) i + 1 else null, subtitle = note?.invoke(t),
+            modifier = Modifier.songGlide(this))
     }
 }
 

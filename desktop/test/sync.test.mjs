@@ -66,7 +66,7 @@ function device(h, { tracks = [], playlists = [], kept = { home: { base: 'http:/
     render() {}, redrawSynced() {}, duration: async () => 100, fileOf: async () => null, loadSources: async () => {}, soonSync: () => { env.soon = true; },
     paintHome: () => { env.painted.push(env.HS.send && `${env.HS.send.done} of ${env.HS.send.total}`); },
   };
-  for (const name of ['placesOk', 'isHere', 'wantsMeasure', 'refreshMixes', 'drawnPass', 'analyze', 'levelPass', 'paintLikes', 'popHeart', 'mirrorPass', 'mirrorDir', 'memSave', 'paintHit']) env[name] = () => false;
+  for (const name of ['placesOk', 'isHere', 'wantsMeasure', 'refreshMixes', 'drawnPass', 'analyze', 'levelPass', 'paintLikes', 'popHeart', 'mirrorPass', 'mirrorDir', 'memSave', 'paintHit', 'likesChanged']) env[name] = () => false;
   Object.assign(env, run(['fieldsOf', 'forgetTrack', 'sendHome', 'newerAtHome', 'learnLengths', 'syncHome', 'savePlaylist'], env));
   return Object.assign(env, { db, kept });
 }

@@ -1,5 +1,6 @@
 package app.still.music.listen
 
+import app.still.music.SongMatch
 import app.still.kit.*
 import kotlin.math.abs
 import kotlin.math.floor
@@ -220,7 +221,7 @@ class ListeningProfile(
     /* ------------------------------------------------------------ the model */
 
     /** A song as the rerank sees it: [last] when it last played here (ms, 0 for never), [weight] its vote. */
-    class Row(val id: String, val artist: String?, val fresh: Boolean, val weight: Double, val last: Long = 0)
+    class Row(val id: String, val artist: String?, val fresh: Boolean, val weight: Double, val last: Long = 0, val title: String = "")
 
     private class History {
         var evidence = 0.0; var skips = 0.0; var heat = 0.0; var recent = 0.0
@@ -390,27 +391,32 @@ class ListeningProfile(
                     val last = max(t.last, h?.last ?: 0L)
                     if (last > 0 && now - last > 28 * DAY && t.weight > .7 && score > .02 && !((h?.lastSkip ?: 0L) > last)) forgotten += id
                 }
-                val result = ArrayList<String>()
-                val counts = HashMap<String?, Int>()
                 val candidates = LinkedHashSet(picks + untried).sortedByDescending { scores[it] ?: Double.NEGATIVE_INFINITY }
-                for (id in candidates) {
-                    val artist = byId[id]?.artist
-                    if (resting(history[id]) || history[id]?.less != null || (!artist.isNullOrEmpty() && (counts[artist] ?: 0) >= 2)) continue
-                    result += id
-                    counts[artist] = (counts[artist] ?: 0) + 1
-                    if (result.size == 12) break
-                }
+                    .filter { !resting(history[it]) && history[it]?.less == null }
+                    .map { id -> byId[id]?.let { Preference.Pick(id, it.title, it.artist) } ?: Preference.Pick(id, "", null) }
+                // One version of each song, two by one artist while there are enough (Preference.pickSongs).
+                val result = Preference.pickSongs(candidates, rows.filter { !it.fresh && it.weight != 0.0 }.map { Preference.Pick(it.id, it.title, it.artist) }).toMutableList()
+                val counts = HashMap<String?, Int>()
+                for (id in result.take(12)) { val a = byId[id]?.artist; counts[a] = (counts[a] ?: 0) + 1 }
                 // One alternative among the reliable picks, at the fifth place: every third day an old favourite
                 // not heard for four weeks, the other days a song never heard here. Each pool takes its own turns.
+                // Never another version of a song already in the row.
                 val day = Math.floorDiv(now, DAY)
                 val revisit = day % 3 == 0L
                 val pool = if (revisit) forgotten else untried
-                val allowed = pool.filter { it !in result && (counts[byId[it]?.artist] ?: 0) < 2 }
+                val shown = SongMatch.songsSeen(result.mapNotNull { byId[it] }.filter { it.title.isNotEmpty() }, { it.title }, { it.artist })
+                val top = result.take(12)
+                val allowed = pool.filter { id ->
+                    val t = byId[id]
+                    id !in top && (counts[t?.artist] ?: 0) < 2 && (id in result || t == null || t.title.isEmpty() || !shown.has(t.title, t.artist))
+                }
                 if (allowed.isNotEmpty()) {
                     val turn = if (revisit) day / 3 else day - day / 3
-                    result.add(min(4, result.size), allowed[(turn % allowed.size).toInt()])
+                    val one = allowed[(turn % allowed.size).toInt()]
+                    result.remove(one)
+                    result.add(min(4, result.size), one)
                 }
-                return result.take(12)
+                return result.take(Preference.PICKS)
             }
         }
     }

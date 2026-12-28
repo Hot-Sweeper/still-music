@@ -169,10 +169,11 @@ test('one exploratory pick rotates without promoting an artist past the cap', ()
     advance(1);
     const scores = new Map(rows.map((t,j)=>[t.id,.8-j*.01]));
     const out = model().adjust(rows,scores,selected);
-    assert.equal(out.length,12);
-    assert.equal(new Set(out).size,12);
-    assert.ok(!out.includes('2'));
-    const extra = out.filter(id=>!selected.includes(id));
+    // The whole row is filled; its first dozen keeps to two songs by one artist.
+    assert.equal(out.length,18);
+    assert.equal(new Set(out).size,18);
+    assert.ok(!out.slice(0,12).includes('2'));
+    const extra = out.slice(0,12).filter(id=>!selected.includes(id));
     assert.ok(extra.length<=1);
     if (extra.length) seen.add(extra[0]);
   }

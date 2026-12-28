@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const { prepare, prepareFeel, radio, spreadArtists } = await import(path.join(root, 'app/sound.js'));
+const { prepare, prepareFeel, radio, similar, spreadArtists } = await import(path.join(root, 'app/sound.js'));
 
 let seed = 11;
 const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
@@ -49,6 +49,8 @@ for (let i = 0; i < 90; i++) {
 }
 // Other versions of a few songs ("x (Slowed)"), and other files of one recording.
 for (const i of [3, 17, 40]) tracks.push({ ...tracks[i], id: tracks[i].id + 'v', title: tracks[i].title + ' (Slowed)', clap: around(tracks[i].clap, .05), eg: around(tracks[i].eg, .05) });
+// Other versions that sound further apart: one song all the same (songName), for radio and similar songs.
+for (const i of [12, 33]) tracks.push({ ...tracks[i], id: tracks[i].id + 's', title: tracks[i].title + ' - Sped Up', clap: around(tracks[i].clap, .25), eg: around(tracks[i].eg, .25) });
 for (const i of [8, 25]) tracks.push({ ...tracks[i], id: tracks[i].id + 'c', artist: 'Someone Else', clap: around(tracks[i].clap, .003), eg: around(tracks[i].eg, .003) });
 
 prepare(tracks);
@@ -77,6 +79,9 @@ for (const [s, hour, randomSeed] of [[0, 2, 1], [5, 8, 2], [13, 15, 3], [22, 21,
 walks.push({ seed: tracks[9].id, hour: 12, randomSeed: 7, skip: [], avoid: [], plain: true,
   ids: ids(radio(tracks[9], tracks, 25, new Set(), { hour: 12, now: NOW, random: mulberry(7) })) });
 
+// Similar songs: never the seed's other versions, nor two versions of one song.
+const similars = [3, 12, 33, 17, 50].map((i) => ({ seed: tracks[i].id, ids: ids(similar(tracks[i], tracks, 8)) }));
+
 const shuffles = [];
 for (let k = 0; k < 4; k++) {
   const order = tracks.map((t) => t.id);
@@ -89,8 +94,8 @@ for (let k = 0; k < 4; k++) {
 const ref = {
   now: NOW,
   tracks: tracks.map((t) => ({ id: t.id, artist: t.artist, title: t.title, loud: t.loud, feel: t.feel, clap: arr(t.clap), eg: arr(t.eg), name: t.name ? arr(t.name) : null, energy: t.energy ?? null })),
-  stats, walks, shuffles,
+  stats, walks, similars, shuffles,
 };
 const out = path.join(root, 'android/app/src/test/resources/radio-parity.json');
 fs.writeFileSync(out, JSON.stringify(ref));
-console.log(`reference in ${path.relative(root, out)}: ${tracks.length} songs, ${walks.length} walks, ${shuffles.length} shuffles`);
+console.log(`reference in ${path.relative(root, out)}: ${tracks.length} songs, ${walks.length} walks, ${similars.length} similars, ${shuffles.length} shuffles`);

@@ -162,6 +162,8 @@ data class Snapshot(
     /** Each shown song's title, artist and album folded for search (lower case, no accents), and its folded title. */
     val searchText: List<Pair<String, String>> get() = d.searchText
     fun resolve(pl: Playlist): List<Resolved> = d.resolve(pl)
+    /** The songs in your playlists: not liked and long not heard, they are old gems to Still's picks (SoundSpace.kindOf). */
+    val listed: Set<String> get() = d.listed
     fun likedTracks() = pendingLikes + likes.mapNotNull(byId::get)
     fun recentlyPlayed() = history.filter { it !in archived }.mapNotNull(byId::get)
     fun newest() = shown.sortedByDescending { it.added }
@@ -199,6 +201,7 @@ data class Snapshot(
         private val resolved = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Playlist, List<Resolved>>())
         /** A list's song and a library song are one recording only at about the same length (12 s, as SongMatch allows):
          *  a source's 11 s cut of a 2:15 song leaves the list's song missing (December 2026; app.js sameLength). */
+        val listed: Set<String> by lazy { playlists.flatMapTo(HashSet()) { pl -> resolve(pl).mapNotNull { it.track?.id } } }
         fun resolve(pl: Playlist): List<Resolved> = resolved[pl] ?: pl.items.map { item ->
             Resolved(item, sequenceOf({ item.trackId?.let(byId::get) }, { Match.find(item, index) }).map { it() }.firstOrNull { it != null && sameLength(item, it) })
         }.also { resolved[pl] = it }

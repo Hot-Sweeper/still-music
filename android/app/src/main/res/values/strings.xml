@@ -641,7 +641,7 @@
     <string name="shuffle_remembers">Shuffle remembers</string>
     <string name="shuffle_remembers_note">Every song of a list plays once before any comes back, on all your devices. Songs heard in the last 12 hours wait.</string>
     <string name="hits_button">Goosebumps button</string>
-    <string name="hits_button_note">A star beside the gem for when the next song hits just right. Shuffle and autoplay play the two together again.</string>
+    <string name="hits_button_note">A star beside the gem for when the next song hits just right. Still plays the two together again and learns what led up to it.</string>
     <string name="goosebumps">Goosebumps</string>
     <string name="hit_saved">Goosebumps saved. \"%1$s\" will follow \"%2$s\" again</string>
     <string name="hit_saved_one">Goosebumps saved for \"%s\"</string>

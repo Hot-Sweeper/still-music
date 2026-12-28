@@ -323,7 +323,7 @@ fun Chip(label: String, on: Boolean, enabled: Boolean = true, role: Role = Role.
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, maxLines = 1, style = th.type.label.copy(color = (if (on) th.canvas else th.c.text).copy(alpha = if (enabled) 1f else 0.4f), fontSize = th.type.small.fontSize * 1.12f))
+        InkText(label, style = th.type.label.copy(color = (if (on) th.canvas else th.c.text).copy(alpha = if (enabled) 1f else 0.4f), fontSize = th.type.small.fontSize * 1.12f))
     }
 }
 

@@ -441,6 +441,8 @@ function embedProcess() {
   if (embedder) return embedder;
   const p = utilityProcess.fork(path.join(__dirname, 'embed-worker.mjs'), [], { serviceName: 'Still Music listening', env: { ...process.env, STILL_MUSIC_MODELS: listening.view().dir } });
   embedder = p;
+  // Idle CPU time only (Linux, with chrt): a game or an export never waits for a song being heard.
+  if (process.platform === 'linux') p.once('spawn', () => { if (p.pid) execFile('chrt', ['--idle', '-a', '-p', '0', String(p.pid)], { timeout: 5000 }, () => {}); });
   p.on('message', (m) => {
     const j = jobs.get(m.id);
     jobs.delete(m.id);
@@ -530,11 +532,20 @@ async function answers(s) {
 }
 // The window tells three things apart by the start of the message: "away:" (try
 // again later), "unreadable:" (this file cannot be heard) and anything else (the models).
+/** Listening waits while the computer is busy (busy.js); short of memory, the models leave meanwhile. */
+const { busy } = require('./busy.js');
+async function calm() {
+  for (let why; (why = busy({ running: !!embedder }));) {
+    if (why === 'memory' && embedder && !jobs.size) stopEmbed();
+    await new Promise((r) => setTimeout(r, 20000));
+  }
+}
 ipcMain.handle('song:listen', async (_e, src) => {
   const s = songSrc(src);
   if (!s) throw new Error('unreadable: not a song');
   await listeningOpen;
   if (!listening.view().ready) throw new Error('no listening files');
+  await calm();
   let clips;
   try { clips = await decodeJob({ type: 'clips', src: s }); } catch (err) {
     throw new Error(`${(await answers(s)) ? 'unreadable' : 'away'}: ${err.message}`);
@@ -547,6 +558,8 @@ ipcMain.handle('song:listen', async (_e, src) => {
 // (the media keys, through ~/.local/bin/still-media-key), or with files to play (opened-files.js).
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
+  // This profile's only start now: what an earlier one left running when it ended hard goes (tied.js).
+  require('./tied.js').clearLeftovers({ userData: app.getPath('userData') });
   Shell.windowMenu();
   Shell.serveEdit();
   app.whenReady().then(() => quietReady).then(startUpdates).then(createWindow);
